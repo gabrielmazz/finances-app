@@ -1,3 +1,4 @@
+import { resolveScopedRecord } from '@/domain/banks';
 import { useCategoryRevision } from './useCategoryRevision';
 import { useIsFocused } from 'expo-router';
 import React from 'react';
@@ -7,7 +8,7 @@ import { civilDate, mandatoryAmount, mandatoryDueMonth, type MandatoryTemplate }
 import type { MovementType } from '@/domain/movements';
 import { readCategory } from '@/firebase/categories';
 import { getFirebaseClient } from '@/firebase/client';
-import { archiveMandatoryTemplate, readMandatoryPage } from '@/firebase/mandatory';
+import { archiveMandatoryTemplate, readMandatoryList } from '@/firebase/mandatory';
 import { cancelMandatoryCycle } from '@/firebase/movements';
 import { resolveMonthlyOccurrence } from '@/utils/businessCalendar';
 import { getCycleKeyFromDate } from '@/utils/mandatoryExpenses';
@@ -15,9 +16,8 @@ import { getMandatoryInstallmentEndDateFromTotal } from '@/utils/mandatoryInstal
 import { toFinancialCivilDate } from '@/utils/financialCivilDate';
 import { useCategoryScope } from './useCategoryScope';
 
-type Loaded = Awaited<ReturnType<typeof readMandatoryPage>>;
 type Tag = { name: string; iconFamily: string | null; iconName: string | null; iconStyle: string | null };
-type State = { identity: string; page: Loaded | null; tags: Record<string, Tag>; loading: boolean; error: string | null };
+type State = { identity: string; items: MandatoryTemplate[] | null; tags: Record<string, Tag>; loading: boolean; error: string | null };
 
 export function useMandatoryList(type: MovementType) {
   const scope = useCategoryScope(), accounts = useBankAccounts(), focused = useIsFocused();
@@ -25,41 +25,38 @@ export function useMandatoryList(type: MovementType) {
   const identity = JSON.stringify([scope?.uid, scope?.kind, scope?.id, type]);
   const current = React.useRef(identity);
   current.current = identity;
-  const [state, setState] = React.useState<State>({ identity, page: null, tags: {}, loading: true, error: null });
-  const last = React.useRef(state);
-  last.current = state;
+  const [state, setState] = React.useState<State>({ identity, items: null, tags: {}, loading: true, error: null });
   const request = React.useRef(0);
-  const load = React.useCallback(async (more = false) => {
+  const load = React.useCallback(async () => {
     if (!scope || !focused) return;
-    const previous = last.current.identity === identity ? last.current : null;
-    if (more && (!previous?.page?.next || previous.loading)) return;
     const token = ++request.current;
-    setState({ identity, page: previous?.page ?? null, tags: previous?.tags ?? {}, loading: true, error: null });
+    const isCurrent = () => current.current === identity && request.current === token;
+    setState(previous => previous.identity === identity ? { ...previous, loading: true, error: null }
+      : { identity, items: null, tags: {}, loading: true, error: null });
     try {
-      const client = getFirebaseClient(), page = await readMandatoryPage(client, scope, type, more ? previous?.page?.next : null);
-      const refs = new Map(page.items.map(item => [`${item.categorySource}:${item.categoryId}`, { source: item.categorySource, id: item.categoryId }]));
-      const tags: Record<string, Tag> = more ? { ...previous?.tags } : {};
-      await Promise.all([...refs.entries()].filter(([key]) => !tags[key]).map(async ([key, ref]) => {
+      const client = getFirebaseClient(), items = await readMandatoryList(client, scope, type, isCurrent);
+      if (!items || !isCurrent()) return;
+      const refs = new Map(items.map(item => [`${item.categorySource}:${item.categoryId}`, { source: item.categorySource, id: item.categoryId }]));
+      const tags: Record<string, Tag> = {};
+      await Promise.all([...refs].map(async ([key, ref]) => {
         try { tags[key] = await readCategory(client, scope, ref); }
         catch { /* A category may have been archived or lost its binding. */ }
       }));
-      if (current.current !== identity || request.current !== token) return;
-      setState({ identity, page: { items: [...(more ? previous?.page?.items ?? [] : []), ...page.items], next: page.next }, tags, loading: false, error: null });
+      if (isCurrent()) setState({ identity, items, tags, loading: false, error: null });
     } catch (error) {
-      if (current.current !== identity || request.current !== token) return;
-      setState({ identity, page: null, tags: {}, loading: false, error: errorMessage(error) });
+      if (isCurrent()) setState({ identity, items: null, tags: {}, loading: false, error: errorMessage(error) });
     }
   }, [focused, identity, scope, type]);
   React.useEffect(() => {
     if (!scope) {
-      setState({ identity, page: null, tags: {}, loading: false, error: null });
+      setState({ identity, items: null, tags: {}, loading: false, error: null });
       return;
     }
     if (focused) void load();
     return () => { request.current++; };
   }, [focused, identity, load, scope, focused ? accounts.ledgerRevision : 0, focused ? accounts.mandatoryRevision : 0, focused ? categoryRevision : 0]);
 
-  const items = state.identity === identity ? state.page?.items : null;
+  const items = state.identity === identity ? state.items : null;
   const rows = React.useMemo(() => {
     const today = toFinancialCivilDate(new Date()), cycle = getCycleKeyFromDate(today);
     return (items ?? []).map(template => {
@@ -87,13 +84,14 @@ export function useMandatoryList(type: MovementType) {
     if (!scope || !item) throw Error('mandatory/not-found');
     if (!accounts.canWrite) throw Error('read-only/operation');
     const client = getFirebaseClient();
+    const target = resolveScopedRecord(scope, item.id);
     if (action === 'delete') {
-      await archiveMandatoryTemplate(client, scope, item);
+      await archiveMandatoryTemplate(client, target.scope, { ...item, id: target.id });
       accounts.invalidateMandatoryTemplates(scope);
     }
     else {
       if (!item.lastCycle || !item.lastMovementDate) throw Error('mandatory/cycle-unavailable');
-      await cancelMandatoryCycle(client, scope, item.id, item.lastCycle, item.revision);
+      await cancelMandatoryCycle(client, target.scope, target.id, item.lastCycle, item.revision);
       await accounts.refreshAfterMovement(scope);
     }
   }
@@ -102,7 +100,7 @@ export function useMandatoryList(type: MovementType) {
     return item ? mandatoryAmount(item, installments) : null;
   }
   const visible = state.identity === identity ? state : null;
-  return { rows, tags: visible?.tags ?? {}, isLoading: !!scope && (!visible || visible.loading && !visible.page),
-    isRefreshing: !!visible?.page && visible.loading, hasLoadedData: !!visible?.page, loadError: visible?.error ?? null,
-    hasMore: !!visible?.page?.next, load, change, amount };
+  return { rows, canWrite: accounts.canWrite, tags: visible?.tags ?? {}, isLoading: !!scope && (!visible || visible.loading && !visible.items),
+    isRefreshing: !!visible?.items && visible.loading, hasLoadedData: !!visible?.items, loadError: visible?.error ?? null,
+    load, change, amount };
 }

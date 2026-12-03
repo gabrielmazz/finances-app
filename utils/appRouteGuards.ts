@@ -26,7 +26,7 @@ export function isAppRouteAllowed(
 	// Expo registra também os arquivos do grupo alternativo; eles não podem ficar implicitamente acessíveis.
 	if (!entry.isActivePlatform) return false;
 	if (entry.isLogin) return true;
-	if (!isAuthenticated) return false;
+	if (!isAuthenticated || entry.pathname === APP_ROUTE_PATHS.addFinance) return false;
 	const visibilityKey = getRouteVisibilityKeyForPath(entry.pathname as AppRoutePath);
 	if (visibilityKey) return isRebuiltRoute(visibilityKey) && isRouteVisible(visibilityKey);
 	return entry.pathname === APP_ROUTE_PATHS.home || entry.pathname === APP_ROUTE_PATHS.screenSettings;

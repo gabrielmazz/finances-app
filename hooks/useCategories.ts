@@ -5,6 +5,7 @@ import { notifyCategoryChange } from '@/application/categoryChanges';
 import { errorMessage } from '@/application/errors';
 import { getFirebaseClient } from '@/firebase/client';
 import { archiveCategory, readCategorySlice, type CategoryCursor, type CategoryFilter } from '@/firebase/categories';
+import type { BankScope } from '@/domain/banks';
 import type { Category } from '@/domain/categories';
 import { useCategoryRevision } from './useCategoryRevision';
 import { useCategoryScope } from './useCategoryScope';
@@ -13,10 +14,11 @@ type State = { identity: string; items: Category[]; cursor: CategoryCursor | nul
 const incompleteMessage = 'Algumas categorias não puderam ser verificadas. Os dados existentes não foram alterados.';
 const unavailableMessage = 'Não foi possível consultar todas as fontes de categorias.';
 
-export function useCategories(enabled: boolean, filter: CategoryFilter) {
-  const scope = useCategoryScope();
+export function useCategories(enabled: boolean, filter: CategoryFilter, requestedScope?: BankScope) {
+  const workspace = useCategoryScope();
+  const scope = requestedScope ?? workspace;
   const focused = useIsFocused();
-  const revision = useCategoryRevision(scope);
+  const revision = useCategoryRevision(workspace);
   const [version, setVersion] = React.useState(0);
   const identity = JSON.stringify([scope?.uid, scope?.kind, scope?.id, enabled, focused, filter, version, revision]);
   const currentIdentity = React.useRef(identity);

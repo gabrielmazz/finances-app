@@ -3,8 +3,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bankIntentLock } from '@/application/bankIntentLock';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { financialMovementExtensionsEnabled, selectedFinancialProject } from '@/firebase/config';
+import { readMandatoryTemplate } from '@/firebase/mandatory';
 import { getFirebaseClient } from '@/firebase/client';
 import { confirmMandatoryCycle, createBankTransfer, createCashWithdrawal, createMovement, MovementReferenceConfirmationRequired, newMovementId, updateMovement } from '@/firebase/movements';
+import { ownBankScope, recordIdForOwner, resolveScopedRecord } from '@/domain/banks';
 import type { BankOperationInput, BankTransferInput, Movement, MovementInput, ReferenceChoice } from '@/domain/movements';
 import { MovementReferenceDialog } from '@/components/uiverse/banks/movement-reference-dialog';
 import { useCategoryScope } from './useCategoryScope';
@@ -12,7 +14,7 @@ import { useCategoryScope } from './useCategoryScope';
 type MovementSubmission = MovementInput | (BankOperationInput & { operation: 'cash-withdrawal' }) | (BankTransferInput & { operation: 'transfer' });
 
 export function useMovementSubmit() {
-  const scope = useCategoryScope();
+  const workspace = useCategoryScope();
   const { refreshAfterMovement, canWrite } = useBankAccounts();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [reference, setReference] = React.useState<MovementReferenceConfirmationRequired | null>(null);
@@ -36,16 +38,26 @@ export function useMovementSubmit() {
   const completed = React.useRef<{ key: string; draft: string | null } | null>(null);
   const resetBankOperation = React.useCallback(() => { completed.current = null; }, []);
   const save = React.useCallback(async (value: MovementSubmission, original: MovementSubmission, existing: Movement | null, mandatory?: { id: string; installments: number; expectedCents?: number }) => {
-    if (!scope) throw Error('movements/invalid-context');
+    if (!workspace) throw Error('movements/invalid-context');
     if (!canWrite) throw Error('read-only/operation');
+    const targetId = existing?.id ?? mandatory?.id ?? value.accountId ?? ('categoryId' in value ? value.categoryId : null);
+    const scope = targetId ? resolveScopedRecord(workspace, targetId).scope : ownBankScope(workspace);
+    const scopedId = (id: string) => recordIdForOwner(workspace, scope, id);
+    const rawAccount = value.accountId ? scopedId(value.accountId) : null;
     const client = getFirebaseClient();
+    const movementFields = (input: MovementInput): MovementInput => ({
+      ...input, accountId: input.accountId ? scopedId(input.accountId) : null, categoryId: scopedId(input.categoryId),
+    });
     if (mandatory) {
       if (existing || 'operation' in value) throw Error('movements/unsupported-edit');
-      return await confirmMandatoryCycle(client, scope, mandatory.id, value, mandatory.installments, mandatory.expectedCents);
+      const id = scopedId(mandatory.id);
+      const fields = movementFields(value);
+      const template = workspace.owners ? await readMandatoryTemplate(client, scope, id) : null;
+      return await confirmMandatoryCycle(client, scope, id, template ? { ...fields, name: template.name } : fields, mandatory.installments, mandatory.expectedCents);
     }
     if (existing) {
       if ('operation' in value) throw Error('movements/unsupported-edit');
-      return await updateMovement(client, scope, existing, value);
+      return await updateMovement(client, scope, { ...movementFields(existing), id: scopedId(existing.id), revision: existing.revision, status: existing.status }, movementFields(value));
     }
     const bankOperation = 'operation' in value;
     const kind = bankOperation ? value.operation : value.type;
@@ -64,8 +76,13 @@ export function useMovementSubmit() {
       if (await AsyncStorage.getItem(key) === id) await AsyncStorage.removeItem(key);
     });
     const saved = await (bankOperation
-      ? value.operation === 'transfer' ? createBankTransfer(client, scope, id, value) : createCashWithdrawal(client, scope, id, value)
-      : createMovement(client, scope, id, value)).catch(async error => {
+      ? value.operation === 'transfer'
+        ? (() => {
+          const destination = resolveScopedRecord(workspace, value.destinationAccountId);
+          return createBankTransfer(client, scope, id, { ...value, accountId: rawAccount!, destinationAccountId: destination.id }, destination.scope);
+        })()
+        : createCashWithdrawal(client, scope, id, { ...value, accountId: rawAccount! })
+      : createMovement(client, scope, id, movementFields(value))).catch(async error => {
       if (error instanceof Error && error.message === 'movements/operation-conflict') {
         completed.current = { key, draft: null };
         await releaseIntent();
@@ -75,7 +92,7 @@ export function useMovementSubmit() {
     completed.current = { key, draft };
     await releaseIntent();
     return saved;
-  }, [scope, canWrite]);
+  }, [workspace, canWrite]);
   const submit = React.useCallback(async (value: MovementSubmission, existing: Movement | null = null, mandatory?: { id: string; installments: number; expectedCents?: number }) => {
     if (running.current) throw Error('movements/in-progress');
     running.current = true;
@@ -85,13 +102,16 @@ export function useMovementSubmit() {
       for (;;) {
         try {
           const saved = await save(draft, value, existing, mandatory);
-          if (scope) await refreshAfterMovement(scope);
+          if (workspace) await refreshAfterMovement(workspace);
           return saved;
         }
         catch (error) {
           if (!(error instanceof MovementReferenceConfirmationRequired)) throw error;
           if (!mounted.current) return null;
-          const destination = 'destinationAccountId' in draft && error.accountId === draft.destinationAccountId ? draft : null;
+          const destinationId = 'destinationAccountId' in draft ? draft.destinationAccountId : null;
+          const rawDestinationId = destinationId && workspace ? resolveScopedRecord(workspace, destinationId).id : destinationId;
+          const sourceId = draft.accountId && workspace ? resolveScopedRecord(workspace, draft.accountId).id : draft.accountId;
+          const destination = 'destinationAccountId' in draft && (error.accountId === destinationId || (error.accountId === rawDestinationId && error.accountId !== sourceId)) ? draft : null;
           if (destination ? destination.destinationReferenceTreatment : draft.referenceTreatment) throw error;
           const choice = await new Promise<ReferenceChoice | null>(resolve => {
             resolveReference.current = resolve;
@@ -105,7 +125,7 @@ export function useMovementSubmit() {
       running.current = false;
       if (mounted.current) setIsSubmitting(false);
     }
-  }, [save, scope, refreshAfterMovement]);
+  }, [save, workspace, refreshAfterMovement]);
   const referenceDialog = reference && React.createElement(MovementReferenceDialog, {
     accountName: reference.accountName, referenceAt: reference.referenceAt, onChoice: chooseReference,
   });

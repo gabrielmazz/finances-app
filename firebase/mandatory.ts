@@ -2,7 +2,7 @@ import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit
 import { bankContextKey, requireBankEnvironment, requireBankReadEnvironment } from './banks';
 import { readCategory } from './categories';
 import type { AccountClient } from './profiles';
-import type { BankScope } from '../domain/banks';
+import { ownerBankScope, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
 import { validateMandatory, type MandatoryInput, type MandatoryTemplate } from '../domain/mandatory';
 import type { MovementType } from '../domain/movements';
 import { isTagVisibleInMandatoryUsageList } from '../utils/tagUsage';
@@ -34,17 +34,45 @@ export function parseMandatory(id: string, data: DocumentData): MandatoryTemplat
   };
 }
 
-export async function readMandatoryTemplate(client: AccountClient, scope: BankScope, id: string) {
+export async function readMandatoryTemplate(client: AccountClient, scope: BankScope, id: string): Promise<MandatoryTemplate> {
+  if (scope.owners) {
+    const target = resolveScopedRecord(scope, id);
+    const template = await readMandatoryTemplate(client, target.scope, target.id);
+    return { ...template, id, categoryId: scopedRecordId(target.scope.id, template.categoryId) };
+  }
   const result = await getDocFromServer(mandatoryRef(client, scope, id));
   requireBankReadEnvironment(client, scope);
   if (!result.exists()) throw Error('mandatory/not-found');
   return parseMandatory(result.id, result.data());
 }
 
-export async function readMandatoryPage(client: AccountClient, scope: BankScope, type: MovementType, after?: string | null) {
+export async function readMandatoryPage(client: AccountClient, scope: BankScope, type: MovementType, after?: string | null): Promise<{ items: MandatoryTemplate[]; next: string | null }> {
+  if (scope.owners) {
+    const target = resolveScopedRecord(scope, after ?? scopedRecordId(scope.owners[0].id, ''));
+    const index = scope.owners.findIndex(owner => owner.id === target.scope.id);
+    const owner = scope.owners[index], nextOwner = scope.owners[index + 1];
+    const page = await readMandatoryPage(client, target.scope, type, target.id);
+    if (!page.items.length && !page.next && nextOwner) return readMandatoryPage(client, scope, type, scopedRecordId(nextOwner.id, ''));
+    return {
+      items: page.items.map(item => ({ ...item, id: scopedRecordId(owner.id, item.id), categoryId: scopedRecordId(owner.id, item.categoryId), name: `${item.name} · ${owner.name}` })),
+      next: page.next ? scopedRecordId(owner.id, page.next) : nextOwner ? scopedRecordId(nextOwner.id, '') : null,
+    };
+  }
   const result = await getDocsFromServer(query(templates(client, scope), where('type', '==', type), where('isActive', '==', true), orderBy(documentId()), ...(after ? [startAfter(after)] : []), limit(20)));
   requireBankReadEnvironment(client, scope);
   return { items: result.docs.map(item => parseMandatory(item.id, item.data())), next: result.size === 20 ? result.docs.at(-1)!.id : null };
+}
+
+export async function readMandatoryList(client: AccountClient, scope: BankScope, type: MovementType, isCurrent: () => boolean) {
+  const items: MandatoryTemplate[] = [];
+  let cursor: string | null = null;
+  do {
+    if (!isCurrent()) return null;
+    const page = await readMandatoryPage(client, scope, type, cursor);
+    items.push(...page.items);
+    cursor = page.next;
+  } while (cursor);
+  return isCurrent() ? items : null;
 }
 
 export function newMandatoryId(client: AccountClient, scope: BankScope) {

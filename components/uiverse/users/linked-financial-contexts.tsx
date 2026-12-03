@@ -1,3 +1,4 @@
+import { useSession } from '@/hooks/useSession';
 import { useLinkedFinancialContexts } from '@/hooks/useUserProfile';
 import { View } from 'react-native';
 import { Button, ButtonText } from '@/components/ui/button';
@@ -6,9 +7,22 @@ import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
 import { cn } from '@/lib/utils';
 
 export default function LinkedFinancialContexts() {
+	const { relationships, relationshipError, reloadRelationships } = useSession();
 	const { uid, groupId, groups, loadError, selectError, switching, select, reload } = useLinkedFinancialContexts();
 
 	return <View className="mt-2 gap-3">
+		{relationshipError ? <View className="gap-2">
+			<Text accessibilityRole="alert" className={ui.errorText}>{relationshipError}</Text>
+			<Button variant="outline" onPress={reloadRelationships} className={cn(ui.secondaryButton, ui.focusRing, 'min-h-12')}>
+				<ButtonText className={ui.body}>Recarregar vínculos</ButtonText>
+			</Button>
+		</View> : !relationships ? <Text accessibilityLiveRegion="polite" className={ui.helper}>Carregando vínculos pessoais…</Text>
+			: <View className="gap-2">
+				{relationships.incoming.length > 0 && <Text className={ui.body}>{relationships.incoming.length} {relationships.incoming.length === 1 ? 'solicitação recebida' : 'solicitações recebidas'}</Text>}
+				{relationships.outgoing.length > 0 && <Text className={ui.helper}>{relationships.outgoing.length} {relationships.outgoing.length === 1 ? 'solicitação enviada' : 'solicitações enviadas'}</Text>}
+				{!relationships.linked.length && <Text className={ui.helper}>Nenhuma pessoa vinculada.</Text>}
+				{relationships.linked.map(person => <Text key={person.id} className={ui.body}>{person.name}</Text>)}
+			</View>}
 		{loadError ? (
 			<>
 				<Text accessibilityRole="alert" className={ui.errorText}>Não foi possível consultar os grupos compartilhados.</Text>

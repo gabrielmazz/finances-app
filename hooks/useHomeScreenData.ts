@@ -2,7 +2,7 @@ import React from 'react';
 import { useIsFocused } from 'expo-router';
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
-import type { BankScope } from '@/domain/banks';
+import { ownerBankScope, scopedRecordId, type BankScope } from '@/domain/banks';
 import { mandatoryAmount, mandatoryDueMonth, type MandatoryTemplate } from '@/domain/mandatory';
 import { summarizeHomeHistory } from '@/domain/homeHistory';
 import { CASH_HISTORY_ID, hasAmbiguousMovementIds } from '@/domain/movements';
@@ -13,7 +13,8 @@ import { hasCashHistory, readMovementTimeline, type TimelineCursor } from '@/fir
 import type { HomeInvestmentsData, HomeMovementsData, HomeOverviewData } from '@/types/presentation/home';
 import type { MovementRecord } from '@/types/bankMovements';
 import type { HomeMandatoryItem } from '@/types/presentation/home-mandatory-schedule';
-import { FEATURE_UNAVAILABLE_MESSAGE } from '@/utils/availability';
+import { investmentPortfolio } from '@/firebase/investments';
+import { useInvestmentHoldings } from './useInvestmentHoldings';
 import { resolveMonthlyOccurrence } from '@/utils/businessCalendar';
 import { toFinancialCivilDate } from '@/utils/financialCivilDate';
 import { useRecentMovements } from './useRecentMovements';
@@ -48,7 +49,17 @@ function nextMandatory(template: MandatoryTemplate, today: Date): HomeMandatoryI
 	};
 }
 
-async function readUpcoming(scope: BankScope) {
+async function readUpcoming(scope: BankScope): Promise<{ items: HomeMandatoryItem[]; incomplete: boolean }> {
+	if (scope.owners) {
+		const owners = await Promise.all(scope.owners.map(async owner => {
+			const result = await readUpcoming(ownerBankScope(scope, owner.id));
+			return { ...result, items: result.items.map(item => ({ ...item, id: scopedRecordId(owner.id, item.id), name: `${item.name} · ${owner.name}` })) };
+		}));
+		return {
+			items: owners.flatMap(owner => owner.items).sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime()),
+			incomplete: owners.some(owner => owner.incomplete),
+		};
+	}
 	const client = getFirebaseClient(), today = toFinancialCivilDate(new Date());
 	const pages = await Promise.all((['expense', 'gain'] as const).map(async type => {
 		const first = await readMandatoryPage(client, scope, type);
@@ -65,6 +76,7 @@ async function readUpcoming(scope: BankScope) {
 
 export function useHomeScreenData(_personId?: string | null) {
 	const accounts = useBankAccounts();
+	const holdings = useInvestmentHoldings();
 	const { scope } = accounts;
 	const focused = useIsFocused();
 	const project = selectedFinancialProject();
@@ -77,7 +89,7 @@ export function useHomeScreenData(_personId?: string | null) {
 	const historyKey = JSON.stringify([scope?.uid, scope?.kind, scope?.id, accountIds, refresh, accounts.ledgerRevision]);
 	const [history, setHistory] = React.useState<{ key: string; value: Awaited<ReturnType<typeof readHomeHistory>>; error?: string }>();
 	React.useEffect(() => {
-		if (!scope || !historyReady) return;
+		if (!focused || !scope || !historyReady) return;
 		let active = true;
 		void readHomeHistory(scope, JSON.parse(accountIds), () => active).then(value => {
 			if (active) setHistory({ key: historyKey, value });
@@ -85,7 +97,7 @@ export function useHomeScreenData(_personId?: string | null) {
 			if (active) setHistory({ key: historyKey, value: null, error: 'Não foi possível verificar o histórico financeiro do período.' });
 		});
 		return () => { active = false; };
-	}, [scope, historyKey, historyReady, accountIds]);
+	}, [focused, scope, historyKey, historyReady, accountIds]);
 	const [cashHistoryScope, setCashHistoryScope] = React.useState<BankScope | null>(null);
 	const [schedule, setSchedule] = React.useState<{ scope: BankScope; value?: Awaited<ReturnType<typeof readUpcoming>>; error?: string }>();
 	React.useEffect(() => {
@@ -164,19 +176,10 @@ export function useHomeScreenData(_personId?: string | null) {
 			incomplete: recent.incomplete || (accounts.active.loaded && !accounts.active.complete),
 		},
 		investments: {
-			data: {
-				portfolio: {
-					items: [],
-					totalCurrentBaseInCents: 0,
-					totalInitialInCents: 0,
-					totalSimulatedInCents: 0,
-					totalEstimatedGainInCents: 0,
-					investmentCount: 0,
-				},
-			} as HomeInvestmentsData,
-			loading: false,
-			error: FEATURE_UNAVAILABLE_MESSAGE,
+			data: { portfolio: holdings.portfolio ?? investmentPortfolio([]), projectionStatus: 'confirmed_only' } as HomeInvestmentsData,
+			loading: holdings.loading,
+			error: holdings.error,
 		},
-		reload: async () => { await accounts.reload(); recent.refresh(); setRefresh(value => value + 1); },
+		reload: async () => { await accounts.reload(); recent.refresh(); holdings.reload(); setRefresh(value => value + 1); },
 	};
 }

@@ -5,7 +5,7 @@ import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-tes
 import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { createBank, readBank } from '../../firebase/banks';
 import { createCategory } from '../../firebase/categories';
-import { archiveMandatoryTemplate, readMandatoryPage, readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/mandatory';
+import { archiveMandatoryTemplate, readMandatoryList, readMandatoryPage, readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/mandatory';
 import { cancelMandatoryCycle, confirmMandatoryCycle, readMovement, updateMovement } from '../../firebase/movements';
 import type { MandatoryInput } from '../../domain/mandatory';
 import type { AccountClient } from '../../firebase/profiles';
@@ -98,5 +98,31 @@ test('group members can read mandatory models only while their membership is cur
     await assert.rejects(readMandatoryPage(memberClient, memberScope, 'gain'));
     await assert.rejects(readMovement(memberClient, memberScope, saved.id));
     assert.equal((await readBank(adminClient, adminScope, { id: bank, source: 'new' })).balanceInCents, 1750);
+  } finally { await env.cleanup(); }
+});
+
+test('the recurring calendar reads all pages and abandons an obsolete request', async () => {
+  const env = await initializeTestEnvironment({ projectId: 'demo-lumus-foundation', firestore: { host: '127.0.0.1', port: 8089, rules: readFileSync('firestore.rules', 'utf8') } });
+  try {
+    const uid = 'mandatory-pages-' + Date.now();
+    const scope = { kind: 'personal' as const, id: uid, uid };
+    const client = { db: env.authenticatedContext(uid).firestore(), auth: { currentUser: { uid } } } as unknown as AccountClient;
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await Promise.all(Array.from({ length: 24 }, (_, index) => {
+        const id = 'mandatory-page-' + String(index).padStart(2, '0');
+        return setDoc(doc(db, 'financialContexts', 'personal:' + uid, 'mandatoryTemplates', id), {
+          type: 'expense', name: id, valueInCents: 100, categoryId: 'mandatoryTagE0000001', categorySource: 'new',
+          description: '', dueDay: 5, usesBusinessDays: false, installmentTotal: null, installmentStartDate: null,
+          installmentTotalValueInCents: null, isActive: true, revision: 0, installmentsCompleted: 0, lastCycle: null,
+          lastMovementDate: null, lastAmountCents: null, lastInstallments: 0,
+        });
+      }));
+    });
+    const items = await readMandatoryList(client, scope, 'expense', () => true);
+    assert.equal(items?.length, 24);
+    assert.equal(items?.at(-1)?.id, 'mandatory-page-23');
+    let checks = 0;
+    assert.equal(await readMandatoryList(client, scope, 'expense', () => ++checks === 1), null);
   } finally { await env.cleanup(); }
 });

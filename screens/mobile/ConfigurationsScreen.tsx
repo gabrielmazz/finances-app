@@ -47,6 +47,14 @@ TableHead,
 TableHeader,
 TableRow,
 } from '@/components/ui/table';
+
+import {
+	Tabs,
+	TabsIndicator,
+	TabsList,
+	TabsTrigger,
+	TabsTriggerText,
+} from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 
 // Importações relacionadas à navegação e autenticação
@@ -828,7 +836,6 @@ export default function ConfigurationsScreen() {
 		tableActionsHeaderClassName,
 		tableActionsCellClassName,
 		tableDoubleActionColumnClassName,
-		tableTagsMinWidthClassName,
 		tableIconButtonClassName,
 		tablePrimaryIconClassName,
 		tablePaginationContainerClassName,
@@ -886,6 +893,10 @@ export default function ConfigurationsScreen() {
 	const [categoryName, setCategoryName] = React.useState('');
 	const [categorySearch, setCategorySearch] = React.useState('');
 	const [categoryStatus, setCategoryStatus] = React.useState<'active' | 'archived' | 'all'>('active');
+	React.useEffect(() => {
+		const timeoutId = setTimeout(() => setCategorySearch(categoryName.trim()), 300);
+		return () => clearTimeout(timeoutId);
+	}, [categoryName]);
 	const categories = useCategories(openConfigurationSection === 'item-3', {
 		destination: tagFilter, status: categoryStatus, name: categorySearch,
 	});
@@ -1394,11 +1405,11 @@ export default function ConfigurationsScreen() {
 																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 															<TableRow className={tableHeaderRowClassName}>
-																<TableHead className={tableHeadTextClassName}>Banco</TableHead>
+																<TableHead className={`${tableHeadTextClassName} ${LUMUS_FORM_CLASS_NAMES.inlineLabel}`}>Nome do banco</TableHead>
 																<TableActionsHeader
 																	widthClassName="w-40"
 																	headerClassName={tableActionsHeaderClassName}
-																	textClassName={tableActionsHeaderTextClassName}
+																	textClassName={`${tableActionsHeaderTextClassName} ${LUMUS_FORM_CLASS_NAMES.inlineLabel}`}
 																/>
 															</TableRow>
 																		</TableHeader>
@@ -1511,48 +1522,68 @@ export default function ConfigurationsScreen() {
 																action: renderSectionAction(item.action),
 															})}
 															<Box className={`${notTintedCardClassName} px-4 py-4`}>
-																<VStack className="gap-2">
-																	<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Filtrar categorias por tipo</Text>
-																	<Input className="w-full">
-																		<InputField accessibilityLabel="Buscar categoria por nome" placeholder="Buscar por nome"
-																			value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => setCategorySearch(categoryName.trim())} returnKeyType="search" />
-																	</Input>
-																	<Button variant="outline" onPress={() => setCategorySearch(categoryName.trim())}><ButtonText>Pesquisar categorias</ButtonText></Button>
-																	<HStack className="flex-wrap gap-2">
-																		{(['active', 'archived', 'all'] as const).map(status => (
-																			<Button key={status} variant={status === categoryStatus ? 'solid' : 'outline'}
-																				accessibilityState={{ selected: status === categoryStatus }} onPress={() => setCategoryStatus(status)}>
-																				<ButtonText>{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas as situações'}</ButtonText>
-																			</Button>
-																		))}
-																	</HStack>
-																	<TagActionsheetSelector
-																		options={tagFilterOptions}
-																		selectedId={tagFilter}
-																		selectedLabel={tagFilterLabels[tagFilter]}
-																		onSelect={option => setTagFilter(option.id as CategoryFilterValue)}
-																		isDarkMode={isDarkMode}
-																		bodyTextClassName={bodyText}
-																		helperTextClassName={helperText}
-																		triggerClassName={fieldContainerCardClassName}
-																		placeholder="Selecione um filtro"
-																		sheetTitle="Filtrar categorias"
-																		emptyMessage="Nenhum filtro disponível."
-																		triggerHint="Toque para escolher um tipo de categoria."
-																		accessibilityLabel="Filtrar categorias por tipo"
-																	/>
+																<VStack className="gap-3">
+																	<Tabs
+																		value={categoryStatus}
+																		onValueChange={value => {
+																			if (value === 'active' || value === 'archived' || value === 'all') {
+																				setCategoryStatus(value);
+																			}
+																		}}
+																	>
+																		<TabsList accessibilityLabel="Situação das categorias">
+																			{(['active', 'archived', 'all'] as const).map(status => (
+																				<TabsTrigger
+																					key={status}
+																					value={status}
+																					className="flex-1 px-1"
+																					accessibilityLabel={status === 'all' ? 'Todas as situações' : undefined}
+																				>
+																					<TabsTriggerText>
+																						{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas'}
+																					</TabsTriggerText>
+																				</TabsTrigger>
+																			))}
+																			<TabsIndicator />
+																		</TabsList>
+																	</Tabs>
+																	<VStack>
+																		<Text className={LUMUS_FORM_CLASS_NAMES.label}>Buscar categoria por nome</Text>
+																		<Input className="w-full">
+																			<InputField accessibilityLabel="Buscar categoria por nome" placeholder="Buscar por nome"
+																				value={categoryName} onChangeText={setCategoryName} />
+																		</Input>
+																	</VStack>
+																	<VStack>
+																		<Text className={LUMUS_FORM_CLASS_NAMES.label}>Filtrar categorias por tipo</Text>
+																		<TagActionsheetSelector
+																			options={tagFilterOptions}
+																			selectedId={tagFilter}
+																			selectedLabel={tagFilterLabels[tagFilter]}
+																			onSelect={option => setTagFilter(option.id as CategoryFilterValue)}
+																			isDarkMode={isDarkMode}
+																			bodyTextClassName={bodyText}
+																			helperTextClassName={helperText}
+																			triggerClassName={fieldContainerCardClassName}
+																			placeholder="Selecione um filtro"
+																			sheetTitle="Filtrar categorias"
+																			emptyMessage="Nenhum filtro disponível."
+																			triggerHint="Toque para escolher um tipo de categoria."
+																			accessibilityLabel="Filtrar categorias por tipo"
+																		/>
+																	</VStack>
 																</VStack>
 															</Box>
 															{tagsTable.totalItems > 0 ? (
 																<Box className={`${notTintedCardClassName} overflow-hidden`}>
-																	<ScrollView horizontal nestedScrollEnabled className="w-full" contentContainerClassName="min-w-full" accessibilityLabel="Tabela de categorias. Role horizontalmente para acessar as ações."><Table className={`${tableBaseClassName} ${tableTagsMinWidthClassName}`}>
+																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 																			<TableRow className={tableHeaderRowClassName}>
-																				<TableHead className={tableHeadTextClassName}>Categoria</TableHead>
+																				<TableHead className={`${tableHeadTextClassName} ${LUMUS_FORM_CLASS_NAMES.inlineLabel}`}>Nome da categoria</TableHead>
 																				<TableActionsHeader
 																					widthClassName={tableDoubleActionColumnClassName}
 																					headerClassName={tableActionsHeaderClassName}
-																					textClassName={tableActionsHeaderTextClassName}
+																					textClassName={`${tableActionsHeaderTextClassName} ${LUMUS_FORM_CLASS_NAMES.inlineLabel}`}
 																				/>
 																			</TableRow>
 																		</TableHeader>
@@ -1618,7 +1649,7 @@ export default function ConfigurationsScreen() {
 																		<TableCaption className={tableCaptionClassName}>
 																			{categories.hasMore ? '' : `${tagsTable.totalItems} categoria(s) encontradas para o filtro atual.`}
 																		</TableCaption>
-																	</Table></ScrollView>
+																	</Table>
 																	{renderTablePagination('tags', tagsTable)}
 																</Box>
 															) : (

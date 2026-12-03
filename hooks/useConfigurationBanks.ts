@@ -1,13 +1,14 @@
 import React from 'react';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { useSession } from '@/hooks/useSession';
+import { canManagePersonalScope } from '@/domain/banks';
 import { archiveBank } from '@/firebase/banks';
 import { getFirebaseClient } from '@/firebase/client';
 
 export function useConfigurationBanks() {
   const accounts = useBankAccounts();
   const session = useSession();
-  const canWrite = !!accounts.scope && (accounts.scope.kind === 'personal' || (session.context?.kind === 'group' && session.context.role === 'admin'));
+  const canWrite = !!accounts.scope && (canManagePersonalScope(accounts.scope) || (session.context?.kind === 'group' && session.context.role === 'admin'));
   const items = React.useMemo(() => accounts.active.items.map(item => ({ id: item.id, name: item.name, colorHex: item.colorHex, iconKey: item.institutionKey,
     isActive: item.status === 'active' && !item.blocked, archived: false, financialSource: item.source, blocked: !!item.blocked })), [accounts.active.items]);
   const archive = React.useCallback(async (id: string, source: string | undefined) => {

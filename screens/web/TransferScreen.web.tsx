@@ -122,7 +122,7 @@ export default function TransferScreen() {
 	const applyPostSubmit = usePostSubmitBehavior('transferScreen');
 	const parsedTransferDate = React.useMemo(() => parseDateFromBR(transferDate), [transferDate]);
 	const { personId, banks, mayAlreadyBeIncluded, isLoadingBanks, banksError, originBalanceInCents, isLoadingBalance,
-		targetBalanceInCents, isLoadingTargetBalance, error: transferDataError, needsBanks, reload: reloadTransferData, hasMore, loadMore } = useTransferFormData(selectedSourceBankId, selectedTargetBankId, parsedTransferDate);
+		targetBalanceInCents, isLoadingTargetBalance, error: transferDataError, reload: reloadTransferData, hasMore, loadMore } = useTransferFormData(selectedSourceBankId, selectedTargetBankId, parsedTransferDate);
 	const mounted = React.useRef(true);
 	React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 	const transferValueInputRef = React.useRef<import('react').ComponentRef<typeof TextInput> | null>(null);
@@ -310,7 +310,6 @@ setTransferDescription(null);
 							<VStack className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} mt-4`}>
 								<MovementFormStatus loading={isLoadingBanks || isLoadingBalance || isLoadingTargetBalance} error={transferDataError} onRetry={reloadTransferData} />
 								{hasMore ? <Button variant="outline" isDisabled={isLoadingBanks || isSubmitting} onPress={loadMore}><ButtonText>Carregar mais contas</ButtonText></Button> : null}
-								{needsBanks ? <Text accessibilityRole="status" className={helperText}>Selecione dois bancos ativos. Cadastre os que faltam em Configurações.</Text> : null}
 								{null}
 
 								<HStack className="w-full flex-col gap-4 md:flex-row">

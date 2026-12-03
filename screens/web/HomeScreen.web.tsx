@@ -624,7 +624,7 @@ export default function HomeScreen() {
 												<InvestmentSkeleton base={skeletonBaseColor} />
 											) : portfolio.investmentCount === 0 ? (
 												<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>
-													Nenhum investimento registrado até o momento.
+													Nenhum investimento disponível para consulta neste contexto.
 												</Text>
 											) : distributionItems.length === 0 ? (
 												<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>
@@ -659,11 +659,11 @@ export default function HomeScreen() {
 																)}
 															</Text>
 														</View>
-														<View className={webStyles.totalRight}>
+														{investments.data.projectionStatus !== 'confirmed_only' && <View className={webStyles.totalRight}>
 															<Text
 																className={webStyles.totalLabel} style={{ color: webDashboardPalette.primaryText }}
 															>
-																{investments.data.projectionStatus === 'confirmed_only' ? 'Confirmado' : 'Simulado'}
+																Simulado
 															</Text>
 															<Text
 																className={`${webStyles.totalValue} ${webStyles.simulatedValue}`}
@@ -673,7 +673,7 @@ export default function HomeScreen() {
 																	shouldHideValues,
 																)}
 															</Text>
-														</View>
+														</View>}
 													</View>
 												</View>
 											)}

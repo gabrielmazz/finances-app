@@ -1,7 +1,7 @@
 import { getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, initializeAuth } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
-import { authPersistence } from './authPersistence';
+import { createAuthPersistence } from './authPersistence';
 import { readFirebaseConfig } from './config';
 
 function createClient() {
@@ -12,7 +12,7 @@ function createClient() {
 	});
 	const app = getApps().find((app) => app.name === '[DEFAULT]') || initializeApp(config.options);
 	if (app.options.projectId !== config.options.projectId) throw new Error('config/project-mismatch');
-	const auth = initializeAuth(app, { persistence: authPersistence });
+	const auth = initializeAuth(app, { persistence: createAuthPersistence() });
 	const db = getFirestore(app);
 	if(config.mode==='emulator'){
 		connectAuthEmulator(auth, `http://${config.host}:${config.authPort}`, { disableWarnings: true });

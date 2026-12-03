@@ -1,27 +1,27 @@
 ---
 tags: [frontend, arquitetura]
-relacionado: [[MOC - Lumus Finanças]], [[Remoção do Backend]]
+relacionado: [[Perfil do Usuário]], [[Segurança e Preparação para Produção]], [[Migração Financeira Definitiva]]
 status: ativo
 tipo: arquitetura
-versao: 3.0.0
+versao: 3.2.0
 ---
 
 # Gerenciamento de Usuários
 
-Em Meu perfil, **Contas vinculadas** lista até cinco grupos previamente autorizados e ativos. O cliente exige o token Auth e a geração correspondente no grant protegido e verifica cada grupo no servidor. A seção identifica o contexto e o papel atual. Quando o documento protegido contém participantes informados, só o grupo selecionado mostra essa lista. A permissão efetiva continua no grant de cada titular.
+Em **Meu perfil**, a seção **Contas vinculadas** mostra as solicitações recebidas e enviadas e os nomes das pessoas vinculadas. **Gerenciar vínculos** abre a tela existente. A tela agrupa solicitações recebidas, solicitações enviadas e vínculos ativos, mostra a quantidade em cada grupo e apresenta uma mensagem quando estiver vazio. O retorno ao Perfil permanece disponível pela navegação do dispositivo ou do navegador, sem um botão adicional no conteúdo. A busca confirma a existência do ID exato que a outra pessoa compartilhou pelo Perfil. O Firestore confirma a existência da conta sem retornar o perfil. Em **Gerenciar vínculos**, cada titular pode exibir ou ocultar seu nome para quem já conhece o ID exato. O resultado mostra o nome autorizado junto do ID e a consulta não permite listar usuários. Quem recebe o convite decide se quer aceitá-lo ou recusá-lo. O remetente pode cancelar a solicitação pendente e qualquer participante pode desvincular após confirmação.
 
-Na 1.7, abrir um grupo muda o contexto das telas financeiras. O papel **Administrador** permite gravar quando o ambiente está liberado. **Participante** permite consultar. Nas duas situações, cada titular mantém seu contexto pessoal acessível. A saída voluntária da visualização usa **Voltar às contas pessoais**. A revogação administrativa do grant ou o encerramento do grupo retorna automaticamente ao contexto pessoal e descarta os dados da tela anterior.
+## Consentimento e gestão compartilhada
 
-No histórico do Git, o commit `594f2d2` registra o formulário **Vincular usuário**, com convite por ID, prévia, aceite pelo destinatário e revogação. O vínculo de pessoas era distinto da filiação a grupos. A 1.7 usa somente o contexto protegido atual para compartilhar finanças. O inventário oficial apresentou dois contextos pessoais e nenhum grupo ou grant protegido. Convite, aceite e saída com efeito em permissões oficiais dependem de autorização específica. O [roteiro da 1.7](../docs/mvp170-resultado.md) descreve a confirmação voluntária usando o modelo atual.
+O fluxo recupera o protocolo Spark do histórico Git `594f2d2`. Cada par ordenado de UIDs tem um documento em `financialUserLinks/{primeiro}:{segundo}`. A transação verifica a revisão e grava o recibo junto do estado. Envio e aceite gravam uma cota por janela de um minuto, com início marcado pelo servidor. O cliente tenta a outra transição apenas se o servidor rejeitar a primeira e já existir uma janela válida para reavaliar. O destinatário aceita dentro de sete dias. A recusa, o cancelamento e a desvinculação gravam o estado revogado. Um novo convite exige novo aceite.
 
-## Arquivos de apresentação
+Cada vínculo aceito dá aos dois titulares acesso aos registros financeiros um do outro. A Home reúne automaticamente os registros próprios e os vínculos diretos após o login. Os formulários mostram os bancos autorizados com seus titulares. A escolha do banco define onde o lançamento é salvo e quais categorias podem ser usadas. Em lançamentos em dinheiro, a categoria identifica o titular.
 
-AddUserRelationScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
+A chave de apresentação combina titular e ID original. As gravações mantêm o UID do titular no caminho e registram o usuário autenticado como autor. Transferências entre titulares gravam as duas pontas e atualizam os dois saldos na mesma transação. A atividade consolidada conta o par uma vez. A desvinculação revoga imediatamente a leitura e a escrita nos dois sentidos e retira os dados da Home nas duas sessões. Perfis, credenciais e vínculos indiretos ficam fora do compartilhamento.
 
-Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
+## Prova legada
 
-## Acesso vinculado na revisão de 25/11
+Em 27/11/2026, a inspeção oficial somente leitura encontrou dois perfis e uma referência recíproca entre eles. Encontrou zero documentos de grant bilateral e zero pares Spark legados nos caminhos dos titulares. Os novos caminhos de consentimento estavam vazios. As Rules antigas registradas em `artifacts/security-publication-20261109/before.rules` permitiam gravações autenticadas amplas. Assim, o formato de um registro antigo, o carimbo no conteúdo e o campo `relatedIdUsers` não provam consentimento.
 
-O seletor lista grupos ativos com claim Auth e concessão vigente. Membros consultam o contexto autorizado e retornam ao pessoal se perderem a concessão. A aplicação anterior reconhecia um vínculo bilateral protegido ou referências mútuas acompanhadas de concessões bilaterais. A arquitetura canônica reserva contextos pessoais aos titulares. O inventário do corte não comprova concessão canônica para o vínculo pessoal citado. A recuperação do vínculo real exige confirmar a concessão protegida aplicável e sua correspondência com o contexto canônico.
+A recuperação usa evidência independente para cada parte e hash da fonte revisada. `script/relationship-recovery.ts` valida a aprovação e prepara um documento sanitizado para o mesmo caminho das novas solicitações. A execução administrativa deve usar precondição de criação e verificar os UIDs no Auth. O cliente permanece incapaz de criar um estado aceito diretamente. O teste no emulador preserva os documentos de origem, rejeita grants antigos sem prova e restaura um vínculo autorizado sintético. A inspeção oficial não encontrou prova suficiente para recuperar automaticamente o vínculo citado.
 
-A consulta agregada de 25/11 encontrou zero autorizações habilitadas e zero grupos ativos no projeto oficial. A leitura por coleção de vínculos Spark legados retornou HTTP 400. Nenhuma autorização de contexto pessoal de terceiros foi comprovada nessa consulta.
+Ver [[Perfil do Usuário]], [[Dashboard Home]], [[Processo de Release]] e [[Auditoria de Design]].

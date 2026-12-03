@@ -20,6 +20,7 @@ export type Category = Omit<CategoryInput, 'usageType'> & {
   status: 'active' | 'archived';
   revision: number;
   blocked: boolean;
+  ownerName?: string;
 };
 
 export function validateCategoryInput(input: CategoryInput): CategoryInput {

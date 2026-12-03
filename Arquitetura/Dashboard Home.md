@@ -29,3 +29,11 @@ Desde a 1.7.1, a Home e o extrato compartilham a ordem por data civil de São Pa
 A Home Web e Mobile agrupa gastos dos últimos três meses e atividades de 1º de janeiro até o dia financeiro atual em São Paulo. Os gastos seguem a regra dos totais do extrato. Transferências, saques e ajustes ficam fora do total de consumo. A atividade considera eventos confirmados e conta uma transferência com par identificado uma vez. Lançamentos cancelados ficam fora da leitura. O resumo mensal e os gráficos compartilham a leitura paginada. A agregação canônica dispensa consultas de categorias. Falhas de leitura e períodos vazios têm estados próprios.
 
 O observador por contexto invalida a Home após alterações em lançamentos. O histórico é relido quando há uma alteração confirmada para incorporar edições e cancelamentos retroativos. Em contexto legado, o total depende da completude das contas autorizadas.
+
+A consulta de histórico roda enquanto a Home está em foco. Mudanças na lista de convites que preservam os titulares ativos reutilizam o mesmo escopo de leitura. Mudanças de titularidade descartam o resultado anterior e disparam novas consultas autorizadas.
+
+No Mobile, os dois avisos de carregamento dos gráficos usam uma região de anúncios discreta. O Android rejeitava o papel `status` no componente de texto, o que deixava a Home vazia depois do login.
+
+## Contextos vinculados
+
+A Home reúne automaticamente as contas próprias e as dos vínculos diretos aceitos. Os dados são agrupados ao abrir a sessão e atualizados quando um vínculo é aceito ou revogado. A visão consolidada soma centavos por titular e agrega o calendário, o histórico e os indicadores financeiros. Os saldos de cada conta permanecem separados. O extrato e os cartões mantêm identidades compostas no cliente. Uma transferência continua aparecendo na conta correspondente à sua ponta, fica fora dos totais de receitas e despesas e conta uma vez no mapa de atividade. Os compromissos são consultados em até duas páginas por tipo e titular. A carteira apresenta os saldos confirmados projetados para o contexto autorizado. Ver [[Gerenciamento de Usuários]] e [[Investimentos]].

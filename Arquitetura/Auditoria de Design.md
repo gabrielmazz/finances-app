@@ -45,3 +45,17 @@ O painel adicional Dados da conta foi removido das variantes Web e mobile do ext
 - Bancos. A coluna de ações foi compactada e o contêiner usa a largura disponível. As ações mantêm alvos interativos e rótulos.
 - Categorias. Os filtros e a paginação exibem os estados disponíveis. Os seletores oferecem acesso à próxima página em diferentes alturas de tela.
 - Formulários financeiros. A modalidade de pagamento e o valor previsto entram no formulário existente. Foram mantidos os componentes de interação do Lumus.
+
+## Contas vinculadas em 27/11
+
+A remoção da rota de vínculos e a ausência de estados de consentimento bloqueavam o fluxo na Web e no Mobile. O Perfil reutiliza seu painel, o formulário compartilhado comunica solicitações e vínculo ativo, e os botões mantêm rótulo, estado, foco e toque conforme o design system. A consulta vinculada identifica titulares e desativa as ações de gravação aplicáveis. Carregamento, nova tentativa e confirmação de revogação ficam no fluxo existente.
+
+## Refinamento de perfil e vínculos — 2026-11-29
+
+- **Moderado — agrupamento visual:** solicitações recebidas, enviadas e vínculos ativos apareciam como títulos e mensagens sem separação. Agrupados em superfícies do design system, com contagem e estados vazios explícitos.
+- **Moderado — feedback da cópia:** a confirmação do ID dependia de um verificador inativo. O sucesso agora aciona diretamente a notificação existente.
+- **Validação:** revisão das variantes Web e Mobile, detector de layout sem achados, `npm run lint:styles` e `npm run typecheck` aprovados. Sem captura em navegador ou aparelho nesta alteração.
+- **Risco residual:** confirmar a composição visual final em navegador e aparelho continua pendente.
+
+
+Na revisão da busca de vínculos, a confirmação separa nome autorizado e ID selecionável. O formulário comunica a visibilidade do nome no mesmo fluxo e permite revogar a exibição.

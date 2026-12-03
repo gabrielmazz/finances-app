@@ -48,9 +48,8 @@ export default function PerfilPersonScreen() {
 			: state.accessSummary.monitoredRecordsCount;
 	const handleCopyId = async () => {
 		const copied = await state.copyId();
-		const isCurrent = beginFeedback();
-		if (copied && isCurrent()) {
-			showNotifierAlert({ description: 'ID copiado para a área de transferência.', type: 'success', isDarkMode });
+		if (copied) {
+			showNotifierAlert({ title: 'ID copiado', description: 'Seu ID foi copiado para a área de transferência.', type: 'success', isDarkMode });
 		}
 	};
 
@@ -154,7 +153,7 @@ export default function PerfilPersonScreen() {
 										className={cn(form.input.replace(` ${ui.focusRing}`, ''), 'pointer-events-none min-w-0 flex-1 select-text opacity-40')} />
 									<button type="button" onClick={() => void handleCopyId()} aria-label="Copiar meu ID" className={cn(ui.iconButton, ui.surface, 'inline-flex shrink-0 items-center justify-center bg-transparent p-0 text-yellow-600 dark:text-yellow-300')}><Copy size={18} aria-hidden /></button>
 								</HStack>
-								{isRouteVisible('addUserRelation') && <Link href={createAppHref(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, ui.focusRing, 'mt-3 flex min-h-12 w-full items-center justify-center gap-2 px-4 text-base font-bold no-underline')}><UsersRound size={18} aria-hidden />Relacionar usuário</Link>}
+								{isRouteVisible('addUserRelation') && <Link href={createAppHref(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, ui.focusRing, 'mt-3 flex min-h-12 w-full items-center justify-center gap-2 px-4 text-base font-bold no-underline')}><UsersRound size={18} aria-hidden />Gerenciar vínculos</Link>}
 							</section>
 						</div>
 					) : null}

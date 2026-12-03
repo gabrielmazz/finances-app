@@ -8,9 +8,9 @@ versao: 3.0.0
 
 # Perfil do Usuário
 
-Hero, campos de identificação, edição do nome e acesso a vínculos permanecem. Nome, UID, email de Auth e data legada são lidos do perfil próprio; copiar usa o UID real. Data ausente/inválida fica sem valor. Nome é validado e salvo por transação com comparação do nome esperado, sem sobrescrever campos antigos ou repetir escrita idêntica.
+Hero, campos de identificação, edição do nome e acesso a vínculos permanecem. Nome, UID, email de Auth e data legada são lidos do perfil próprio; copiar usa o UID real e confirma o sucesso com uma notificação. Data ausente/inválida fica sem valor. Nome é validado e salvo por transação com comparação do nome esperado, sem sobrescrever campos antigos ou repetir escrita idêntica.
 
-O usuário completa explicitamente o nome de um perfil ausente. **Contas vinculadas** abre os grupos ativos verificados e apresenta o papel de cada vínculo. A seleção pertence à sessão da interface. A perda de acesso retorna ao contexto pessoal, com aviso na área existente do aplicativo. As Rules preservam o perfil e o e-mail de cada titular sob seu próprio UID. Os dados de grupo ficam sob o par claim Auth e grant em `_authorizations`. Ver [[Gerenciamento de Usuários]] e [[Segurança e Preparação para Produção]].
+O usuário completa explicitamente o nome de um perfil ausente. **Contas vinculadas** mostra os nomes dos vínculos ativos e os convites pendentes. **Gerenciar vínculos** permite enviar, aceitar, recusar ou cancelar convites e desvincular. O aceite libera automaticamente a consulta e a gestão nos dois sentidos. As contas vinculadas aparecem na Home e nos formulários. Os grupos financeiros continuam com seleção própria. O Perfil continua restrito ao próprio titular, incluindo o e-mail. Os grupos administrativos usam claim Auth e grant em `_authorizations`. Ver [[Gerenciamento de Usuários]] e [[Segurança e Preparação para Produção]].
 
 ## Arquivos de apresentação
 

@@ -11,24 +11,25 @@ import { FEATURE_UNAVAILABLE_MESSAGE } from '@/utils/availability';
 export function useMovementFormEntry(id?: string | null) {
   const scope = useCategoryScope();
   const [version, setVersion] = React.useState(0);
-  const [state, setState] = React.useState<{ movement: Movement | null; loading: boolean; error: string | null; tagName?: string; tagIcon?: import('@/utils/tagIconCatalog').TagIconSelection; bankName?: string }>({ movement: null, loading: !!id, error: null });
+  const identity = JSON.stringify([id, scope?.uid, scope?.kind, scope?.id]);
+  const [state, setState] = React.useState<{ identity: string; movement: Movement | null; loading: boolean; error: string | null; tagName?: string; tagIcon?: import('@/utils/tagIconCatalog').TagIconSelection; bankName?: string }>({ identity, movement: null, loading: !!id, error: null });
   React.useEffect(() => {
     let active = true;
-    if (id === undefined) { setState({ movement: null, loading: false, error: FEATURE_UNAVAILABLE_MESSAGE }); return () => { active = false; }; }
-    if (id === null) { setState({ movement: null, loading: false, error: null }); return () => { active = false; }; }
-    if (!scope) { setState({ movement: null, loading: false, error: 'Não foi possível identificar o contexto financeiro.' }); return () => { active = false; }; }
-    setState({ movement: null, loading: true, error: null });
+    if (id === undefined) { setState({ identity, movement: null, loading: false, error: FEATURE_UNAVAILABLE_MESSAGE }); return () => { active = false; }; }
+    if (id === null) { setState({ identity, movement: null, loading: false, error: null }); return () => { active = false; }; }
+    if (!scope) { setState({ identity, movement: null, loading: false, error: 'Não foi possível identificar o contexto financeiro.' }); return () => { active = false; }; }
+    setState({ identity, movement: null, loading: true, error: null });
     const client = getFirebaseClient();
     void readMovement(client, scope, id).then(async movement => {
       const [tag, bank] = await Promise.all([
         readCategory(client, scope, { id: movement.categoryId, source: movement.categorySource }).catch(() => null),
         movement.accountId ? readBank(client, scope, { id: movement.accountId, source: 'new' }).catch(() => null) : null,
       ]);
-      if (active) setState({ movement, tagName: tag?.name ?? 'Categoria indisponível', tagIcon: tag ?? undefined, bankName: bank?.name, loading: false, error: null });
-    }, reason => { if (active) setState({ movement: null, loading: false, error: errorMessage(reason) }); });
+      if (active) setState({ identity, movement, tagName: tag?.name ?? 'Categoria indisponível', tagIcon: tag ?? undefined, bankName: bank?.name, loading: false, error: null });
+    }, reason => { if (active) setState({ identity, movement: null, loading: false, error: errorMessage(reason) }); });
     return () => { active = false; };
-  }, [id, scope, version]);
-  const movement = state.movement;
+  }, [id, scope, version, identity]);
+  const movement = state.identity === identity ? state.movement : null;
   const record = React.useMemo<Record<string, unknown> | null>(() => {
     if (!movement) return null;
     const [year, month, day] = movement.date.split('-').map(Number);

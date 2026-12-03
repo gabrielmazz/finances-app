@@ -50,4 +50,15 @@ describe('adaptadores de rota por plataforma', () => {
 
 		expect(rootRouteFiles).toEqual(['_layout.tsx', 'index.tsx']);
 	});
+
+	it('usa o login nativo também no fallback do grupo mobile', () => {
+		const source = fs.readFileSync(path.join(platformDirectories.mobile, 'index.tsx'), 'utf8');
+		expect(source).toContain('@/screens/mobile/LoginScreen');
+	});
+
+	it('anuncia o carregamento da Home com uma região compatível com Android', () => {
+		const source = fs.readFileSync(path.join(process.cwd(), 'screens/mobile/HomeScreen.tsx'), 'utf8');
+		expect(source).not.toMatch(/accessibilityRole=["']status["']/);
+		expect(source).toContain('accessibilityLiveRegion="polite">Carregando atividades');
+	});
 });

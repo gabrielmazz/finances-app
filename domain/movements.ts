@@ -33,7 +33,7 @@ export type BankOperationInput = Pick<MovementInput, 'amountCents' | 'date' | 't
 export type BankTransferInput = BankOperationInput & { destinationAccountId: string; destinationReferenceTreatment?: ReferenceChoice };
 export type BankLedgerInput = BankOperationInput & Pick<MovementInput, 'name' | 'type' | 'paymentFormats'> & (
   { operation: 'cash-withdrawal' } |
-  { operation: 'transfer-out' | 'transfer-in'; transferId: string }
+  { operation: 'transfer-out' | 'transfer-in'; transferId: string; counterpartyOwnerId?: string }
 );
 export type LedgerInput = MovementInput | BankLedgerInput;
 export type LedgerEntry = LedgerInput & Pick<Movement, 'id' | 'status' | 'revision'>;

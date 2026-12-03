@@ -6,7 +6,12 @@ export function useCategoryScope(): BankScope | null {
   const session = useSession();
   const uid = session.user?.uid;
   const kind = session.context?.kind;
-  const id = session.context?.kind === 'group' ? session.context.groupId : uid;
-  return React.useMemo(() => uid && kind && id && !session.contextError ? { uid, kind, id } : null,
-    [uid, kind, id, session.contextError]);
+  const groupId = session.context?.kind === 'group' ? session.context.groupId : null;
+  const owners = session.context?.kind === 'linked' ? session.context.owners : null;
+  const error = session.contextError;
+  return React.useMemo<BankScope | null>(() => {
+    if (!uid || !kind || error) return null;
+    if (owners) return { uid, kind: 'personal', id: owners.map(owner => owner.id).join(':'), owners };
+    return groupId === null ? { uid, kind: 'personal', id: uid } : { uid, kind: 'group', id: groupId };
+  }, [uid, kind, groupId, owners, error]);
 }

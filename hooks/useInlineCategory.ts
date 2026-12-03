@@ -5,7 +5,7 @@ import { APP_ROUTE_PATHS, navigateToRoute, type AppRoutePath } from '@/utils/nav
 import type { CategoryPlacement } from '@/utils/categoryAvailability';
 import { useCategoryScope } from './useCategoryScope';
 
-export function useInlineCategory(placement: CategoryPlacement, origin: AppRoutePath, select: (category: Category) => void) {
+export function useInlineCategory(placement: CategoryPlacement, origin: AppRoutePath, select: (category: Category) => void, bankId?: string | null) {
   const scope = useCategoryScope();
   const form = React.useRef<ReturnType<typeof registerCategoryForm> | null>(null);
   React.useEffect(() => () => form.current?.clear(), [scope]);
@@ -15,7 +15,7 @@ export function useInlineCategory(placement: CategoryPlacement, origin: AppRoute
     form.current?.clear();
     form.current = registerCategoryForm(scope, select);
     navigateToRoute(APP_ROUTE_PATHS.addRegisterTag, {
-      placement, returnAfterCreate: '1', returnToRoute: origin, categoryFormId: form.current.id,
+      placement, ...(bankId ? { categoryBankId: bankId } : {}), returnAfterCreate: '1', returnToRoute: origin, categoryFormId: form.current.id,
     });
-  }, [scope, select, placement, origin]);
+  }, [scope, select, placement, origin, bankId]);
 }

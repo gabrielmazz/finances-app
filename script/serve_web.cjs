@@ -50,7 +50,7 @@ function createWebServer(directory) {
 }
 
 if (require.main === module) {
-	const server = createWebServer(path.join(__dirname, '..', 'dist'));
+	const server = createWebServer(process.env.LUMUS_WEB_DIR || path.join(__dirname, '..', 'dist'));
 	const port = Number(process.env.LUMUS_WEB_PORT || 4173);
 	server.listen(port, '127.0.0.1', () => console.log(`Lumus: http://127.0.0.1:${port}`));
 	server.on('error', (error) => {

@@ -1,7 +1,7 @@
 import { validId } from '../../domain/banks';
-import { cents, digest, flag, requiredDate, Review, target, text, type Identity, type MigrationDocument, type Scope } from './records';
+import { boundedText, cents, digest, flag, requiredDate, Review, target, text, type Identity, type MigrationDocument, type Scope } from './records';
 
-const supported = new Set(['bankAccounts', 'accountOpenings', 'categories', 'movements', 'mandatoryTemplates']);
+const supported = new Set(['bankAccounts', 'accountOpenings', 'categories', 'movements', 'mandatoryTemplates', 'investments']);
 const memberId = /^[A-Za-z0-9]{20}(?:-credit|-\d{4}-(?:0[1-9]|1[0-2]))?$/;
 
 export function verifyCanonical(doc: MigrationDocument, documents: ReadonlyMap<string, MigrationDocument>, identities: Identity[]) {
@@ -47,6 +47,15 @@ export function verifyCanonical(doc: MigrationDocument, documents: ReadonlyMap<s
     if (!text(doc, 'name') || !['active', 'archived'].includes(text(doc, 'status') ?? '') ||
         (!['expense', 'gain', 'both'].includes(text(doc, 'usageType') ?? '') && (!doc.fields.usageType || !('nullValue' in doc.fields.usageType))))
       throw new Review('invalid-canonical-category');
+  } else if (collection === 'investments') {
+    if (scope.kind !== 'personal' || !['active', 'archived'].includes(text(doc, 'status') ?? '') ||
+        !/^[A-Za-z0-9]{20}$/.test(id) || cents(doc, 'initialValueInCents') < 0 || cents(doc, 'currentValueInCents') < 0 ||
+        !/^financeInvestments\/[^/]+$/.test(text(doc, 'historicalSourcePath') ?? '') ||
+        Object.keys(doc.fields).some(field => !['schemaVersion','scopeKind','scopeId','historicalSourcePath','name','bankId','initialValueInCents','currentValueInCents','valuationAt','status'].includes(field)))
+      throw new Review('invalid-canonical-investment');
+    boundedText(text(doc, 'name'), 100);
+    requiredDate(doc, 'valuationAt');
+    related('bankAccounts', text(doc, 'bankId'));
   } else if (collection === 'mandatoryTemplates') {
     if (!text(doc, 'name') || !['gain', 'expense'].includes(text(doc, 'type') ?? '') || cents(doc, 'valueInCents') <= 0)
       throw new Review('invalid-canonical-template');

@@ -48,6 +48,22 @@ Atualizar o documento do módulo e este Active Context quando comportamento/arqu
 
 ## Active Context
 
+- 2026-12-01, candidata 1.8.1 de estabilização Mobile. O SoLoader 0.13 corrige a falha nativa reproduzida ao carregar o pacote ARM64 em Android 15. A inicialização oferece recuperação, o bundle exclui as rotas Web e os calendários de obrigatórios consultam todas as páginas. O APK manteve o pacote e o certificado da 1.8.0 e foi instalado no AVD. A assinatura de debug limita a distribuição. Ver [[Processo de Release]] e [homologação Mobile](docs/homologacao-mobile-1.8.1.md).
+
+- 2026-12-01, removidos o botão de atualização da análise por categoria, a orientação de cadastro na transferência e os controles de carregar mais das listas de obrigatórios. A rota de investimentos fica bloqueada e seu atalho não aparece na navegação. Ver [[Análise por Categoria]], [[Transferências]], [[Despesas Fixas]], [[Receitas Fixas]], [[Investimentos]] e [[Visibilidade de Rotas]].
+
+- 2026-12-01, release 1.8.0: a Web oficial foi publicada no Hosting e comparada com a exportação local. O APK ARM64 usa `versionCode` 13, mantém o certificado anterior e passou as verificações de assinatura e alinhamento de 16 KiB. Nenhuma Rule ou dado financeiro foi alterado; a instalação física segue pendente por falta de aparelho conectado. Ver [[Processo de Release]].
+
+- 2026-11-29, vínculos aceitos aparecem automaticamente na Home e nos formulários dos dois titulares. O banco escolhido determina onde a movimentação é gravada. A seleção manual de contexto e o segundo pedido de autorização saíram do fluxo. Àquela data, a revisão ainda era candidata local; sua distribuição foi concluída no release 1.8.0. Ver [[Gerenciamento de Usuários]], [[Perfil do Usuário]] e [[Transferências]].
+
+- 2026-11-29, Configurações: situações de categorias em tabs, busca automática com debounce de 300 ms e tabela ajustada à largura do acordeão para manter as ações acessíveis, com labels alinhados ao padrão dos formulários de despesa. Ver [[Configurações]] e [[Gerenciamento de Tags]].
+
+- 2026-11-29, Rules de vínculos publicadas no Firebase oficial e verificadas pelo hash. O projeto continua no Spark. A revisão usa horário do servidor na cota de convites e inclui exibição voluntária do nome por ID exato. A entrega oficial do cliente Web e Mobile segue em etapa própria. Ver [[Processo de Release]].
+
+- 2026-11-29, Perfil e vínculos: copiar o ID agora mostra confirmação de sucesso, e a tela de gerenciamento agrupa solicitações/vínculos com contagens e estados vazios. Removido o botão visível de retorno ao Perfil; a navegação de sistema permanece. Ver [[Perfil do Usuário]], [[Gerenciamento de Usuários]] e [[Auditoria de Design]].
+
+- 2026-11-27, candidata de vínculos testada localmente. O Perfil recupera convites por ID, aceite, recusa, cancelamento e desvinculação. A consulta individual e consolidada usa os contextos canônicos de titulares diretos. A análise por categoria usa o extrato autorizado, e a carteira usa projeções sanitizadas de saldos de investimentos. A inspeção oficial confirmou Spark e encontrou uma referência recíproca sem prova protegida de consentimento. Ver [[Gerenciamento de Usuários]], [[Análise por Categoria]], [[Investimentos]] e [[Processo de Release]].
+
 - 2026-11-25, revisão funcional local Web e Mobile. Categorias usam destinos compartilhados, filtros antes da paginação e retorno ao formulário com a categoria selecionada. A Home recupera gastos por data civil e atividade anual por contexto. O emulador e a candidata canônica cobrem dinheiro, classificação de despesas e valor efetivo por parcela. O vínculo pessoal legado citado depende de uma concessão protegida verificável. Ver [[Gerenciamento de Tags]], [[Dashboard Home]], [[Despesas Fixas]], [[Transações de Despesas]] e [[Gerenciamento de Usuários]].
 
 - 2026-11-24, entrega da 1.7.1. O Hosting oficial serve a Web atualizada. O APK ARM64 assinado usa o mesmo certificado da 1.7.0 e inclui o recibo das Rules ativas. A execução em aparelho Android continua pendente. Ver [[Processo de Release]].

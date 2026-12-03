@@ -565,10 +565,6 @@ export default function CategoryAnalysisScreen() {
 									</Popover>
 								</HStack>
 
-								{/* Os filtros continuam acessíveis para corrigir períodos inválidos ou repetir uma consulta. */}
-								<Button variant="outline" onPress={() => void loadAnalysis(true)} isDisabled={isLoading || isRefreshing || isExportingPdf || Boolean(rangeError)}>
-									<ButtonText>Atualizar análise</ButtonText>
-								</Button>
 								<CategoryAnalysisPeriodFields
 									range={range} error={rangeError} disabled={isLoading || isRefreshing || isExportingPdf}
 									onStartChange={setStartDate} onEndChange={setEndDate}

@@ -2,7 +2,7 @@ import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useMovementFormEntry } from '@/hooks/useMovementFormEntry';
-import { movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
+import { categoryMatchesBank, movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
 import { useMovementSubmit } from '@/hooks/useMovementSubmit';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import { errorMessage } from '@/application/errors';
@@ -298,7 +298,6 @@ export default function AddRegisterGainScreen() {
 	}, [params.gainId]);
 	const isEditing = Boolean(editingGainId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingGainId);
-	const { banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement);
 
 	const templateData = React.useMemo(() => {
 		const decodeParam = (value?: string | string[]) => {
@@ -404,6 +403,7 @@ export default function AddRegisterGainScreen() {
 		params.templateLockBank,
 		params.templateInvestmentName,
 	]);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement, selectedBankId, templateData?.mandatoryGainId);
 
 	const [hasAppliedTemplate, setHasAppliedTemplate] = React.useState(false);
 	const linkedMandatoryGainId = React.useMemo(
@@ -511,7 +511,7 @@ export default function AddRegisterGainScreen() {
 	}, []);
 	const openInlineCategory = useInlineCategory('gain', APP_ROUTE_PATHS.addRegisterGain, category => {
 		handleSelectTag({ ...category, id: category.source + ':' + category.id });
-	});
+	}, selectedBankId);
 	const handleOpenAddTagScreen = React.useCallback(() => {
 		if (isAddTagButtonDisabled) {
 			return;
@@ -521,9 +521,10 @@ export default function AddRegisterGainScreen() {
 	}, [openInlineCategory, isAddTagButtonDisabled]);
 
 	const handleSelectBank = React.useCallback((bank: BankActionsheetOption) => {
+		if (!categoryMatchesBank(movementScope, selectedTagId, bank.id)) setSelectedTagId(null);
 		setSelectedBankId(bank.id);
 		setSelectedMovementBankName(bank.name);
-	}, []);
+	}, [movementScope, selectedTagId]);
 
 	React.useEffect(() => {
 		if (hasAppliedTemplate || isEditing || !templateData) {

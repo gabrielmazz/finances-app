@@ -1567,7 +1567,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 		const pdfMovements: PeriodSummaryPdfMovement[] = visibleMovements.map(movement => ({
 			id: movement.id,
-			name: movement.name,
+			name: movement.ownerName ? `${movement.name} · ${movement.ownerName}` : movement.name,
 			typeLabel: resolveMovementTypeLabel(movement),
 			dateLabel: formatMovementDate(movement.date, movement.occurrenceTime),
 			tagLabel: getMovementTagLabel(movement),
@@ -2158,7 +2158,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 																fontWeight: '700',
 															}}
 														>
-															{movement.name}
+															{movement.name}{movement.ownerName ? ` · ${movement.ownerName}` : ''}
 														</Text>
 														<Text
 															numberOfLines={1}

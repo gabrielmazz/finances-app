@@ -462,7 +462,7 @@ setPendingAction(null);
 	const selectedReceiptValueInCents = pendingAction?.type === 'register' && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!pendingAction || actionLock.current) return;
+		if (!list.canWrite || !pendingAction || actionLock.current) return;
 		const { type, gain: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -802,7 +802,6 @@ setPendingAction(null);
 							<VStack className={`${webStyles.contentFrame} ${webStyles.contentPadding} justify-between pb-8`}>
 								<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
 								{reminderWarning ? <Text className={helperText} accessibilityRole="alert">{reminderWarning}</Text> : null}
-							{list.hasMore ? <Button variant="outline" isDisabled={isRefreshing} onPress={() => void list.load(true)}><ButtonText>Carregar mais</ButtonText></Button> : null}
 								{!isLoading && !loadError && <RetainedRecurringPlans plans={retainedPlans} recurringType="gain" onChanged={async () => { await loadData(); }} />}
 								{!isLoading && !loadError && <RecurringContracts recurringType="gain" onChanged={async () => { await loadData(); }} />}
                             {loadError ? null : isLoading ? (
@@ -824,7 +823,7 @@ setPendingAction(null);
 											getStatusText={getGainStatusText}
 											getStatusClassName={getGainStatusClassName}
 											getDueDayColorClass={getGainDueDayColorClass}
-											onAction={handleCalendarAction}
+											onAction={list.canWrite ? handleCalendarAction : undefined}
 											valueLabel="Previsto"
 											dueLabel="Recebimento"
 											completedLabel="receb."
@@ -951,7 +950,7 @@ setPendingAction(null);
 													</>
 												)}
 											</Button>
-											<Button className={`${submitButtonClassName} min-w-[220px] flex-1`} onPress={handleOpenCreate}>
+											<Button className={`${submitButtonClassName} min-w-[220px] flex-1`} onPress={handleOpenCreate} isDisabled={!list.canWrite}>
 												<ButtonIcon as={AddIcon} size="sm" />
 												<ButtonText>Adicionar ganho</ButtonText>
 												{isLoading && <ButtonSpinner />}
@@ -1107,7 +1106,7 @@ setPendingAction(null);
 																					<View className="mt-3 flex-row flex-wrap gap-4">
 																						<Pressable
 																							onPress={() => handleCalendarAction('register', gain)}
-																							disabled={isGainCompleted}
+																							disabled={!list.canWrite || isGainCompleted}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Registrar recebimento de ${gain.name}`}
 																							className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
@@ -1118,6 +1117,7 @@ setPendingAction(null);
 																						</Pressable>
 
 																						<Pressable
+																							disabled={!list.canWrite}
 																							onPress={() => setPendingAction({ type: 'edit', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Editar ${gain.name}`}
@@ -1129,6 +1129,7 @@ setPendingAction(null);
 
 																						{gain.isReceivedForCurrentCycle ? (
 																							<Pressable
+																								disabled={!list.canWrite}
 																								onPress={() => setPendingAction({ type: 'reclaim', gain })}
 																								accessibilityRole="button"
 																								accessibilityLabel={`Desfazer recebimento de ${gain.name}`}
@@ -1140,6 +1141,7 @@ setPendingAction(null);
 																						) : null}
 
 																						<Pressable
+																							disabled={!list.canWrite}
 																							onPress={() => setPendingAction({ type: 'delete', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Excluir ${gain.name}`}

@@ -20,4 +20,6 @@ Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 A transferência usa a data financeira. Cada conta no dia da sua referência pede a confirmação correspondente. Cada ponta já contemplada pela referência tem efeito zero. O estorno considera o efeito original de cada ponta. Ver [[Gerenciamento de Bancos]].
 
-Na revisão de 25/11, o seletor recebe as contas elegíveis do contexto ativo. Quando a lista está completa e há menos de duas contas elegíveis, a tela orienta o cadastro em Configurações. A validação de origem e destino distintos permanece no fluxo financeiro.
+Na revisão de 25/11, o seletor recebe as contas elegíveis do contexto ativo. A mensagem que orientava o cadastro em Configurações quando há menos de duas contas elegíveis foi removida. A validação de origem e destino distintos permanece no fluxo financeiro.
+
+Os bancos de vínculos diretos aparecem no seletor de origem e destino. Se as contas pertencem a titulares diferentes, o Firestore grava as pontas nos respectivos contextos e valida as duas permissões no mesmo commit. O estorno atualiza as duas pontas e os respectivos saldos. Na Home, o indicador de atividade usa a origem e o ID do par para contar a transferência uma vez. Os totais de receita e despesa excluem as duas pontas.

@@ -23,13 +23,12 @@ async function run() {
     const { user: { uid } } = await createUserWithEmailAndPassword(auth, email, password);
     const scope = { kind: 'personal', id: uid, uid }, client = { db, auth };
     const bankId = 'browserCycleBank0001';
-    const [legacyBank, legacyCategory, foreignBank] = Array.from({ length: 3 }, () => randomUUID().replace(/-/g, '').slice(0, 20));
+    const [legacyBank, foreignBank] = Array.from({ length: 2 }, () => randomUUID().replace(/-/g, '').slice(0, 20));
     if (!staging) {
       fixtures = await initializeTestEnvironment({ projectId: 'demo-lumus-foundation', firestore: { host: '127.0.0.1', port: 8089 } });
       await fixtures.withSecurityRulesDisabled(async context => {
         const store = context.firestore();
         await setDoc(doc(store, 'banks', legacyBank), { personId: uid, name: 'Conta histórica por ID', institutionName: 'Banco', bankIconKey: 'outro-banco', accountType: 'checking' });
-        await setDoc(doc(store, 'tags', legacyCategory), { personId: uid, name: 'Categoria histórica por ID' });
         await setDoc(doc(store, 'banks', foreignBank), { personId: 'outro-titular', name: 'Outra conta sintética' });
       });
     }
@@ -116,13 +115,8 @@ async function run() {
       await button('Consultar pelo ID').click();
       await page.waitForURL('**/add-register-bank?**');
       await page.waitForFunction(() => document.querySelector('input[aria-label="Nome da conta"]')?.value === 'Conta histórica por ID');
-      await page.goto(url('/home?tab=2'));
-      await text('Categorias').click();
-      await label('ID da categoria antiga').fill(legacyCategory);
-      await button('Consultar pelo ID').click();
-      await page.waitForURL('**/add-register-tag?**');
       assert.deepEqual(pageErrors, []);
-      console.log('Ciclos pelos formulários existentes, saldos persistidos e consulta autorizada por ID no emulador.');
+      console.log('Ciclos pelos formulários existentes, saldos persistidos e consulta de banco por ID no emulador.');
     } catch (error) {
       console.error((await page.locator('body').innerText()).slice(0, 2500));
       throw error;

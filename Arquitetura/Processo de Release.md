@@ -77,3 +77,45 @@ Passaram 183 testes unitários, 218 testes de integração e os fluxos Playwrigh
 ## Candidata de 25/11
 
 As extensões de pagamentos foram verificadas no Firebase Emulator com as Rules de desenvolvimento e com o arquivo canônico. O projeto Spark isolado de homologação ainda serve outro ruleset e a preparação rejeita a divergência. A publicação da candidata e a atualização do recibo de produção com paymentExtensionsEnabled exigem autorização. O recibo oficial atual continua verificável e o faturamento oficial permanece desativado.
+
+## Candidata de vínculos de 27/11
+
+A lista de vínculos usa o índice automático de array de `financialUserLinks.participants`, sem índice composto adicional. A verificação de release mantém os dois índices compostos canônicos. [Índices Firestore](https://firebase.google.com/docs/firestore/query-data/indexing)
+
+Antes da primeira publicação, confira novamente que os caminhos novos de consentimento, recibos, cotas e busca exata continuam vazios sob as Rules publicadas. A projeção de investimentos exige captura cifrada, ensaio no emulador e manifesto aprovado. O recibo oficial de produção acompanha o hash das Rules ativas. Ver [[Migração Financeira Definitiva]] e [[Gerenciamento de Usuários]].
+
+
+O fluxo Web com três identidades sintéticas é reproduzido com a exportação local e o Firebase Emulator.
+
+```bash
+npm run web:export:local
+node node_modules/firebase-tools/lib/bin/firebase.js emulators:exec --project demo-lumus-foundation --config firebase.local.json --only auth,firestore 'node --require ./script/integration-network.cjs tests/browser/relationships.cjs'
+```
+
+Na candidata local, passaram 184 testes unitários e 225 de integração. O Playwright confirmou o fluxo com três sessões em 1440 px e 390 px, total de receitas antes e depois da revogação e remoção da conta revogada em outra sessão. As exportações Web, Android e iOS terminaram. A execução instalada permanece pendente. O ADB estava sem aparelho e a máquina não tinha acesso ao KVM.
+
+
+## Publicação das Rules de vínculos em 29/11
+
+Às 07h37 de São Paulo, o Firebase oficial passou a aplicar as Rules de vínculos. A publicação partiu da fonte ativa e acrescentou apenas as regras do vínculo e das consultas associadas. As extensões de escrita de pagamentos continuam na candidata separada.
+
+O emulador aprovou quatro testes, incluindo consentimento, isolamento e revogação com o arquivo exato publicado. A compilação de validação no Firebase passou. O hash verificado foi `a087ccdcb882e7b1fa1b14e402fff8d16a87f4a1ea39c3773c09333de43a6ff3`. O ruleset anterior é `edb76a7b-bdf9-4ecc-accf-eeeaeb1fdaff`. O projeto continua no Spark. A distribuição do cliente Web/Mobile com o fluxo de vínculos segue como etapa própria. [Rules verificadas](../security/financial-links-published.rules) · [Recibo](../firebase/production-readiness.json)
+
+
+Às 07h51 de São Paulo, a revisão de vínculos passou a validar a janela de convites pelo horário do servidor e habilitou a exibição voluntária do nome para busca pelo UID exato. O hash ativo é `3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7`. O ruleset anterior à revisão é `9e01c2a1-9c8c-4a49-b3df-ad16d67cdbe6`. A publicação abrangeu as Rules. A Web de homologação usa o cliente atualizado, validado no Playwright em 1440 px e 390 px. Naquele momento, a distribuição do cliente com vínculos ainda era etapa própria; foi concluída no release 1.8.0 abaixo. [Rules verificadas](../security/financial-links-published.rules)
+
+## Release 1.8.0 — 01/12/2026
+
+Às 21h03 de São Paulo, a Web 1.8.0 foi publicada no site oficial `finances-app-e8685`. O Hosting version `a86d6564ba154474` serviu o mesmo HTML e bundle principal da exportação local, e a rota `/web/profile` resolveu para a SPA. O deploy foi limitado a Hosting; nenhuma Rule, índice, conta ou documento Firestore foi alterado. [Web oficial](https://finances-app-e8685.web.app/web) · [Verificação do Hosting](../dist/mvp-1.8.0/validation/hosting-verified.json)
+
+O APK ARM64 foi compilado com Expo SDK 58.0.26, pacote `com.gabrielmazz.lumusfinances.homologacao`, versão 1.8.0 e `versionCode` 13. A assinatura v2 confere com a versão 1.7.1; o ZIP e as 26 bibliotecas nativas passaram a verificação de alinhamento de 16 KiB. O bundle contém o projeto oficial e o hash das Rules ativas (`3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7`). SHA-256 do APK: `38c6197ba5506ec5b1147bd04be3771caf7a40a3eeb33c5f5f00145b4be882d4`. A instalação em aparelho não foi feita porque nenhum dispositivo ADB estava conectado. [APK oficial](../dist/mvp-1.8.0/Lumus-Financas-1.8.0-oficial-arm64.apk) · [Assinatura](../dist/mvp-1.8.0/validation/apk-signature.json) · [Conteúdo](../dist/mvp-1.8.0/validation/apk-content.json)
+
+A exportação Web e o build nativo terminaram com sucesso. A suíte unitária/integrada não foi executada nesta publicação.
+
+## Candidata Android 1.8.1 — 02/12/2026
+
+O APK release ARM64 usa o pacote `com.gabrielmazz.lumusfinances.homologacao` e o `versionCode` 14. A atualização sobre a 1.8.0 e a instalação limpa abriram no AVD Android 15 com o binário final. O Logcat da 1.8.0 identificou uma falha do SoLoader 0.12.1 na seleção da pasta nativa. O prebuild agora declara SoLoader 0.13.0 em `plugins/with-android-startup.cjs`. O patch do gerador do React Native 0.88.1 acompanha a nova assinatura do método Java. O plugin também remove scripts DOM obsoletos quando o Gradle regenera o bundle. Revise o override e o patch ao atualizar o React Native. [Relatório de homologação e SHA-256](../docs/homologacao-mobile-1.8.1.md)
+
+O APK preserva o certificado de debug da 1.8.0 para ensaiar a atualização. O mesmo material vem no template Expo e é público. A distribuição oficial depende de um certificado privado sob controle do proprietário e de uma decisão sobre a atualização das instalações antigas. O Hosting oficial permanece na 1.8.0.
+
+O ensaio de gravação usa o APK release separado `.emulador`. Em uma cópia de build, configure `EXPO_NO_DOTENV=1`, `EXPO_PUBLIC_FIREBASE_MODE=emulator` e `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=10.0.2.2`, execute o prebuild Android e rode `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2`. O script oficial de Gradle exige `.homologacao`. Confira o identificador gerado antes de instalar. O plugin libera HTTP só na variante do emulador. Ver [[Autenticação]] e [[Navegação]].

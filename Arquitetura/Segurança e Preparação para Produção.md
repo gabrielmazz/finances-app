@@ -162,3 +162,7 @@ A fonte de Rules foi preservada byte a byte para corresponder ao hash aprovado. 
 ## Atualização de finalização — 09/11/2026
 
 Os itens acima descrevem a entrega inicial e sua publicação. O estado posterior comprovado está em [[Homologação e Recuperação da Etapa 03]]: hora monotônica de observação, métricas, oito fluxos Web reais, cópia Auth cifrada e recuperação de 987 documentos a partir do destino aprovado. Login produtivo Web e backup Auth não permanecem pendentes; homologação física, independência de armazenamento (dispensada pelo proprietário) e limitações de restauração SCRYPT/OAuth não devem ser confundidas com esses resultados. Não houve nova publicação.
+
+## Consentimento financeiro entre titulares
+
+As Rules de consulta canônica e local usam o registro ativo do par direto no caminho `financialUserLinks`. Os documentos legados e referências de perfil não conferem acesso ao novo leitor. A gravação de vínculo verifica revisão, ator, estado atual, aceite pelo destinatário, recibo e cota em um commit. A revogação funciona sem serviços pagos. No emulador, as leituras de referências bancárias legadas mantêm a validação da procedência da conta. Ver [[Gerenciamento de Usuários]] e [[Processo de Release]].

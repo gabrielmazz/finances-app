@@ -428,7 +428,7 @@ setPendingAction(null);
 	const selectedReceiptValueInCents = pendingAction?.type === 'register' && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!pendingAction || actionLock.current) return;
+		if (!list.canWrite || !pendingAction || actionLock.current) return;
 		const { type, gain: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -750,7 +750,6 @@ setPendingAction(null);
 
 							<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
 							{reminderWarning ? <Text className={helperText} accessibilityRole="alert">{reminderWarning}</Text> : null}
-							{list.hasMore ? <Button variant="outline" isDisabled={isRefreshing} onPress={() => void list.load(true)}><ButtonText>Carregar mais</ButtonText></Button> : null}
 							{!isLoading && !loadError && <RetainedRecurringPlans plans={retainedPlans} recurringType="gain" onChanged={async () => { await loadData(); }} />}
 							{!isLoading && !loadError && <RecurringContracts recurringType="gain" onChanged={async () => { await loadData(); }} />}
                             {loadError ? null : isLoading ? (
@@ -772,7 +771,7 @@ setPendingAction(null);
 										getStatusText={getGainStatusText}
 										getStatusClassName={getGainStatusClassName}
 										getDueDayColorClass={getGainDueDayColorClass}
-										onAction={handleCalendarAction}
+										onAction={list.canWrite ? handleCalendarAction : undefined}
 										valueLabel="Previsto"
 										dueLabel="Recebimento"
 										completedLabel="receb."
@@ -890,7 +889,7 @@ setPendingAction(null);
 
 										<Button
 											className={`${submitButtonClassName} flex-1`}
-											onPress={handleOpenCreate}
+											onPress={handleOpenCreate} isDisabled={!list.canWrite}
 										>
 											<ButtonIcon as={AddIcon} size="sm" />
 											<ButtonText>Adicionar ganho</ButtonText>
@@ -1215,7 +1214,8 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																					onPress={() => setPendingAction({ type: 'edit', gain })}
+																						disabled={!list.canWrite}
+																						onPress={() => setPendingAction({ type: 'edit', gain })}
 																					style={{
 																						flexDirection: 'row',
 																						alignItems: 'center',
@@ -1230,7 +1230,8 @@ setPendingAction(null);
 																				{gain.isReceivedForCurrentCycle ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
-																						onPress={() => setPendingAction({ type: 'reclaim', gain })}
+																							disabled={!list.canWrite}
+																							onPress={() => setPendingAction({ type: 'reclaim', gain })}
 																						style={{
 																							flexDirection: 'row',
 																							alignItems: 'center',
@@ -1245,7 +1246,8 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																					onPress={() => setPendingAction({ type: 'delete', gain })}
+																						disabled={!list.canWrite}
+																						onPress={() => setPendingAction({ type: 'delete', gain })}
 																					style={{
 																						flexDirection: 'row',
 																						alignItems: 'center',

@@ -3,7 +3,7 @@ import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useMovementFormEntry } from '@/hooks/useMovementFormEntry';
-import { movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
+import { categoryMatchesBank, movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
 import { useMovementSubmit } from '@/hooks/useMovementSubmit';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import { errorMessage } from '@/application/errors';
@@ -291,7 +291,6 @@ export default function AddRegisterExpensesScreen() {
 	}, [params.expenseId]);
 	const isEditing = Boolean(editingExpenseId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingExpenseId);
-	const { banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement);
 
 	const templateData = React.useMemo(() => {
 		const decodeParam = (value?: string | string[]) => {
@@ -389,6 +388,7 @@ export default function AddRegisterExpensesScreen() {
 		params.templateTagName,
 		params.templateValueInCents,
 	]);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, templateData?.mandatoryExpenseId);
 
 	const linkedMandatoryExpenseId = React.useMemo(
 		() => (templateData?.mandatoryExpenseId ? templateData.mandatoryExpenseId : null),
@@ -463,7 +463,7 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 	const openInlineCategory = useInlineCategory('expense', APP_ROUTE_PATHS.addRegisterExpenses, category => {
 		handleSelectTag({ ...category, id: category.source + ':' + category.id });
-	});
+	}, selectedBankId);
 	const handleOpenAddTagScreen = React.useCallback(() => {
 		if (isAddTagButtonDisabled) {
 			return;
@@ -473,9 +473,10 @@ export default function AddRegisterExpensesScreen() {
 	}, [openInlineCategory, isAddTagButtonDisabled]);
 
 	const handleSelectBank = React.useCallback((bank: BankActionsheetOption) => {
+		if (!categoryMatchesBank(movementScope, selectedTagId, bank.id)) setSelectedTagId(null);
 		setSelectedBankId(bank.id);
 		setSelectedMovementBankName(bank.name);
-	}, []);
+	}, [movementScope, selectedTagId]);
 
 	React.useEffect(() => {
 		setValuesRadioMoneyFormat(moneyFormat ? 'Pagamento em Dinheiro' : 'Pagamento em Banco');

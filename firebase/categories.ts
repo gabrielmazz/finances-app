@@ -1,8 +1,8 @@
 import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, where, type QueryConstraint } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
-import { requireBankEnvironment, requireBankReadEnvironment, bankContextKey } from './banks';
-import { OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './config';
-import type { BankScope } from '../domain/banks';
+import { requireBankEnvironment, requireBankReadEnvironment, bankContextKey, usesCanonicalRead } from './banks';
+import { OFFICIAL_PROJECT_ID } from './config';
+import { ownerBankScope, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
 import { parseCategory, validateCategoryInput, type Category, type CategoryInput, type CategorySource } from '../domain/categories';
 import { isTagVisibleInMandatoryUsageList, isTagVisibleInRegularUsageList } from '../utils/tagUsage';
 import { measureRead } from './diagnostics';
@@ -19,7 +19,7 @@ function contextCollection(client: AccountClient, scope: BankScope, name: string
 }
 function categoryRef(client: AccountClient, scope: BankScope, ref: CategoryRef) {
   requireCategoryEnvironment(client, scope);
-  if (usesCanonicalFinance(client.db.app.options.projectId) && ref.source !== 'new') throw Error('categories/not-found');
+  if (usesCanonicalRead(client, scope) && ref.source !== 'new') throw Error('categories/not-found');
   if (client.db.app.options.projectId === OFFICIAL_PROJECT_ID && ref.source === 'group-root') throw Error('categories/ambiguous-owner');
   let byteLength = 0;
   try { byteLength = encodeURIComponent(ref.id).replace(/%[0-9a-f]{2}/gi, 'x').length; } catch { throw Error('categories/invalid-id'); }
@@ -34,7 +34,12 @@ export function newCategoryId(client: AccountClient, scope: BankScope) {
   requireBankEnvironment(client, scope);
   return doc(contextCollection(client, scope, 'categories')).id;
 }
-export async function readCategory(client: AccountClient, scope: BankScope, ref: CategoryRef) {
+export async function readCategory(client: AccountClient, scope: BankScope, ref: CategoryRef): Promise<Category> {
+  if (scope.owners) {
+    const resolved = resolveScopedRecord(scope, ref.id);
+    const category = await readCategory(client, resolved.scope, { ...ref, id: resolved.id });
+    return { ...category, id: ref.id };
+  }
   const snap = await getDocFromServer(categoryRef(client, scope, ref));
   requireCategoryEnvironment(client, scope);
   if (!snap.exists()) throw Error('categories/not-found');
@@ -44,7 +49,7 @@ export async function readCategory(client: AccountClient, scope: BankScope, ref:
 }
 export async function readCategoryPage(client: AccountClient, scope: BankScope, source: CategorySource, cursor?: string | null, pageSize = 20, destination: CategoryDestination = 'all', status: 'active' | 'archived' | 'all' = 'all') {
   requireCategoryEnvironment(client, scope);
-  const canonical = usesCanonicalFinance(client.db.app.options.projectId);
+  const canonical = usesCanonicalRead(client, scope);
   const official = !canonical && client.db.app.options.projectId === OFFICIAL_PROJECT_ID;
   if (canonical && source !== 'new') return { items: [], issues: 0, unavailable: false, nextCursor: null };
   if ((official && source === 'new') || source === 'group-root') return { items: [], issues: 0, unavailable: true, nextCursor: null };
@@ -94,7 +99,7 @@ export type CategoryFilter = CategoryDestination | {
   name: string;
 };
 
-export type CategoryCursor = { sourceIndex: number; after: string | null; unavailable?: boolean };
+export type CategoryCursor = { sourceIndex: number; after: string | null; unavailable?: boolean; ownerIndex?: number };
 
 function matchesCategoryDestination(item: Category, destination: CategoryDestination) {
   if (destination === 'all') return true;
@@ -107,13 +112,30 @@ function matchesCategoryDestination(item: Category, destination: CategoryDestina
 
 const searchKey = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 
-export async function readCategorySlice(client: AccountClient, scope: BankScope, cursor: CategoryCursor | null, filter: CategoryFilter, isCurrent = () => true) {
+export async function readCategorySlice(client: AccountClient, scope: BankScope, cursor: CategoryCursor | null, filter: CategoryFilter, isCurrent = () => true): Promise<{ items: Category[]; issues: number; unavailable: boolean; cursor: CategoryCursor | null }> {
+  if (scope.owners) {
+    const ownerIndex = cursor?.ownerIndex ?? 0;
+    const owner = scope.owners[ownerIndex];
+    if (!owner) throw Error('categories/invalid-context');
+    const result = await readCategorySlice(client, ownerBankScope(scope, owner.id), cursor, filter, isCurrent);
+    const nextOwner = ownerIndex + 1;
+    if (!result.items.length && !result.cursor && nextOwner < scope.owners.length) {
+      const next = await readCategorySlice(client, scope, { sourceIndex: 0, after: null, ownerIndex: nextOwner }, filter, isCurrent);
+      return { ...next, issues: result.issues + next.issues, unavailable: result.unavailable || next.unavailable };
+    }
+    return {
+      ...result,
+      items: result.items.map(item => ({ ...item, id: scopedRecordId(owner.id, item.id), ownerName: owner.name, name: `${item.name} · ${owner.name}` })),
+      cursor: result.cursor ? { ...result.cursor, ownerIndex }
+        : ownerIndex + 1 < scope.owners.length ? { sourceIndex: 0, after: null, ownerIndex: ownerIndex + 1 } : null,
+    };
+  }
   const { destination, status, name }: Exclude<CategoryFilter, string> = typeof filter === 'string'
     ? { destination: filter, status: 'active', name: '' } : filter;
   const search = searchKey(name.trim());
   const project = client.db.app.options.projectId;
   // Legacy personal roots in the emulator require a verified lookup by ID.
-  const sources: CategorySource[] = usesCanonicalFinance(project) ? ['new']
+  const sources: CategorySource[] = usesCanonicalRead(client, scope) ? ['new']
     : scope.kind === 'group' ? ['new', 'group-legacy']
     : project === OFFICIAL_PROJECT_ID ? ['new', 'legacy'] : ['new'];
   const items: Category[] = [];
@@ -143,7 +165,7 @@ export async function readCategorySlice(client: AccountClient, scope: BankScope,
 }
 
 export async function resolveHistoricalCategory(client: AccountClient, scope: BankScope, id: string) {
-  if (usesCanonicalFinance(client.db.app.options.projectId)) return readCategory(client, scope, { id, source: 'new' });
+  if (usesCanonicalRead(client, scope)) return readCategory(client, scope, { id, source: 'new' });
   const official = client.db.app.options.projectId === OFFICIAL_PROJECT_ID;
   const sources: CategorySource[] = official ? (scope.kind === 'personal' ? ['legacy'] : ['group-legacy']) : scope.kind === 'personal' ? ['new', 'legacy'] : ['new', 'group-legacy', 'group-root'];
   // Validate the original ID before constructing any document path.
@@ -186,6 +208,13 @@ export async function createCategory(client: AccountClient, scope: BankScope, id
 }
 
 export async function updateCategory(client: AccountClient, scope: BankScope, expected: Category, input: Omit<CategoryInput, 'usageType'> & { usageType: CategoryInput['usageType'] | null }) {
+  if (scope.owners) {
+    const target = resolveScopedRecord(scope, expected.id);
+    const { ownerName, ...raw } = { ...expected, id: target.id };
+    if (ownerName) raw.name = raw.name.slice(0, -(` · ${ownerName}`).length);
+    await updateCategory(client, target.scope, raw, input);
+    return readCategory(client, scope, expected);
+  }
   requireBankEnvironment(client, scope);
   const validated = validateCategoryInput({ ...input, usageType: input.usageType ?? 'both' });
   const value = { ...validated, usageType: input.usageType };
@@ -214,6 +243,13 @@ export async function updateCategory(client: AccountClient, scope: BankScope, ex
 }
 
 export async function archiveCategory(client: AccountClient, scope: BankScope, expected: Category) {
+  if (scope.owners) {
+    const target = resolveScopedRecord(scope, expected.id);
+    const { ownerName, ...raw } = { ...expected, id: target.id };
+    if (ownerName) raw.name = raw.name.slice(0, -(` · ${ownerName}`).length);
+    await archiveCategory(client, target.scope, raw);
+    return readCategory(client, scope, expected);
+  }
   requireBankEnvironment(client, scope);
   const ref = categoryRef(client, scope, expected);
   await getDocFromServer(ref);

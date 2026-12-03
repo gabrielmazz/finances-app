@@ -434,7 +434,7 @@ setPendingAction(null);
 	const selectedSettlementValueInCents = pendingAction?.type === 'settle' && selectedSettlementInstallments ? list.amount(pendingAction.expense.id, selectedSettlementInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!pendingAction || actionLock.current) return;
+		if (!list.canWrite || !pendingAction || actionLock.current) return;
 		const { type, expense: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -764,7 +764,6 @@ setPendingAction(null);
 
 							<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
 {reminderWarning ? <Text className={helperText} accessibilityRole="alert">{reminderWarning}</Text> : null}
-							{list.hasMore ? <Button variant="outline" isDisabled={isRefreshing} onPress={() => void list.load(true)}><ButtonText>Carregar mais</ButtonText></Button> : null}
 {!isLoading && !loadError && <RetainedRecurringPlans plans={retainedPlans} recurringType="expense" onChanged={async () => { await loadData(); }} />}
 							{!isLoading && !loadError && <RecurringContracts recurringType="expense" onChanged={async () => { await loadData(); }} />}
                             {loadError ? null : isLoading ? (
@@ -790,7 +789,7 @@ setPendingAction(null);
 												dueDay,
 												(expense as MandatoryExpenseItem | undefined)?.isCompletedForCurrentCycle,
 											)}
-										onAction={handleCalendarAction}
+										onAction={list.canWrite ? handleCalendarAction : undefined}
 										valueLabel="Previsto"
 										dueLabel="Vencimento"
 										completedLabel="pagos"
@@ -908,7 +907,7 @@ setPendingAction(null);
 
 										<Button
 											className={`${submitButtonClassName} flex-1`}
-											onPress={handleOpenCreate}
+											onPress={handleOpenCreate} isDisabled={!list.canWrite}
 										>
 											<ButtonIcon as={AddIcon} size="sm" />
 											<ButtonText>Adicionar gasto</ButtonText>
@@ -1233,7 +1232,8 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																					onPress={() => setPendingAction({ type: 'edit', expense })}
+																						disabled={!list.canWrite}
+																						onPress={() => setPendingAction({ type: 'edit', expense })}
 																					style={{
 																						flexDirection: 'row',
 																						alignItems: 'center',
@@ -1245,7 +1245,7 @@ setPendingAction(null);
 																					<Text className="text-xs font-semibold text-white">Editar</Text>
 																				</TouchableOpacity>
 
-																				{typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
+																				{list.canWrite && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
 										onPress={() => handleCalendarAction('settle', expense)}
@@ -1264,7 +1264,8 @@ setPendingAction(null);
 																				{expense.isPaidForCurrentCycle ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
-																						onPress={() => setPendingAction({ type: 'reclaim', expense })}
+																							disabled={!list.canWrite}
+																							onPress={() => setPendingAction({ type: 'reclaim', expense })}
 																						style={{
 																							flexDirection: 'row',
 																							alignItems: 'center',
@@ -1279,7 +1280,8 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																					onPress={() => setPendingAction({ type: 'delete', expense })}
+																						disabled={!list.canWrite}
+																						onPress={() => setPendingAction({ type: 'delete', expense })}
 																					style={{
 																						flexDirection: 'row',
 																						alignItems: 'center',

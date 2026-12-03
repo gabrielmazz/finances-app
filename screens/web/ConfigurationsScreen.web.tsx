@@ -10,6 +10,13 @@ import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert'
 
 import React from 'react';
 import { Pressable,Text as RNText,ScrollView } from 'react-native';
+import {
+	MANTINE_MOVEMENT_TABS_CLASS_NAMES,
+	MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+	getMantineTabsStyles,
+} from '@/design-system/mantine';
+import { MantineProvider,Tabs as MantineTabs } from '@mantine/core';
+import '@mantine/core/styles.css';
 
 // Importações relacionadas ao Gluestack UI
 import {
@@ -826,7 +833,6 @@ export default function ConfigurationsScreen() {
 		tableActionsHeaderClassName,
 		tableActionsCellClassName,
 		tableDoubleActionColumnClassName,
-		tableTagsMinWidthClassName,
 		tableIconButtonClassName,
 		tablePrimaryIconClassName,
 		tablePaginationContainerClassName,
@@ -844,6 +850,7 @@ export default function ConfigurationsScreen() {
 		switchTrackColor,
 		switchThumbColor,
 		switchIosBackgroundColor,
+		webExpenseClassNames,
 		webDashboardClassNames,
 	} = useScreenStyles();
 
@@ -884,6 +891,10 @@ export default function ConfigurationsScreen() {
 	const [categoryName, setCategoryName] = React.useState('');
 	const [categorySearch, setCategorySearch] = React.useState('');
 	const [categoryStatus, setCategoryStatus] = React.useState<'active' | 'archived' | 'all'>('active');
+	React.useEffect(() => {
+		const timeoutId = setTimeout(() => setCategorySearch(categoryName.trim()), 300);
+		return () => clearTimeout(timeoutId);
+	}, [categoryName]);
 	const categories = useCategories(openConfigurationSection === 'item-3', {
 		destination: tagFilter, status: categoryStatus, name: categorySearch,
 	});
@@ -894,6 +905,13 @@ export default function ConfigurationsScreen() {
 	});
 	const { shouldHideValues, setShouldHideValues, isLoadingPreference } = useValueVisibility();
 	const { isDarkMode, setThemeMode, isLoadingTheme } = useAppTheme();
+	const categoryStatusTabsStyles = React.useMemo(
+		() => ({
+			...getMantineTabsStyles(isDarkMode),
+			root: MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+		}),
+		[isDarkMode],
+	);
 	const trustedDeviceCache = { enabled: false };
  const isCacheHydrated = true;
  const setTrustedDeviceCache = (_value: boolean) => showFeatureUnavailable();
@@ -1391,11 +1409,11 @@ export default function ConfigurationsScreen() {
 																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 															<TableRow className={tableHeaderRowClassName}>
-																<TableHead className={tableHeadTextClassName}>Banco</TableHead>
+																<TableHead className={`${tableHeadTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}>Nome do banco</TableHead>
 																<TableActionsHeader
 																	widthClassName="w-40"
 																	headerClassName={tableActionsHeaderClassName}
-																	textClassName={tableActionsHeaderTextClassName}
+																	textClassName={`${tableActionsHeaderTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}
 																/>
 															</TableRow>
 																		</TableHeader>
@@ -1508,48 +1526,71 @@ export default function ConfigurationsScreen() {
 																action: renderSectionAction(item.action),
 															})}
 															<Box className={`${notTintedCardClassName} px-4 py-4`}>
-																<VStack className="gap-2">
-																	<Text className="text-sm font-semibold">Filtrar categorias por tipo</Text>
-																	<Input className="w-full">
-																		<InputField accessibilityLabel="Buscar categoria por nome" placeholder="Buscar por nome"
-																			value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => setCategorySearch(categoryName.trim())} returnKeyType="search" />
-																	</Input>
-																	<Button variant="outline" onPress={() => setCategorySearch(categoryName.trim())}><ButtonText>Pesquisar categorias</ButtonText></Button>
-																	<HStack className="flex-wrap gap-2">
-																		{(['active', 'archived', 'all'] as const).map(status => (
-																			<Button key={status} variant={status === categoryStatus ? 'solid' : 'outline'}
-																				accessibilityState={{ selected: status === categoryStatus }} onPress={() => setCategoryStatus(status)}>
-																				<ButtonText>{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas as situações'}</ButtonText>
-																			</Button>
-																		))}
-																	</HStack>
-																	<TagActionsheetSelector
-																		options={tagFilterOptions}
-																		selectedId={tagFilter}
-																		selectedLabel={tagFilterLabels[tagFilter]}
-																		onSelect={option => setTagFilter(option.id as CategoryFilterValue)}
-																		isDarkMode={isDarkMode}
-																		bodyTextClassName={bodyText}
-																		helperTextClassName={helperText}
-																		triggerClassName={fieldContainerCardClassName}
-																		placeholder="Selecione um filtro"
-																		sheetTitle="Filtrar categorias"
-																		emptyMessage="Nenhum filtro disponível."
-																		triggerHint="Toque para escolher um tipo de categoria."
-																		accessibilityLabel="Filtrar categorias por tipo"
-																	/>
+																<VStack className="gap-3">
+																	<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
+																		<MantineTabs
+																			value={categoryStatus}
+																			onChange={value => {
+																				if (value === 'active' || value === 'archived' || value === 'all') {
+																					setCategoryStatus(value);
+																				}
+																			}}
+																			variant="pills"
+																			radius="md"
+																			color="yellow"
+										classNames={MANTINE_MOVEMENT_TABS_CLASS_NAMES}
+																			styles={categoryStatusTabsStyles}
+																		>
+																			<MantineTabs.List grow aria-label="Situação das categorias">
+																				{(['active', 'archived', 'all'] as const).map(status => (
+																					<MantineTabs.Tab
+																						key={status}
+																						value={status}
+																						aria-label={status === 'all' ? 'Todas as situações' : undefined}
+																					>
+																						{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas'}
+																					</MantineTabs.Tab>
+																				))}
+																			</MantineTabs.List>
+																		</MantineTabs>
+																	</MantineProvider>
+																	<VStack>
+																		<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Buscar categoria por nome</Text>
+																		<Input className="w-full">
+																			<InputField accessibilityLabel="Buscar categoria por nome" placeholder="Buscar por nome"
+																				value={categoryName} onChangeText={setCategoryName} />
+																		</Input>
+																	</VStack>
+																	<VStack>
+																		<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Filtrar categorias por tipo</Text>
+																		<TagActionsheetSelector
+																			options={tagFilterOptions}
+																			selectedId={tagFilter}
+																			selectedLabel={tagFilterLabels[tagFilter]}
+																			onSelect={option => setTagFilter(option.id as CategoryFilterValue)}
+																			isDarkMode={isDarkMode}
+																			bodyTextClassName={bodyText}
+																			helperTextClassName={helperText}
+																			triggerClassName={fieldContainerCardClassName}
+																			placeholder="Selecione um filtro"
+																			sheetTitle="Filtrar categorias"
+																			emptyMessage="Nenhum filtro disponível."
+																			triggerHint="Toque para escolher um tipo de categoria."
+																			accessibilityLabel="Filtrar categorias por tipo"
+																		/>
+																	</VStack>
 																</VStack>
 															</Box>
 															{tagsTable.totalItems > 0 ? (
 																<Box className={`${notTintedCardClassName} overflow-hidden`}>
-																	<ScrollView horizontal nestedScrollEnabled className="w-full" contentContainerClassName="min-w-full" accessibilityLabel="Tabela de categorias. Role horizontalmente para acessar as ações."><Table className={`${tableBaseClassName} ${tableTagsMinWidthClassName}`}>
+																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 																			<TableRow className={tableHeaderRowClassName}>
-																				<TableHead className={tableHeadTextClassName}>Categoria</TableHead>
+																				<TableHead className={`${tableHeadTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}>Nome da categoria</TableHead>
 																				<TableActionsHeader
 																					widthClassName={tableDoubleActionColumnClassName}
 																					headerClassName={tableActionsHeaderClassName}
-																					textClassName={tableActionsHeaderTextClassName}
+																					textClassName={`${tableActionsHeaderTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}
 																				/>
 																			</TableRow>
 																		</TableHeader>
@@ -1615,7 +1656,7 @@ export default function ConfigurationsScreen() {
 																		<TableCaption className={tableCaptionClassName}>
 																			{categories.hasMore ? '' : `${tagsTable.totalItems} categoria(s) encontradas para o filtro atual.`}
 																		</TableCaption>
-																	</Table></ScrollView>
+																	</Table>
 																	{renderTablePagination('tags', tagsTable)}
 																</Box>
 															) : (

@@ -3,7 +3,7 @@ import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useMovementFormEntry } from '@/hooks/useMovementFormEntry';
-import { movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
+import { categoryMatchesBank, movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
 import { useMovementSubmit } from '@/hooks/useMovementSubmit';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import { errorMessage } from '@/application/errors';
@@ -242,7 +242,7 @@ export default function AddRegisterExpensesScreen() {
 	}, [params.expenseId]);
 	const isEditing = Boolean(editingExpenseId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingExpenseId);
-	const { banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, decodeParam(params.templateMandatoryExpenseId));
 	const templateData = React.useMemo(() => {
 		const name = decodeParam(params.templateName);
 		const description = decodeParam(params.templateDescription);
@@ -402,15 +402,16 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 	const openInlineCategory = useInlineCategory('expense', APP_ROUTE_PATHS.addRegisterExpenses, category => {
 		handleSelectTag({ ...category, id: category.source + ':' + category.id });
-	});
+	}, selectedBankId);
 	const handleOpenAddTagScreen = React.useCallback(() => {
 		if (isFormBusy || isTagSelectionLocked) return;
 		openInlineCategory();
 	}, [openInlineCategory, isFormBusy, isTagSelectionLocked]);
 	const handleSelectBank = React.useCallback((bank: BankActionsheetOption) => {
+		if (!categoryMatchesBank(movementScope, selectedTagId, bank.id)) setSelectedTagId(null);
 		setSelectedBankId(bank.id);
 		setSelectedMovementBankName(bank.name);
-	}, []);
+	}, [movementScope, selectedTagId]);
 
 	React.useEffect(() => {
 		if (hasAppliedTemplate || isEditing || !templateData) return;

@@ -5,7 +5,16 @@ export function errorMessage(error: unknown): string {
 			: error instanceof Error
 				? error.message
 				: '';
+	if (code === 'context/record-owner-mismatch') return 'Selecione um banco e uma categoria do mesmo titular.';
 	if (code === 'read-only/operation') return 'Esta versão permite apenas consultas. Nenhuma alteração foi realizada.';
+	const relationshipErrors: Record<string, string> = {
+		'relationships/invalid-target': 'Informe o ID de outra pessoa, disponível em Meu perfil.',
+		'relationships/not-found': 'Conta não encontrada. Confira o ID informado.',
+		'relationships/changed': 'O vínculo mudou. Volte à lista e confira a solicitação atual.',
+		'relationships/incompatible': 'Este vínculo antigo precisa de revisão.',
+		'relationships/quota': 'Limite de convites e aceites atingido. Tente novamente em um minuto.',
+	};
+	if (relationshipErrors[code]) return relationshipErrors[code];
 	const bankErrors: Record<string, string> = {
 		'banks/not-released': 'Bancos e saldo inicial ainda estão em homologação. Use o ambiente de testes.',
 		'banks/invalid-context': 'Não foi possível identificar um contexto financeiro autorizado.',

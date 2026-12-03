@@ -1,6 +1,5 @@
 import Wallpaper from '@/assets/Background/wallpaper01.png';
 import Illustration from '@/assets/UnDraw/addUserRelationScreen.svg';
-import { Button,ButtonText } from '@/components/ui/button';
 import { Image } from '@/components/ui/image';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
@@ -39,7 +38,6 @@ export default function AddUserRelationScreen() {
           contentContainerStyle={{ paddingBottom: keyboard.contentBottomPadding }}
           onScroll={keyboard.handleScroll} scrollEventThrottle={keyboard.scrollEventThrottle}>
           <View className={cn(layout.contentFrame, layout.contentPadding, 'pt-5')}>
-            <Button variant="outline" onPress={back} className={cn(ui.secondaryButton, ui.focusRing, 'mb-5 min-h-12')}><ButtonText className={ui.body}>Voltar ao perfil</ButtonText></Button>
             <UserRelationshipsForm inputRef={inputRef} onInputFocus={() => keyboard.handleInputFocus('related-user-id')} dismissKeyboard={Keyboard.dismiss} />
           </View>
         </ScrollView>

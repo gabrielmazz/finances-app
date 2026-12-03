@@ -473,7 +473,7 @@ setPendingAction(null);
 	const selectedSettlementValueInCents = pendingAction?.type === 'settle' && selectedSettlementInstallments ? list.amount(pendingAction.expense.id, selectedSettlementInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!pendingAction || actionLock.current) return;
+		if (!list.canWrite || !pendingAction || actionLock.current) return;
 		const { type, expense: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -820,7 +820,6 @@ setPendingAction(null);
 
 								<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
 {reminderWarning ? <Text className={helperText} accessibilityRole="alert">{reminderWarning}</Text> : null}
-							{list.hasMore ? <Button variant="outline" isDisabled={isRefreshing} onPress={() => void list.load(true)}><ButtonText>Carregar mais</ButtonText></Button> : null}
 {!isLoading && !loadError && <RetainedRecurringPlans plans={retainedPlans} recurringType="expense" onChanged={async () => { await loadData(); }} />}
 								{!isLoading && !loadError && <RecurringContracts recurringType="expense" onChanged={async () => { await loadData(); }} />}
                             {loadError ? null : isLoading ? (
@@ -846,7 +845,7 @@ setPendingAction(null);
 													dueDay,
 													(expense as MandatoryExpenseItem | undefined)?.isCompletedForCurrentCycle,
 												)}
-											onAction={handleCalendarAction}
+											onAction={list.canWrite ? handleCalendarAction : undefined}
 											valueLabel="Previsto"
 											dueLabel="Vencimento"
 											completedLabel="pagos"
@@ -1023,7 +1022,7 @@ setPendingAction(null);
 
 											<Button
 												className={`${submitButtonClassName} flex-1`}
-												onPress={handleOpenCreate}
+												onPress={handleOpenCreate} isDisabled={!list.canWrite}
 											>
 												<ButtonIcon as={AddIcon} size="sm" />
 												<ButtonText>Adicionar gasto</ButtonText>
@@ -1222,7 +1221,7 @@ setPendingAction(null);
 																					<View className="mt-3 flex-row flex-wrap gap-4">
 																						<Pressable
 																							onPress={() => setPendingAction({ type: 'register', expense })}
-																							disabled={isExpenseCompleted}
+																							disabled={!list.canWrite || isExpenseCompleted}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Registrar pagamento de ${expense.name}`}
 																							className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
@@ -1233,6 +1232,7 @@ setPendingAction(null);
 																						</Pressable>
 
 																						<Pressable
+																							disabled={!list.canWrite}
 																							onPress={() => setPendingAction({ type: 'edit', expense })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Editar ${expense.name}`}
@@ -1242,7 +1242,7 @@ setPendingAction(null);
 																							<RNText className="text-xs font-semibold text-white">Editar</RNText>
 																						</Pressable>
 
-																						{typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
+																						{list.canWrite && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
 																							<Pressable
 																								onPress={() => handleCalendarAction('settle', expense)}
 																								accessibilityRole="button"
@@ -1256,6 +1256,7 @@ setPendingAction(null);
 
 																						{expense.isPaidForCurrentCycle ? (
 																							<Pressable
+																								disabled={!list.canWrite}
 																								onPress={() => setPendingAction({ type: 'reclaim', expense })}
 																								accessibilityRole="button"
 																								accessibilityLabel={`Desfazer pagamento de ${expense.name}`}
@@ -1267,6 +1268,7 @@ setPendingAction(null);
 																						) : null}
 
 																						<Pressable
+																							disabled={!list.canWrite}
 																							onPress={() => setPendingAction({ type: 'delete', expense })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Excluir ${expense.name}`}

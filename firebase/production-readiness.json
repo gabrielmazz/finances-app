@@ -5,9 +5,9 @@
   "authDomain": "finances-app-e8685.firebaseapp.com",
   "financialSchemaVersion": 2,
   "migrationManifestSHA256": "cac026c02613b47ff75bb926eca9c73713f15626379ca69555a554aaa610084e",
-  "rulesSHA256": "64edab6bb8487477d4e020e35e21f2269d20a7a39f4081753e49272538104537",
-  "canonicalRulesSHA256": "64edab6bb8487477d4e020e35e21f2269d20a7a39f4081753e49272538104537",
-  "verifiedAt": "2026-11-24T01:29:17.574Z",
+  "rulesSHA256": "3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7",
+  "canonicalRulesSHA256": "3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7",
+  "verifiedAt": "2026-11-29T10:52:12.025Z",
   "financialWritesEnabled": true,
   "published": true,
   "releaseView": "canonical"

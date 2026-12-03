@@ -1,6 +1,7 @@
+import { InvestmentHoldings } from '@/components/uiverse/investments/investment-holdings';
+import { useInvestmentHoldings } from '@/hooks/useInvestmentHoldings';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import RetainedInvestments from '@/components/uiverse/investments/retained-investments';
-import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import type { FinanceInvestmentPortfolioActivity } from '@/types/presentation/finances';
 import { FEATURE_UNAVAILABLE_MESSAGE } from '@/utils/availability';
@@ -372,6 +373,7 @@ export default function FinancialListScreen() {
 	const { personId: readerId, cancelRequest } = useBankMovementsRequest('investment-portfolio');
 	const { cancelRequest: cancelActionRequest } = useBankMovementsRequest('investment-operation');
 	const actionLock = React.useRef<object | null>(null);
+	const holdings = useInvestmentHoldings();
 	const [loadError] = React.useState<string | null>(FEATURE_UNAVAILABLE_MESSAGE);
 	const [actionError, setActionError] = React.useState<string | null>(null);
 
@@ -556,7 +558,7 @@ export default function FinancialListScreen() {
 		[bodyText, fieldContainerClassName, inputField],
 	);
 
-	const loadData = React.useCallback(async (asRefresh = false) => { showFeatureUnavailable(); }, []);
+	const loadData = React.useCallback(async (_asRefresh = false) => { holdings.reload(); }, [holdings.reload]);
 
 	const handleRefresh = React.useCallback(async () => {
 		await loadData(true);
@@ -752,7 +754,7 @@ setSyncInput('');
 						contentContainerStyle={{ paddingBottom: 48 }}
 						refreshControl={
 							<RefreshControl
-								refreshing={isRefreshing}
+								refreshing={holdings.loading}
 								onRefresh={() => void handleRefresh()}
 								tintColor="#FACC15"
 							/>
@@ -767,8 +769,7 @@ setSyncInput('');
 							>
 								Visão da carteira
 							</Heading>
-								<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
-								<Button variant="outline" onPress={handleRefresh} isDisabled={isLoading || !!actionLock.current}><ButtonText>Atualizar carteira</ButtonText></Button>
+								<InvestmentHoldings {...holdings} />
 								{loadError ? null : isInitialLoading ? (
 									<VStack className="gap-4">
 										<View className="flex-row flex-wrap gap-3">

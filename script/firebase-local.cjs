@@ -24,7 +24,7 @@ if (mode === 'web' || mode === 'native')
 		...(mode === 'web' ? ['--web'] : ['--go']),
 		...process.argv.slice(3),
 	];
-if (mode === 'export') args = [path.resolve('node_modules/expo/bin/cli'), 'export', '--platform', 'web'];
+if (mode === 'export') args = [path.resolve('node_modules/expo/bin/cli'), 'export', '--platform', 'web', ...process.argv.slice(3)];
 const child = spawn(process.execPath, args, { env, stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.on('error', (error) => {

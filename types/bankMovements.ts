@@ -27,11 +27,15 @@ export type MovementRecord = {
 	occurrenceTime?: string;
 	tagId?: string | null;
 	tagName?: string | null;
+	tagUsageType?: import('../utils/tagUsage').TagUsageType | null;
+	tagIsMandatoryExpense?: boolean;
+	tagIsMandatoryGain?: boolean;
 	tagIconFamily?: string | null;
 	tagIconName?: string | null;
 	tagIconStyle?: string | null;
 	bankId?: string | null;
 	personId?: string | null;
+	ownerName?: string;
 	explanation?: string | null;
 	paymentFormats?: string[] | null;
 	moneyFormat?: boolean | null;

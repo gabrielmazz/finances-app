@@ -41,6 +41,34 @@ service cloud.firestore {
     function activeGroup(id) {
       return get(/databases/$(database)/documents/financialGroups/$(id)).data.status == 'active';
     }
+    function validRelationshipUid(uid) {
+      return uid is string && uid.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function validSparkOperationId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{8,160}$');
+    }
+    function relationshipPath(other) {
+      let uid = request.auth.uid;
+      let pairId = uid < other ? uid + ':' + other : other + ':' + uid;
+      return /databases/$(database)/documents/financialUserLinks/$(pairId);
+    }
+    function activeRelationship(data, other) {
+      return data.schemaVersion == 1 && data.status == 'linked' && data.acceptedAt is timestamp
+        && data.createdAt is timestamp && data.createdAt <= data.acceptedAt
+        && data.acceptedAt < data.createdAt + duration.value(7, 'd')
+        && data.participants == (request.auth.uid < other ? [request.auth.uid, other] : [other, request.auth.uid])
+        && data.senderId in data.participants && data.get('acceptedBy', data.lastActorId) in data.participants
+        && data.get('acceptedBy', data.lastActorId) != data.senderId
+        && data.revision is int && data.revision >= 2;
+    }
+    function hasAcceptedRelationship(other) {
+      let pair = get(relationshipPath(other));
+      return pair != null && activeRelationship(pair.data, other);
+    }
+    function mayReadLinkedContext(key) {
+      return isAuthenticated() && validContext(key) && key.matches('^personal:.*')
+        && contextId(key) != request.auth.uid && hasAcceptedRelationship(contextId(key));
+    }
     function mayReadContext(key) {
       return isAuthenticated() && validContext(key) &&
         ((key.split(':')[0] == 'personal' && isOwner(contextId(key))) ||
@@ -50,7 +78,7 @@ service cloud.firestore {
     function mayWriteContext(key) {
       let parts = key.split(':');
       return canonicalFinancialWritesEnabled() && isAuthenticated() && validContext(key)
-        && (parts[0] == 'personal' ? request.auth.uid == parts[1] : hasActiveGroupAdmin(parts[1]));
+        && (parts[0] == 'personal' ? (request.auth.uid == parts[1] || hasAcceptedRelationship(parts[1])) : hasActiveGroupAdmin(parts[1]));
     }
     function hasActiveGroupAdmin(id) {
       let grant = authorization();
@@ -105,8 +133,8 @@ service cloud.firestore {
         && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
     match /financialContexts/{key}/categories/{id} {
-      allow get: if mayReadContext(key);
-      allow list: if mayReadContext(key) && request.query.limit <= 20;
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
       allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$') && validCategory(request.resource.data,key)
         && !request.resource.data.keys().hasAny(['nameKey','historicalSourcePath'])
         && request.resource.data.status == 'active' && request.resource.data.revision == 0
@@ -190,8 +218,8 @@ service cloud.firestore {
             && after.installmentsCompleted == before.installmentsCompleted - (before.installmentTotal == null ? 0 : before.lastInstallments));
     }
     match /financialContexts/{key}/mandatoryTemplates/{id} {
-      allow get: if mayReadContext(key);
-      allow list: if mayReadContext(key) && request.query.limit <= 20;
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
       allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$')
         && validMandatoryTemplate(request.resource.data) && mandatoryCategory(request.resource.data,key)
         && !request.resource.data.keys().hasAny(['historicalSourcePath'])
@@ -255,7 +283,7 @@ service cloud.firestore {
           && (data.paymentMethod != 'credit' || !data.keys().hasAny(['referenceTreatment']));
     }
     function validMovement(data,key) {
-      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','operation','transferId','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory'])
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory'])
         && data.keys().hasAll(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','date','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt'])
         && data.schemaVersion == 1 && data.scopeKind in ['personal','group'] && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.type in ['gain','expense'] && validAmount(data.amountCents) && data.amountCents > 0
@@ -264,6 +292,9 @@ service cloud.firestore {
         && (!data.keys().hasAny(['paymentMethod','plannedInstallmentCents','reversalHistory']) || validMovementExtension(data))
         && data.date is timestamp && data.date >= timestamp.date(1900,1,1) && data.date <= (request.time - duration.value(3,'h')).date() && validOccurrence(data)
         && (!data.keys().hasAny(['referenceTreatment']) || data.referenceTreatment in ['historical','included','after'])
+        && (!('counterpartyOwnerId' in data) ||
+          (data.scopeKind == 'personal' && validRelationshipUid(data.counterpartyOwnerId) && data.counterpartyOwnerId != data.scopeId
+            && data.get('operation','') in ['transfer-in','transfer-out']))
         && data.explanation is string && data.explanation.size() <= 500 && data.explanation.matches('[^\\x00-\\x1F\\x7F]*')
         && data.paymentFormats is list && data.paymentFormats.size() <= 1 && data.paymentFormats.hasOnly(['Variable','External'])
         && (data.type != 'expense' || data.paymentFormats.size() == 0)
@@ -274,14 +305,18 @@ service cloud.firestore {
     }
     function validTransferPair(data,key,id,outgoing,creating) {
       let counterpartId = outgoing ? data.transferId + '-credit' : data.transferId;
-      let pair = /databases/$(database)/documents/financialContexts/$(key)/movements/$(counterpartId);
+      let peer = data.get('counterpartyOwnerId', null);
+      let counterpartKey = peer == null ? key : 'personal:' + peer;
+      let pair = /databases/$(database)/documents/financialContexts/$(counterpartKey)/movements/$(counterpartId);
       let other = getAfter(pair).data;
       return data.transferId is string && data.transferId.matches('^[A-Za-z0-9]{20}$')
         && id == (outgoing ? data.transferId : data.transferId + '-credit')
         && data.type == (outgoing ? 'expense' : 'gain')
         && other.operation == (outgoing ? 'transfer-in' : 'transfer-out') && other.status == data.status
         && (creating ? !exists(pair) : get(pair).data.status == 'posted' && other.revision == get(pair).data.revision + 1)
-        && other.transferId == data.transferId && other.accountId != data.accountId
+        && other.transferId == data.transferId
+        && (peer == null ? other.accountId != data.accountId && !('counterpartyOwnerId' in other)
+          : other.get('counterpartyOwnerId', null) == contextId(key))
         && other.amountCents == data.amountCents && other.date == data.date && other.explanation == data.explanation
         && other.get('occurredAt',null) == data.get('occurredAt',null);
     }
@@ -363,8 +398,8 @@ service cloud.firestore {
         && opening.amountCents == after.initialBalanceCents && opening.date == after.openingDate;
     }
     match /financialContexts/{key}/movements/{id} {
-      allow get: if mayReadContext(key);
-      allow list: if mayReadContext(key) && request.query.limit <= 20;
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
       // A linked entry requires an authorized bank balance update in the same
       // transaction. The bank rule checks the caller and the amount delta.
       allow create: if mayWriteContext(key)
@@ -408,8 +443,8 @@ service cloud.firestore {
         && accountChangedForMovement(key,request.resource.data.accountId,id);
     }
     match /financialContexts/{key}/bankAccounts/{id} {
-      allow get: if mayReadContext(key);
-      allow list: if mayReadContext(key) && request.query.limit <= 20;
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
       allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$')
         && validAccount(request.resource.data,key) && !request.resource.data.keys().hasAny(['balanceCents','balanceRevision','lastMovementId'])
         && request.resource.data.status == 'active' && request.resource.data.revision == 0
@@ -438,9 +473,15 @@ service cloud.firestore {
         && request.resource.data.lastMovementId is string && request.resource.data.lastMovementId.matches('^[A-Za-z0-9]{20}(-credit|-[0-9]{4}-(0[1-9]|1[0-2]))?$')
         && validMovementBalanceUpdate(key,id);
     }
+    // Investimentos são projeções sanitizadas do acervo sob titularidade comprovada.
+    match /financialContexts/{key}/investments/{id} {
+      allow get: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key))
+        && request.query.limit <= 20;
+    }
     match /financialContexts/{key}/accountOpenings/{id} {
-      allow get: if mayReadContext(key);
-      allow list: if mayReadContext(key) && request.query.limit <= 20;
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
       allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$') && validOpening(request.resource.data,key,id)
         && ((request.resource.data.type == 'opening' && !exists(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id)))
           || (request.resource.data.type == 'reference' && key == 'personal:' + request.auth.uid
@@ -466,6 +507,140 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
         && request.resource.data.updatedAt == request.time;
     }
+    // [[Gerenciamento de Usuários]]: consentimento de consulta e gestão por par.
+    function relationshipParticipant(first, second) {
+      return isAuthenticated() && first < second && validRelationshipUid(first) && validRelationshipUid(second)
+        && request.auth.uid in [first, second];
+    }
+    function relationshipName() {
+      let name = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('name', null);
+      return name is string && name.size() > 0 && name.size() <= 100 ? name : 'Conta sem nome';
+    }
+    function validRelationshipPair(data, first, second) {
+      return data.keys().hasOnly(['schemaVersion', 'participants', 'senderId', 'senderName', 'status', 'revision', 'inviteId', 'createdAt', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'acceptedBy', 'management'])
+        && (!('acceptedBy' in data) || (data.acceptedBy in [first, second] && data.acceptedBy != data.senderId))
+        && (!('recipientName' in data) || boundedText(data.recipientName,100))
+        && data.schemaVersion == 1 && data.participants == [first, second]
+        && data.senderId in [first, second] && data.senderName is string && data.senderName.size() <= 100
+        && data.status in ['invited', 'linked', 'revoked']
+        && data.revision is int && data.revision >= 1 && data.revision <= 1000000000
+        && validSparkOperationId(data.inviteId) && validSparkOperationId(data.lastOperationId)
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && (data.acceptedAt == null || data.acceptedAt is timestamp)
+        && data.lastActorId == request.auth.uid;
+    }
+    function currentRelationshipQuota(operationId) {
+      let quota = getAfter(/databases/$(database)/documents/financialUserLinkQuotas/$(request.auth.uid)).data;
+      return quota.lastOperationId == operationId && quota.updatedAt == request.time;
+    }
+    function relationshipReceipt(first, second, data) {
+      let receiptPath = /databases/$(database)/documents/financialUserLinkOperations/$(request.auth.uid)/receipts/$(data.lastOperationId);
+      let receipt = getAfter(receiptPath).data;
+      return !exists(receiptPath) && receipt.relatedUserId == (request.auth.uid == first ? second : first)
+        && receipt.revision == data.revision && receipt.createdAt == request.time
+        && receipt.action == (data.status == 'revoked' ? 'unlink' : 'link')
+        && receipt.status == (data.status == 'revoked' ? 'unlinked' : data.status)
+        && (data.status == 'revoked' || currentRelationshipQuota(data.lastOperationId));
+    }
+    function validRelationshipInvitation(data) {
+      return data.status == 'invited' && data.senderId == request.auth.uid
+        && data.senderName == relationshipName() && data.createdAt == request.time && data.acceptedAt == null
+        && data.inviteId == data.lastOperationId && !data.keys().hasAny(['recipientName', 'acceptedBy'])
+        && !('management' in data);
+    }
+    match /financialUserLinks/{pairId} {
+      function first() { return pairId.split(':')[0]; }
+      function second() { return pairId.split(':')[1]; }
+      function isParticipant() {
+        return pairId.split(':').size() == 2 && relationshipParticipant(first(), second());
+      }
+      allow get: if isParticipant();
+      allow create: if isParticipant()
+        && exists(/databases/$(database)/documents/users/$(first())) && exists(/databases/$(database)/documents/users/$(second()))
+        && validRelationshipPair(request.resource.data, first(), second()) && request.resource.data.revision == 1
+        && relationshipReceipt(first(), second(), request.resource.data)
+        && validRelationshipInvitation(request.resource.data);
+      allow update: if isParticipant()
+        && validRelationshipPair(request.resource.data, first(), second())
+        && request.resource.data.revision == resource.data.revision + 1
+        && relationshipReceipt(first(), second(), request.resource.data)
+        && ((request.resource.data.status == 'revoked' && resource.data.status != 'revoked'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revision', 'updatedAt', 'lastActorId', 'lastOperationId', 'management', 'acceptedBy'])
+            && (!('management' in request.resource.data) || request.resource.data.management == resource.data.management)
+            && (!('acceptedBy' in request.resource.data) || request.resource.data.acceptedBy == resource.data.acceptedBy))
+          || (resource.data.status == 'invited' && request.resource.data.status == 'linked'
+            && request.auth.uid != resource.data.senderId
+            && request.time >= resource.data.createdAt && request.time < resource.data.createdAt + duration.value(7, 'd')
+            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.recipientName == relationshipName()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revision', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'management'])
+            && !('management' in request.resource.data))
+          || ((resource.data.status == 'revoked' || (resource.data.status == 'invited' && request.time >= resource.data.createdAt + duration.value(7, 'd')))
+            && validRelationshipInvitation(request.resource.data) && request.resource.data.inviteId != resource.data.inviteId));
+      allow delete: if false;
+      allow list: if isAuthenticated() && request.query.limit <= 100 && request.auth.uid in resource.data.participants;
+    }
+    match /financialUserLinkQuotas/{uid} {
+      function legacyWindow(data) {
+        return data.keys().hasOnly(['windowStartInMillis', 'count', 'lastOperationId', 'updatedAt'])
+          && data.windowStartInMillis is int
+          && data.windowStartInMillis == (request.time.toMillis() - request.time.toMillis() % 60000)
+          && (resource == null ? data.count == 1
+            : !('windowStartedAt' in resource.data)
+              && ((resource.data.windowStartInMillis == data.windowStartInMillis && data.count == resource.data.count + 1)
+                || (resource.data.windowStartInMillis < data.windowStartInMillis && data.count == 1)));
+      }
+      function serverWindow(data) {
+        let previous = resource == null ? request.time : resource.data.get('windowStartedAt', resource.data.updatedAt);
+        return data.keys().hasOnly(['windowStartedAt', 'count', 'lastOperationId', 'updatedAt'])
+          && data.windowStartedAt is timestamp && (resource == null
+            ? data.count == 1 && data.windowStartedAt == request.time
+            : (request.time >= previous + duration.value(1, 'm')
+                ? data.count == 1 && data.windowStartedAt == request.time
+                : data.windowStartedAt == previous && data.count == resource.data.count + 1));
+      }
+      function followsReceipt(data) {
+        let path = /databases/$(database)/documents/financialUserLinkOperations/$(uid)/receipts/$(data.lastOperationId);
+        let receipt = getAfter(path).data;
+        return !exists(path) && receipt.action == 'link' && receipt.createdAt == request.time;
+      }
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.count is int && request.resource.data.count > 0 && request.resource.data.count <= 10
+        && request.resource.data.updatedAt == request.time && validSparkOperationId(request.resource.data.lastOperationId)
+        && ('windowStartedAt' in request.resource.data ? serverWindow(request.resource.data) : legacyWindow(request.resource.data))
+        && followsReceipt(request.resource.data);
+      allow list, delete: if false;
+    }
+    match /financialUserLinkOperations/{uid}/receipts/{operationId} {
+      function matchesResult(operationId, data) {
+        let pair = getAfter(relationshipPath(data.relatedUserId)).data;
+        return pair.lastOperationId == operationId && pair.lastActorId == uid && pair.revision == data.revision
+          && data.action == (pair.status == 'revoked' ? 'unlink' : 'link')
+          && data.status == (pair.status == 'revoked' ? 'unlinked' : pair.status);
+      }
+      allow get: if isAuthenticated() && request.auth.uid == uid;
+      allow create: if isAuthenticated() && request.auth.uid == uid && validSparkOperationId(operationId)
+        && validRelationshipUid(request.resource.data.relatedUserId) && request.resource.data.relatedUserId != uid
+        && request.resource.data.keys().hasOnly(['relatedUserId', 'action', 'expectedFingerprint', 'revision', 'status', 'createdAt'])
+        && request.resource.data.expectedFingerprint is string && request.resource.data.expectedFingerprint.size() <= 512
+        && request.resource.data.createdAt == request.time
+        && matchesResult(operationId, request.resource.data);
+      allow list, update, delete: if false;
+    }
+
+    // A conta pode publicar apenas o próprio nome para descoberta por UID exato.
+    match /relationshipLookup/{uid} {
+      allow get: if isAuthenticated() && validRelationshipUid(uid)
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && (resource == null || (resource.data.keys().hasOnly(['name']) && isValidName(resource.data)));
+      allow create, update: if isOwner(uid) && validRelationshipUid(uid)
+        && request.resource.data.keys().hasOnly(['name']) && isValidName(request.resource.data)
+        && request.resource.data.name == get(/databases/$(database)/documents/users/$(uid)).data.name;
+      allow delete: if isOwner(uid);
+    }
+
+
     match /_authorizations/{uid} {
       allow get: if isOwner(uid) && hasAuthorityClaim() && validAuthorization(resource.data);
     }

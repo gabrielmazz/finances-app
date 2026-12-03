@@ -5,6 +5,7 @@ import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { getFirebaseClient } from '@/firebase/client';
 import { cancelBankOperation, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '@/firebase/movements';
 import { errorMessage } from '@/application/errors';
+import { resolveScopedRecord } from '@/domain/banks';
 import type { MovementRecord } from '@/types/bankMovements';
 
 function dateBoundary(value: string, end = false): Date | undefined {
@@ -71,8 +72,9 @@ export function useMovementList(accountId: string | null, start: string, end: st
     if (!scope) throw Error('movements/invalid-context');
     if (!canWrite) throw Error('read-only/operation');
     const client = getFirebaseClient();
+    const target = resolveScopedRecord(scope, record.id);
     if (record.isBankTransfer || record.isCashRescue) await cancelBankOperation(client, scope, record.id);
-    else await updateMovement(client, scope, await readMovement(client, scope, record.id), null);
+    else await updateMovement(client, target.scope, await readMovement(client, target.scope, target.id), null);
     if (identityRef.current !== identity) return;
     await accounts.refreshAfterMovement(scope);
   }, [scope, canWrite, identity, accounts.refreshAfterMovement]);
@@ -84,7 +86,9 @@ export function useMovementList(accountId: string | null, start: string, end: st
       }
     };
     update(null);
-    try { update(await readTransferCounterpartyName(getFirebaseClient(), scope, movement.bankTransferPairId, movement.bankTransferDirection)); }
+    try {
+      update(await readTransferCounterpartyName(getFirebaseClient(), scope, movement.bankTransferPairId, movement.bankTransferDirection, movement.id));
+    }
     catch { update(null); }
   }, [scope, identity]);
   const visible = state.identity === identity ? state : { identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null };

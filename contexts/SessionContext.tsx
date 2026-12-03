@@ -3,6 +3,7 @@ import { onIdTokenChanged } from 'firebase/auth';
 import { getFirebaseClient } from '../firebase/client';
 import { loadProfile } from '../firebase/profiles';
 import { loadFinancialContext, watchFinancialGroup, type FinancialContext } from '../firebase/financialContext';
+import { watchRelationships, type RelationshipOverview } from '../firebase/relationships';
 import { trackAuthObserver } from '../firebase/diagnostics';
 import { errorMessage } from '../application/errors';
 import type { UserSummary } from '../types/presentation/session';
@@ -31,6 +32,9 @@ const initial: SessionState = {
 const accessEnded = 'O acesso ao grupo terminou. Você voltou às suas contas pessoais.';
 const SessionContext = React.createContext<(SessionState & {
 	reload(): Promise<void>;
+	relationships: RelationshipOverview | null;
+	relationshipError: string | null;
+	reloadRelationships(): void;
 	selectFinancialGroup(groupId: string | null): Promise<void>;
 }) | null>(null);
 
@@ -98,7 +102,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	React.useEffect(() => {
 		try {
 			const client = getFirebaseClient();
-			const stopTracking = trackAuthObserver();
 			const unsubscribe = onIdTokenChanged(
 				client.auth,
 				() => {
@@ -109,6 +112,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 					setState({ ...initial, initializing: false, error: errorMessage(error) });
 				},
 			);
+			const stopTracking = trackAuthObserver();
 			return () => {
 				generation.current++;
 				unsubscribe();
@@ -120,6 +124,29 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [reload]);
 	const groupId = state.context?.kind === 'group' ? state.context.groupId : null;
 	const uid = state.user?.uid;
+	const [relationshipRevision, reloadRelationships] = React.useReducer(value => value + 1, 0);
+	const [relationshipState, setRelationships] = React.useState<{ uid: string; value: RelationshipOverview | null; error: string | null }>();
+	const relationships = relationshipState?.uid === uid ? relationshipState?.value ?? null : null;
+	const linked = relationships?.linked;
+	const relationshipError = relationshipState?.uid === uid ? relationshipState?.error ?? null : null;
+	React.useEffect(() => {
+		if (!uid) return;
+		setRelationships({ uid, value: null, error: null });
+		return watchRelationships(getFirebaseClient(), uid,
+			value => setRelationships(previous => {
+				const previousLinks = previous?.uid === uid ? previous.value?.linked : undefined;
+				if (value && previousLinks?.length === value.linked.length &&
+					previousLinks.every((owner, index) => owner.id === value.linked[index].id && owner.name === value.linked[index].name)) {
+					return { uid, value: { ...value, linked: previousLinks }, error: null };
+				}
+				return { uid, value, error: null };
+			}),
+			error => setRelationships({ uid, value: null, error: errorMessage(error) }));
+	}, [uid, relationshipRevision]);
+	const linkedContext = React.useMemo<FinancialContext | null>(() => {
+		if (!uid || !state.context || selected.current?.groupId || !linked?.length) return null;
+		return { kind: 'linked', owners: [{ id: uid, name: 'Você' }, ...linked] };
+	}, [uid, state.context, linked]);
 	React.useEffect(() => {
 		if (!uid || !groupId) return;
 		let listening = true;
@@ -137,7 +164,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 		}, revoke);
 		return () => { listening = false; stop(); };
 	}, [uid, groupId]);
-	return <SessionContext.Provider value={{ ...state, reload, selectFinancialGroup }}>{children}</SessionContext.Provider>;
+	return <SessionContext.Provider value={{
+		...state,
+		context: linkedContext ?? state.context,
+		reload, selectFinancialGroup, relationships, relationshipError, reloadRelationships,
+	}}>{children}</SessionContext.Provider>;
 }
 
 export function useSessionState() {

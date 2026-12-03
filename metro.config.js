@@ -19,6 +19,12 @@ module.exports = withNativeWind(
 				...config.resolver,
 				assetExts: assetExts.filter(ext => ext !== 'svg'),
 				sourceExts: Array.from(new Set([...sourceExts, 'cjs', 'svg'])),
+				resolveRequest(context, name, platform) {
+					if (name === 'expo-router/_ctx' && (platform === 'android' || platform === 'ios')) {
+						return context.resolveRequest(context, require.resolve('./components/app/route-context.native.js'), platform);
+					}
+					return (config.resolver.resolveRequest ?? context.resolveRequest)(context, name, platform);
+				},
 			},
 		};
 	},

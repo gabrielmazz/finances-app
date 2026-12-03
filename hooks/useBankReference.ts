@@ -4,7 +4,7 @@ import { financialLedgerAllowsWrites, selectedFinancialProject, usesCanonicalFin
 import { prepareLegacyReference, previewLegacyReference, type LegacyReferenceInput } from '@/firebase/banks';
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
-import type { BankAccount, BankMetadata } from '@/domain/banks';
+import { resolveScopedRecord, type BankAccount, type BankMetadata } from '@/domain/banks';
 import { navigateToHomeDashboard } from '@/utils/navigation';
 import { referenceInstant } from '@/domain/referenceTime';
 
@@ -23,7 +23,7 @@ export function useBankReference(bank: BankAccount | null, metadata: BankMetadat
 	const canonical = usesCanonicalFinance(project);
 	const writable = financialLedgerAllowsWrites(project);
 	const eligible = canonical ? bank?.migrated && bank.openingDate === null : bank?.source === 'legacy';
-	const available = ['emulator', 'staging', 'production'].includes(mode || '') && accounts.scope?.kind === 'personal' && bank && eligible && !bank.blocked && bank.status === 'active';
+	const available = ['emulator', 'staging', 'production'].includes(mode || '') && bank?.scope.kind === 'personal' && bank.scope.id === bank.scope.uid && eligible && !bank.blocked && bank.status === 'active';
 	React.useEffect(() => { setEditing(false); setBalance(Number.NaN); setReferenceDate(''); setReferenceTime(''); setReason(''); setPreview(null); setError(null); }, [identity]);
 	async function simulate() {
 		if (!available || !accounts.scope || !bank || locked.current) return;
@@ -31,7 +31,7 @@ export function useBankReference(bank: BankAccount | null, metadata: BankMetadat
 		const owner = identity;
 		try {
 			const candidate = { ...metadata, initialBalanceCents: balance, referenceAt: referenceInstant(referenceDate, referenceTime), reason, confirmed: true, pendingReviewed: true };
-			await previewLegacyReference(getFirebaseClient(), accounts.scope, bank.id, candidate);
+			await previewLegacyReference(getFirebaseClient(), bank.scope, resolveScopedRecord(accounts.scope, bank.id).id, candidate);
 			if (currentIdentity.current === owner) setPreview(candidate);
 		} catch (problem) { if (currentIdentity.current === owner) setError(errorMessage(problem)); }
 		finally { locked.current = false; setBusy(false); }
@@ -41,7 +41,7 @@ export function useBankReference(bank: BankAccount | null, metadata: BankMetadat
 		locked.current = true; setBusy(true); setError(null);
 		const owner = identity;
 		try {
-			await prepareLegacyReference(getFirebaseClient(), accounts.scope, bank.id, preview);
+			await prepareLegacyReference(getFirebaseClient(), bank.scope, resolveScopedRecord(accounts.scope, bank.id).id, preview);
 			if (currentIdentity.current === owner) { setPreview(null); await accounts.reload(); if (currentIdentity.current === owner) navigateToHomeDashboard(); }
 		} catch (problem) { if (currentIdentity.current === owner) { setPreview(null); setError(errorMessage(problem)); } }
 		finally { locked.current = false; setBusy(false); }

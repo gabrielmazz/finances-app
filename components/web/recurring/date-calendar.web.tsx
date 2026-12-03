@@ -68,7 +68,7 @@ type DateCalendarProps = {
 	getStatusText: (item: DateCalendarItem) => string;
 	getStatusClassName: (item: DateCalendarItem) => string;
 	getDueDayColorClass: (dueDay: number, item?: DateCalendarItem) => string;
-	onAction: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	onAction?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
 	valueLabel?: string;
 	dueLabel?: string;
 	completedLabel?: string;
@@ -406,7 +406,7 @@ function DateCalendar({
 			setExpandedDayItemIds([]);
 			setRenderedDayItemIds([]);
 			setSelectedDayItems(null);
-			onAction(action, item);
+			onAction?.(action, item);
 		},
 		[onAction],
 	);
@@ -855,7 +855,7 @@ function DateCalendar({
 																</View>
 															) : null}
 
-															<View className="flex-row flex-wrap gap-x-4 gap-y-2 pt-0.5">
+															{onAction && <View className="flex-row flex-wrap gap-x-4 gap-y-2 pt-0.5">
 																<Pressable
 																	onPress={() => handleDayAction('register', item)}
 																	disabled={item.isCompletedForCurrentCycle}
@@ -911,7 +911,7 @@ function DateCalendar({
 															<Icon as={TrashIcon} size="sm" className="text-white" />
 															<NativeText className="text-xs font-semibold text-white">Excluir</NativeText>
 																</Pressable>
-															</View>
+															</View>}
 														</View>
 													</View>
 												</AnimatedContent>

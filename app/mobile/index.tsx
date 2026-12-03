@@ -1,1 +1,1 @@
-export { default } from '@/screens/web/LoginScreen.web';
+export { default } from '@/screens/mobile/LoginScreen';

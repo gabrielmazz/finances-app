@@ -8,7 +8,9 @@ versao: 3.0.0
 
 # Análise por Categoria
 
-Filtros, períodos, gráficos, tabelas e apresentação do relatório foram preservados. A consulta e o cálculo dos indicadores foram removidos. A tela apresenta indisponibilidade; o template visual de PDF permanece sem gerar relatório financeiro sem dados.
+A análise reaproveita as leituras paginadas do extrato no contexto escolhido. Compara o mês atual com dias equivalentes dos meses completos no intervalo histórico. Exibe categorias com movimentações verificadas e identifica o titular em contextos vinculados. Transferências, saques e operações de patrimônio ficam fora dos indicadores de receita e despesa. Cada categoria tem identidade por titular e fonte. A exportação usa o relatório do contexto e período confirmados. Ver [[Gerenciamento de Usuários]] e [[Dashboard Home]].
+
+A tela atualiza a análise ao abrir e quando o período muda. A atualização manual permanece disponível pelo gesto de atualizar a lista; o botão “Atualizar análise” foi removido.
 
 ## Arquivos de apresentação
 
