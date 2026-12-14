@@ -2,9 +2,10 @@ import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit
 import type { AccountClient } from './profiles';
 import { requireBankEnvironment, requireBankReadEnvironment, bankContextKey, usesCanonicalRead } from './banks';
 import { OFFICIAL_PROJECT_ID } from './config';
-import { ownerBankScope, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
+import { ownerBankScope, requireLinkedPermission, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
 import { parseCategory, validateCategoryInput, type Category, type CategoryInput, type CategorySource } from '../domain/categories';
 import { isTagVisibleInMandatoryUsageList, isTagVisibleInRegularUsageList } from '../utils/tagUsage';
+import { normalizeCategorySearch } from '../utils/categorySearch';
 import { measureRead } from './diagnostics';
 
 export type CategoryRef = { id: string; source: CategorySource };
@@ -110,17 +111,17 @@ function matchesCategoryDestination(item: Category, destination: CategoryDestina
   return isTagVisibleInRegularUsageList(item, usage);
 }
 
-const searchKey = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-
-export async function readCategorySlice(client: AccountClient, scope: BankScope, cursor: CategoryCursor | null, filter: CategoryFilter, isCurrent = () => true): Promise<{ items: Category[]; issues: number; unavailable: boolean; cursor: CategoryCursor | null }> {
+export async function readCategorySlice(client: AccountClient, scope: BankScope, cursor: CategoryCursor | null, filter: CategoryFilter, isCurrent = () => true, pageSize = 5): Promise<{ items: Category[]; issues: number; unavailable: boolean; cursor: CategoryCursor | null }> {
+  // One extra document is queried to tell whether another cursor batch remains.
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize >= 20) throw Error('categories/invalid-page');
   if (scope.owners) {
     const ownerIndex = cursor?.ownerIndex ?? 0;
     const owner = scope.owners[ownerIndex];
     if (!owner) throw Error('categories/invalid-context');
-    const result = await readCategorySlice(client, ownerBankScope(scope, owner.id), cursor, filter, isCurrent);
+    const result = await readCategorySlice(client, ownerBankScope(scope, owner.id), cursor, filter, isCurrent, pageSize);
     const nextOwner = ownerIndex + 1;
     if (!result.items.length && !result.cursor && nextOwner < scope.owners.length) {
-      const next = await readCategorySlice(client, scope, { sourceIndex: 0, after: null, ownerIndex: nextOwner }, filter, isCurrent);
+      const next = await readCategorySlice(client, scope, { sourceIndex: 0, after: null, ownerIndex: nextOwner }, filter, isCurrent, pageSize);
       return { ...next, issues: result.issues + next.issues, unavailable: result.unavailable || next.unavailable };
     }
     return {
@@ -132,7 +133,7 @@ export async function readCategorySlice(client: AccountClient, scope: BankScope,
   }
   const { destination, status, name }: Exclude<CategoryFilter, string> = typeof filter === 'string'
     ? { destination: filter, status: 'active', name: '' } : filter;
-  const search = searchKey(name.trim());
+  const search = normalizeCategorySearch(name.trim());
   const project = client.db.app.options.projectId;
   // Legacy personal roots in the emulator require a verified lookup by ID.
   const sources: CategorySource[] = usesCanonicalRead(client, scope) ? ['new']
@@ -143,7 +144,6 @@ export async function readCategorySlice(client: AccountClient, scope: BankScope,
   let after = cursor?.after ?? null;
   let unavailable = cursor?.unavailable ?? false;
   let issues = 0;
-  const pageSize = 5;
   while (sourceIndex < sources.length) {
     const source = sources[sourceIndex];
     if (!isCurrent()) throw Error('session/changed');
@@ -152,7 +152,7 @@ export async function readCategorySlice(client: AccountClient, scope: BankScope,
     unavailable ||= result.unavailable;
     for (const item of result.items) {
       if ((status === 'all' || item.status === status) && matchesCategoryDestination(item, destination)
-          && (!search || searchKey(item.name).includes(search))) {
+          && (!search || normalizeCategorySearch(item.name).includes(search))) {
         if (items.length === pageSize) return { items, issues, unavailable, cursor: { sourceIndex, after, unavailable } };
         items.push(item);
       }
@@ -188,6 +188,7 @@ export async function resolveHistoricalCategory(client: AccountClient, scope: Ba
 }
 export async function createCategory(client: AccountClient, scope: BankScope, id: string, input: CategoryInput) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'categories');
   const value = validateCategoryInput(input);
   const ref = categoryRef(client, scope, { id, source: 'new' });
   // Reject offline before starting a transaction; retries reuse the same ID.
@@ -216,6 +217,7 @@ export async function updateCategory(client: AccountClient, scope: BankScope, ex
     return readCategory(client, scope, expected);
   }
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'categories');
   const validated = validateCategoryInput({ ...input, usageType: input.usageType ?? 'both' });
   const value = { ...validated, usageType: input.usageType };
   const ref = categoryRef(client, scope, expected);
@@ -251,6 +253,7 @@ export async function archiveCategory(client: AccountClient, scope: BankScope, e
     return readCategory(client, scope, expected);
   }
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'categories');
   const ref = categoryRef(client, scope, expected);
   await getDocFromServer(ref);
   requireCategoryEnvironment(client, scope);

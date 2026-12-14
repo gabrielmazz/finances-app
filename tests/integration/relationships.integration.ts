@@ -8,8 +8,9 @@ import { archiveCategory, createCategory, readCategory, readCategorySlice } from
 import { archiveMandatoryTemplate, readMandatoryPage, readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/mandatory';
 import { cancelBankOperation, cancelMandatoryCycle, confirmMandatoryCycle, createBankTransfer, createCashWithdrawal, createMovement, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '../../firebase/movements';
 import type { AccountClient } from '../../firebase/profiles';
-import { commitRelationship, relationshipRef, reviewRelationship, setRelationshipDisplayName, watchRelationships, type RelationshipAction, type RelationshipOverview } from '../../firebase/relationships';
+import { commitRelationship, relationshipRef, reviewRelationship, setLinkedPermissions, setRelationshipDisplayName, watchRelationships, type RelationshipAction, type RelationshipOverview } from '../../firebase/relationships';
 import { investmentPortfolio, readInvestmentHoldings } from '../../firebase/investments';
+import { LINKED_PERMISSIONS, type LinkedPermission } from '../../domain/linkedPermissions';
 import { summarizeCategoryAnalysis } from '../../domain/categoryAnalysis';
 import { summarizeHomeHistory } from '../../domain/homeHistory';
 import { prepareRecoveredRelationship } from '../../script/relationship-recovery';
@@ -122,6 +123,14 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       });
       await batch.commit();
     });
+    const grant = async (owner: AccountClient, other: string, permissions: readonly LinkedPermission[]) => {
+      const ownerId = owner.auth.currentUser!.uid;
+      const snapshot = await getDocFromServer(relationshipRef(owner, ownerId, other));
+      const data = snapshot.data()!;
+      const field = ownerId < other ? 'permissionsFromFirst' : 'permissionsFromSecond';
+      await setLinkedPermissions(owner, ownerId, { id: other, name: other, inviteId: data.inviteId,
+        permissions: [], grantedPermissions: data[field] ?? [] }, permissions);
+    };
     const managed = (actor: string, owner: string) => ({ ...scope(actor, owner), canManageLinkedOwner: true });
     const bankCreation = { name: 'Conta criada pela pessoa vinculada', institutionKey: 'outro-banco', institutionName: 'Banco Teste',
       accountType: 'checking' as const, colorHex: null, initialBalanceCents: 0, openingDate: '2026-01-06', reason: 'Abertura' };
@@ -147,6 +156,8 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
     const legacyReview = await reviewRelationship(e, uid.e, uid.d, 'accept');
     await commitRelationship(e, uid.e, legacyReview);
     assert.equal((await readBankOf(d, uid.e)).balanceInCents, 7000);
+    await assertFails(writeBank(d, uid.e));
+    await grant(e, uid.d, ['banks']);
     if (rules === 'canary') await assertFails(writeBank(d, uid.e));
     else await assertSucceeds(writeBank(d, uid.e));
     const sourceHash = 'a'.repeat(64);
@@ -165,6 +176,8 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
     await assertFails(createBankTransfer(a, scope(uid.a, uid.a), 'deniedTransfer000001',
       { accountId: bankId, destinationAccountId: bankId, amountCents: 100, date: '2026-01-08', explanation: '' },
       managed(uid.a, uid.e)));
+    await assertFails(writeBank(d, uid.a));
+    await grant(a, uid.d, ['banks']);
     if (rules === 'canary') await assertFails(writeBank(d, uid.a));
     else await assertSucceeds(writeBank(d, uid.a));
     await assertFails(readBankOf(a, uid.b));
@@ -191,6 +204,7 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
     const senderId = sender.auth.currentUser!.uid, receiverId = receiver.auth.currentUser!.uid;
     const ref = relationshipRef(sender, senderId, receiverId);
     await assertFails(updateDoc(ref, { status: 'linked', acceptedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { [senderId < receiverId ? 'permissionsFromFirst' : 'permissionsFromSecond']: ['banks'] }));
     await assertFails(getDocFromServer(relationshipRef(c, uid.a, uid.b)));
     await assertFails(readBankOf(a, uid.b));
     await assert.rejects(reviewRelationship(sender, senderId, receiverId, 'accept'), /relationships\/changed/);
@@ -261,6 +275,13 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
     const gained = { name: 'Receita compartilhada', type: 'gain' as const, amountCents: 200, date: '2026-01-08',
       accountId: bankId, categoryId: tagId, categorySource: 'new' as const, explanation: '', paymentFormats: [] };
     const postedId = 'managedLedger0000001';
+    await assertFails(createMovement(a, delegated, postedId, gained));
+    const delegatedPair = relationshipRef(a, uid.a, uid.b);
+    await assertFails(updateDoc(delegatedPair, { permissionsFromFirst: ['gain-create'] }));
+    await assertFails(updateDoc(delegatedPair, { permissionsFromSecond: ['invalid-permission'] }));
+    await grant(b, uid.a, LINKED_PERMISSIONS.filter(permission => !permission.startsWith('gain-template') && !permission.startsWith('gain-cycle')));
+    await grant(a, uid.b, ['gain-create', 'gain-manage', 'transfers']);
+    await waitFor(value => value.linked.some(person => person.id === uid.b && person.permissions.includes('gain-create')));
     if (rules === 'canary') await assertFails(createMovement(a, delegated, postedId, gained));
     else {
       await writeBank(a, uid.b);
@@ -275,7 +296,7 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       assert.equal(archived.data()?.status, 'archived');
       const newTagId = 'managedTag0000000001';
       await createCategory(a, delegated, newTagId, { name: 'Categoria compartilhada', usageType: 'both',
-        isMandatoryExpense: false, isMandatoryGain: true, showInBothLists: true, iconFamily: null, iconName: null, iconStyle: null });
+        isMandatoryExpense: true, isMandatoryGain: true, showInBothLists: true, iconFamily: null, iconName: null, iconStyle: null });
       const reciprocal = managed(uid.b, uid.a);
       const reciprocalGain = await createMovement(b, reciprocal, 'reciprocalLedger0001', gained);
       assert.equal((await readBankOf(a, uid.a)).balanceInCents, 7200);
@@ -294,7 +315,16 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       const sharedWorkspace = { ...combined, owners: [{ id: uid.a, name: 'Você' }, ...owners] };
       const sharedFromB = { ...scope(uid.b, 'combined'), owners: [{ id: uid.b, name: 'Você' }, { id: uid.a, name: 'A' }] };
       const crossId = 'linkedTransfer000001';
-      await createBankTransfer(a, scope(uid.a, uid.a), crossId, { ...gained, destinationAccountId: bankId }, delegated);
+      const transferInput = { ...gained, destinationAccountId: bankId };
+      const beforeTransfer = LINKED_PERMISSIONS.filter(permission => !permission.startsWith('gain-template') && !permission.startsWith('gain-cycle'));
+      await grant(b, uid.a, beforeTransfer.filter(permission => permission !== 'transfers'));
+      await assertFails(createBankTransfer(a, scope(uid.a, uid.a), crossId, transferInput, delegated));
+      assert.equal((await readBankOf(a, uid.a)).balanceInCents, 7000);
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
+      assert.equal((await getDocFromServer(path(a, uid.a, 'movements', crossId))).exists(), false);
+      assert.equal((await getDocFromServer(path(b, uid.b, 'movements', crossId + '-credit'))).exists(), false);
+      await grant(b, uid.a, beforeTransfer);
+      await createBankTransfer(a, scope(uid.a, uid.a), crossId, transferInput, delegated);
       assert.equal((await readBankOf(a, uid.a)).balanceInCents, 6800);
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4200);
       const outgoing = await readMovementTimeline(a, sharedWorkspace, uid.a + ':' + bankId, from, to);
@@ -318,14 +348,43 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 3800);
       await cancelBankOperation(a, delegated, withdrawalId);
       const newTemplateId = 'managedTemplate00001';
-      await saveMandatoryTemplate(a, delegated, newTemplateId, { type: 'gain', name: 'Compromisso compartilhado',
-        categoryId: newTagId, categorySource: 'new', description: '', dueDay: 8, valueInCents: 200, usesBusinessDays: false,
-        installmentTotal: null, installmentTotalValueInCents: null, installmentStartDate: null }, null);
-      await confirmMandatoryCycle(a, delegated, newTemplateId, { ...gained, name: 'Compromisso compartilhado', categoryId: newTagId });
+      const gainTemplate = { type: 'gain' as const, name: 'Compromisso compartilhado',
+        categoryId: newTagId, categorySource: 'new' as const, description: '', dueDay: 8, valueInCents: 200, usesBusinessDays: false,
+        installmentTotal: null, installmentTotalValueInCents: null, installmentStartDate: null };
+      const flags = beforeTransfer;
+      const confirmation = { ...gained, name: gainTemplate.name, categoryId: newTagId };
+      await assertFails(saveMandatoryTemplate(a, delegated, newTemplateId, gainTemplate, null));
+      await grant(b, uid.a, [...flags, 'gain-template-create']);
+      await saveMandatoryTemplate(a, delegated, newTemplateId, gainTemplate, null);
+      await assertFails(confirmMandatoryCycle(a, delegated, newTemplateId, confirmation));
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
+      await grant(b, uid.a, [...flags, 'gain-cycle-confirm']);
+      await confirmMandatoryCycle(a, delegated, newTemplateId, confirmation);
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4200);
       const template = await readMandatoryTemplate(a, delegated, newTemplateId);
+      await assertFails(cancelMandatoryCycle(a, delegated, template.id, '2026-01', template.revision));
+      await assertFails(archiveMandatoryTemplate(a, delegated, template));
+      await grant(b, uid.a, [...flags, 'gain-cycle-reverse', 'gain-template-manage']);
       await cancelMandatoryCycle(a, delegated, template.id, '2026-01', template.revision);
+      await assertFails(confirmMandatoryCycle(a, delegated, newTemplateId, confirmation));
       await archiveMandatoryTemplate(a, delegated, await readMandatoryTemplate(a, delegated, newTemplateId));
+      const expenseTemplate = { ...gainTemplate, type: 'expense' as const, name: 'Conta do titular' };
+      const expenseConfirmation = { ...confirmation, type: 'expense' as const, name: expenseTemplate.name };
+      const originalOwner = scope(uid.b, uid.b);
+      const expenseTemplateId = 'ownerExpenseTem00001';
+      const linkedExpenseId = 'linkedExpenseTe00001';
+      await saveMandatoryTemplate(b, originalOwner, expenseTemplateId, expenseTemplate, null);
+      await grant(b, uid.a, []);
+      await assertFails(saveMandatoryTemplate(a, delegated, linkedExpenseId, expenseTemplate, null));
+      await assertFails(confirmMandatoryCycle(a, delegated, expenseTemplateId, expenseConfirmation));
+      await grant(b, uid.a, ['expense-template-create']);
+      await saveMandatoryTemplate(a, delegated, linkedExpenseId, expenseTemplate, null);
+      await assertFails(confirmMandatoryCycle(a, delegated, expenseTemplateId, expenseConfirmation));
+      await grant(b, uid.a, ['expense-cycle-confirm', 'categories']);
+      await confirmMandatoryCycle(a, delegated, expenseTemplateId, expenseConfirmation);
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 3800);
+      const ownerTemplate = await readMandatoryTemplate(b, originalOwner, expenseTemplateId);
+      await cancelMandatoryCycle(b, originalOwner, expenseTemplateId, '2026-01', ownerTemplate.revision);
       await archiveCategory(a, delegated, await readCategory(a, delegated, { id: newTagId, source: 'new' }));
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
     }

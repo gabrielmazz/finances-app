@@ -19,6 +19,7 @@ import { financialLedgerAllowsWrites, LOCAL_PROJECT_ID, STAGING_PROJECT_ID, OFFI
 import { measureRead } from './diagnostics';
 import {
 	canManagePersonalScope,
+	requireLinkedPermission,
 	parseBank,
 	validId,
 	validateCreation,
@@ -250,6 +251,7 @@ export async function createBank(
 	input: BankCreation,
 ) {
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const value = validateCreation(input);
 	if (!/^[A-Za-z0-9]{20}$/.test(operationId)) throw Error('banks/invalid-operation');
 	const account = doc(client.db, 'financialContexts', bankContextKey(scope), 'bankAccounts', operationId),
@@ -477,6 +479,7 @@ export async function updateBank(
 		return readBank(client, scope, ref);
 	}
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const value = validateMetadata(input),
 		target = reference(client, scope, ref);
 	await runTransaction(client.db, async (transaction) => {
@@ -524,6 +527,7 @@ export async function archiveBank(
 		return readBank(client, scope, ref);
 	}
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const target = reference(client, scope, ref);
 	if (ref.source !== 'new') throw Error('banks/reconciliation-required');
 	await runTransaction(client.db, async (transaction) => {

@@ -26,6 +26,7 @@ import {
 	normalizeAssistantDateInput,
 	parseMoneyToCents,
 } from '@/utils/lumusAssistant';
+import { normalizeTagUsageType } from '@/utils/tagUsage';
 
 const MONEY_FIELDS = new Set([
 	'valueInCents',
@@ -388,7 +389,14 @@ export const AssistantDraftCard = ({
 						? (catalog[definition.choiceSource] ?? [])
 							.filter(item => item.ownerScope !== 'related_read_only')
 							.filter(item => !(['sourceBankRef', 'targetBankRef'].includes(definition.key)) || item.realId !== null)
-							.map(item => ({ value: item.handle, label: item.label, description: item.description }))
+							.map(item => ({
+								value: item.handle, label: item.label, description: item.description,
+								...(definition.kind === 'category' ? {
+									usageType: definition.choiceSource?.toLowerCase().includes('expense') ? 'expense'
+										: definition.choiceSource?.toLowerCase().includes('gain') ? 'gain'
+											: normalizeTagUsageType(item.data?.usageType) ?? null,
+								} : {}),
+							}))
 						: definition.kind === 'boolean'
 							? [{ value: true, label: 'Sim' }, { value: false, label: 'Não' }]
 							: STATIC_CHOICES[key] ?? [];

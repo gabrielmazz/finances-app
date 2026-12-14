@@ -2,7 +2,7 @@ import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit
 import { bankContextKey, requireBankEnvironment, requireBankReadEnvironment } from './banks';
 import { readCategory } from './categories';
 import type { AccountClient } from './profiles';
-import { ownerBankScope, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
+import { ownerBankScope, requireLinkedPermission, resolveScopedRecord, scopedRecordId, type BankScope } from '../domain/banks';
 import { validateMandatory, type MandatoryInput, type MandatoryTemplate } from '../domain/mandatory';
 import type { MovementType } from '../domain/movements';
 import { isTagVisibleInMandatoryUsageList } from '../utils/tagUsage';
@@ -82,6 +82,7 @@ export function newMandatoryId(client: AccountClient, scope: BankScope) {
 
 export async function saveMandatoryTemplate(client: AccountClient, scope: BankScope, id: string, input: MandatoryInput, expectedRevision: number | null) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, `${input.type}-template-${expectedRevision === null ? 'create' : 'manage'}`);
   const value = validateMandatory(input), ref = mandatoryRef(client, scope, id);
   await runTransaction(client.db, async tx => {
     const snap = await tx.get(ref);
@@ -114,6 +115,7 @@ export async function saveMandatoryTemplate(client: AccountClient, scope: BankSc
 
 export async function archiveMandatoryTemplate(client: AccountClient, scope: BankScope, expected: MandatoryTemplate) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, `${expected.type}-template-manage`);
   const ref = mandatoryRef(client, scope, expected.id);
   await runTransaction(client.db, async tx => {
     const snap = await tx.get(ref);

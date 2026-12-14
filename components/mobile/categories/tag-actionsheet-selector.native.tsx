@@ -1,4 +1,3 @@
-import { Button, ButtonText } from '@/components/ui/button';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,15 +15,37 @@ import {
 } from '@/components/ui/actionsheet';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
+import { Input, InputField } from '@/components/ui/input';
+import {
+	Select,
+	SelectBackdrop,
+	SelectContent,
+	SelectDragIndicator,
+	SelectDragIndicatorWrapper,
+	SelectIcon,
+	SelectInput,
+	SelectItem,
+	SelectPortal,
+	SelectTrigger,
+} from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
+import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { TagIcon } from '@/hooks/useTagIcons';
 import type { TagIconFamily, TagIconStyle } from '@/hooks/useTagIcons';
+import type { TagUsageType } from '@/utils/tagUsage';
+import { normalizeCategorySearch } from '@/utils/categorySearch';
+
+type CategoryTypeFilter = TagUsageType | 'all' | 'unknown';
+const categoryTypeLabels: Record<CategoryTypeFilter, string> = {
+	all: 'Todas', expense: 'Despesas', gain: 'Ganhos', both: 'Despesas e ganhos', unknown: 'Sem tipo definido',
+};
 
 export type TagActionsheetOption = {
 	id: string;
 	name: string;
 	description?: string | null;
+	usageType?: TagUsageType | null;
 	iconFamily?: TagIconFamily | string | null;
 	iconName?: string | null;
 	iconStyle?: TagIconStyle | string | null;
@@ -47,9 +68,6 @@ type TagActionsheetSelectorProps = {
 	triggerHint?: string;
 	disabledHint?: string;
 	accessibilityLabel: string;
-	onOpen?: () => void;
-	onLoadMore?: () => void;
-	isLoadingMore?: boolean;
 	rightAccessory?: React.ReactNode;
 	onCreatePress?: () => void;
 	createActionLabel?: string;
@@ -75,15 +93,14 @@ export default function TagActionsheetSelector({
 	triggerHint = 'Toque para escolher uma categoria.',
 	disabledHint = 'Categoria indisponível no momento.',
 	accessibilityLabel,
-	onOpen,
-	onLoadMore,
-	isLoadingMore = false,
 	rightAccessory,
 	onCreatePress,
 	createActionLabel = 'Adicionar categoria',
 	isCreateDisabled = false,
 }: TagActionsheetSelectorProps) {
 	const [isOpen, setIsOpen] = React.useState(false);
+	const [nameSearch, setNameSearch] = React.useState('');
+	const [categoryTypeFilter, setCategoryTypeFilter] = React.useState<CategoryTypeFilter>('all');
 	const insets = useSafeAreaInsets();
 
 	const sortedOptions = React.useMemo(
@@ -95,6 +112,18 @@ export default function TagActionsheetSelector({
 			),
 		[options],
 	);
+	const hasCategoryMetadata = options.some(option => Object.prototype.hasOwnProperty.call(option, 'usageType')) ||
+		Boolean(selectedOption && Object.prototype.hasOwnProperty.call(selectedOption, 'usageType'));
+	const visibleOptions = React.useMemo(() => {
+		const search = normalizeCategorySearch(nameSearch.trim());
+		return sortedOptions.filter(option => {
+			const nameMatches = !search || normalizeCategorySearch(option.name).includes(search);
+			const typeMatches = categoryTypeFilter === 'all' || (categoryTypeFilter === 'unknown'
+				? !option.usageType
+				: option.usageType === categoryTypeFilter);
+			return nameMatches && typeMatches;
+		});
+	}, [categoryTypeFilter, nameSearch, sortedOptions]);
 
 	const resolvedSelectedOption = React.useMemo(() => {
 		if (selectedOption) {
@@ -135,9 +164,10 @@ export default function TagActionsheetSelector({
 			return;
 		}
 
+		setNameSearch('');
+		setCategoryTypeFilter('all');
 		setIsOpen(true);
-		onOpen?.();
-	}, [canOpenSheet, onOpen]);
+	}, [canOpenSheet]);
 
 	const handleSelect = React.useCallback(
 		(tag: TagActionsheetOption) => {
@@ -236,15 +266,50 @@ export default function TagActionsheetSelector({
 						contentContainerStyle={{ paddingBottom: Math.max(96, insets.bottom + 72) }}
 					>
 						<VStack className="w-full px-2 pb-2">
-							{sortedOptions.length === 0 && !isLoadingMore ? (
+							{hasCategoryMetadata ? (
+								<HStack className="w-full items-start gap-3 px-2 pb-3">
+									<VStack className="min-w-0 flex-1 gap-1">
+										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Buscar categoria por nome</Text>
+										<Input className="w-full">
+											<InputField
+												accessibilityLabel="Buscar categoria por nome"
+												placeholder="Buscar por nome"
+												value={nameSearch}
+												onChangeText={setNameSearch}
+											/>
+										</Input>
+									</VStack>
+									<VStack className="min-w-0 flex-1 gap-1">
+										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Filtrar categorias por tipo</Text>
+										<Select selectedValue={categoryTypeFilter} onValueChange={value => setCategoryTypeFilter(value as CategoryTypeFilter)}>
+											<SelectTrigger variant="outline" size="md" className="w-full">
+												<SelectInput accessibilityLabel="Filtrar categorias por tipo" value={categoryTypeLabels[categoryTypeFilter]} />
+												<SelectIcon />
+											</SelectTrigger>
+											<SelectPortal>
+												<SelectBackdrop />
+												<SelectContent>
+													<SelectDragIndicatorWrapper><SelectDragIndicator /></SelectDragIndicatorWrapper>
+													<SelectItem label="Todas" value="all" />
+													<SelectItem label="Despesas" value="expense" />
+													<SelectItem label="Ganhos" value="gain" />
+													<SelectItem label="Despesas e ganhos" value="both" />
+													<SelectItem label="Sem tipo definido" value="unknown" />
+												</SelectContent>
+											</SelectPortal>
+										</Select>
+									</VStack>
+								</HStack>
+							) : null}
+							{visibleOptions.length === 0 ? (
 								<VStack className="items-center px-4 py-8">
 									<Text className={`${bodyTextClassName} text-center text-sm`}>
-										{emptyMessage}
+										{hasCategoryMetadata && (nameSearch || categoryTypeFilter !== 'all') ? 'Nenhuma categoria corresponde aos filtros.' : emptyMessage}
 									</Text>
 								</VStack>
 							) : null}
 
-							{sortedOptions.map(tag => {
+							{visibleOptions.map(tag => {
 								const isSelected = tag.id === selectedId;
 
 								return (
@@ -284,12 +349,6 @@ export default function TagActionsheetSelector({
 									</ActionsheetItem>
 								);
 							})}
-							{onLoadMore ? (
-								<Button variant="outline" onPress={onLoadMore} isDisabled={isLoadingMore}>
-									<ButtonText>{isLoadingMore ? 'Carregando categorias…' : 'Carregar mais categorias'}</ButtonText>
-								</Button>
-							) : null}
-
 							{onCreatePress ? (
 								<Pressable
 									onPress={handleCreatePress}

@@ -15,12 +15,13 @@ import {
 import type { AccountClient } from './profiles';
 import { measureRead } from './diagnostics';
 import { loadAuthorization } from './authorization';
+import type { LinkedPermission } from '../domain/linkedPermissions';
 import type { LinkedPerson } from './relationships';
 import { parseAuthorization } from '../domain/authorization';
 
 export type FinancialContext =
 	{ kind: 'personal'; sharedReadStatus?: 'authorized' | 'group-listed' | 'unverified' } | { kind: 'group'; groupId: string; role: 'admin' | 'member' }
-	| { kind: 'linked'; owners: LinkedPerson[] };
+	| { kind: 'linked'; owners: (LinkedPerson & { permissions?: readonly LinkedPermission[] })[] };
 
 export type FinancialGroup = Extract<FinancialContext, { kind: 'group' }> & {
 	name: string;

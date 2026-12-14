@@ -5,7 +5,7 @@ import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './c
 import { measureRead } from './diagnostics';
 import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
-import { ownerBankScope, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
+import { ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
 import { validCents } from '../domain/money';
 import { civilDateKey, financialDateKey, financialDayStart, financialTime, toFinancialCivilDate } from '../utils/financialCivilDate';
 import { isTagVisibleInRegularUsageList } from '../utils/tagUsage';
@@ -222,6 +222,7 @@ export async function readMovementPage(client: AccountClient, scope: BankScope, 
 }
 export async function createMovement(client: AccountClient, scope: BankScope, id: string, input: MovementInput) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, `${input.type}-create`);
   if (!/^[A-Za-z0-9]{20}$/.test(id)) throw Error('movements/invalid-id');
   const value = validateMovement(input);
   const existing = await getDocFromServer(movementRef(client, scope, id));
@@ -239,6 +240,7 @@ export async function createMovement(client: AccountClient, scope: BankScope, id
 
 export async function confirmMandatoryCycle(client: AccountClient, scope: BankScope, templateId: string, input: MovementInput, installments = 1, expectedCents?: number) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, `${input.type}-cycle-confirm`);
   const value = validateMovement({ ...input, isFromMandatory: true });
   if (!value.accountId || value.paymentMethod) throw Error('movements/invalid-format');
   const cycle = getCycleKeyFromDate(civilDate(value.date)), id = templateId + '-' + cycle;
@@ -256,7 +258,7 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
     const planned = mandatoryAmount(current, installments);
     if (value.type !== current.type || value.name !== current.name || value.categoryId !== current.categoryId || value.categorySource !== current.categorySource ||
         (expectedCents !== undefined && expectedCents !== planned) ||
-        (value.amountCents !== planned && (installments !== 1 || current.installmentTotal === null || expectedCents !== planned))) throw Error('mandatory/conflict');
+        (value.amountCents !== planned && (installments !== 1 || expectedCents !== planned))) throw Error('mandatory/conflict');
     if (!account.exists()) throw Error('movements/invalid-account');
     const accountData = account.data(), parsed = parseBank(account.id, 'new', accountData, scope);
     if (parsed.status !== 'active' || parsed.balanceInCents === null) throw Error('movements/invalid-account');
@@ -293,6 +295,7 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
     requireBankEnvironment(client, scope);
     if (!plan.exists() || !old.exists()) throw Error('mandatory/not-found');
     const current = parseMandatory(templateId, plan.data()), movement = parseMovement(id, old.data(), scope);
+    requireLinkedPermission(scope, `${current.type}-cycle-reverse`);
     if (movement.status === 'cancelled') return;
     if (!current.isActive || current.lastCycle !== cycle || old.data().recurringTemplateId !== templateId) throw Error('mandatory/cycle-unavailable');
     if (current.revision !== expectedRevision) throw Error('mandatory/conflict');
@@ -315,6 +318,7 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
 
 export async function createCashWithdrawal(client: AccountClient, scope: BankScope, id: string, input: BankOperationInput) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'withdrawals');
   const value: BankLedgerInput = { ...validateBankOperation(input), name: 'Saque em dinheiro', type: 'expense', paymentFormats: [], operation: 'cash-withdrawal' };
   await createLedgerEntries(client, scope, [{ id, value }]);
   return id;
@@ -322,7 +326,9 @@ export async function createCashWithdrawal(client: AccountClient, scope: BankSco
 
 export async function createBankTransfer(client: AccountClient, scope: BankScope, id: string, input: BankTransferInput, destinationScope = scope) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'transfers');
   requireBankEnvironment(client, destinationScope);
+  requireLinkedPermission(destinationScope, 'transfers');
   const value = validateBankOperation(input);
   const crossOwner = bankContextKey(scope) !== bankContextKey(destinationScope);
   if (crossOwner && (scope.kind !== 'personal' || destinationScope.kind !== 'personal')) throw Error('movements/invalid-context');
@@ -351,11 +357,13 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
     if (data.historicalSourcePath) throw Error('movements/unsupported-edit');
     const entry = parseLedgerEntry(id, data, scope);
     if (!('operation' in entry)) throw Error('movements/unsupported-edit');
+    requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' ? 'withdrawals' : 'transfers');
     const movements = [{ ref: selected, entry, owner: scope }];
     if (entry.operation !== 'cash-withdrawal') {
       const outgoing = entry.operation === 'transfer-out';
       const owner = entry.counterpartyOwnerId ? ownerBankScope(workspace, entry.counterpartyOwnerId) : scope;
       requireBankEnvironment(client, owner);
+      requireLinkedPermission(owner, 'transfers');
       const opposite = movementRef(client, owner, outgoing ? entry.transferId + '-credit' : entry.transferId);
       const snapshot = await tx.get(opposite);
       if (!snapshot.exists() || snapshot.data().historicalSourcePath) throw Error('movements/incomplete-operation');
@@ -449,6 +457,7 @@ async function createLedgerEntries(client: AccountClient, scope: BankScope, entr
 }
 export async function updateMovement(client: AccountClient, scope: BankScope, expected: Movement, input: MovementInput | null) {
   requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, `${expected.type}-manage`);
   if (/^[A-Za-z0-9]{20}-[0-9]{4}-[0-9]{2}$/.test(expected.id)) throw Error('mandatory/manage-in-template');
   if (input?.isFromMandatory && !expected.isFromMandatory) throw Error('movements/invalid-category');
   const value = input ? validateMovement(expected.isFromMandatory ? { ...input, isFromMandatory: true } : input) : null;

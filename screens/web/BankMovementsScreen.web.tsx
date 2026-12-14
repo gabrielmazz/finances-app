@@ -2139,7 +2139,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 							];
 							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId && movement.personId === user?.uid);
 							const canChangeAdjustmentRecord = false;
-							const canChangeMovement = movementList.canWrite && !recentMovements && !movement.historical && movement.storageSource === 'new';
+							const canChangeMovement = movementList.canChange(movement) && !recentMovements && !movement.historical && movement.storageSource === 'new';
 							const canChangeMovementRecord = canChangeMovement && movement.isCashRescue === true;
 							const canReverseAccountPair = canChangeMovement && movement.isBankTransfer === true;
 							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.recurringTemplateId;

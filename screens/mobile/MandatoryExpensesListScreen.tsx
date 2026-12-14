@@ -434,7 +434,7 @@ setPendingAction(null);
 	const selectedSettlementValueInCents = pendingAction?.type === 'settle' && selectedSettlementInstallments ? list.amount(pendingAction.expense.id, selectedSettlementInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!list.canWrite || !pendingAction || actionLock.current) return;
+		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || actionLock.current) return;
 		const { type, expense: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -449,7 +449,7 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: typeof item.installmentTotal === 'number' && installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
@@ -790,6 +790,7 @@ setPendingAction(null);
 												(expense as MandatoryExpenseItem | undefined)?.isCompletedForCurrentCycle,
 											)}
 										onAction={list.canWrite ? handleCalendarAction : undefined}
+										canAct={list.canAct}
 										valueLabel="Previsto"
 										dueLabel="Vencimento"
 										completedLabel="pagos"
@@ -1217,7 +1218,7 @@ setPendingAction(null);
 																				<TouchableOpacity
 																					activeOpacity={0.85}
 																					onPress={() => setPendingAction({ type: 'register', expense })}
-																					disabled={expense.isPaidForCurrentCycle || expense.isInstallmentComplete}
+																					disabled={!list.canAct('register', expense.id) || expense.isPaidForCurrentCycle || expense.isInstallmentComplete}
 																					style={{
 																						flexDirection: 'row',
 																						alignItems: 'center',
@@ -1232,7 +1233,7 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																						disabled={!list.canWrite}
+																						disabled={!list.canAct('edit', expense.id)}
 																						onPress={() => setPendingAction({ type: 'edit', expense })}
 																					style={{
 																						flexDirection: 'row',
@@ -1245,7 +1246,7 @@ setPendingAction(null);
 																					<Text className="text-xs font-semibold text-white">Editar</Text>
 																				</TouchableOpacity>
 
-																				{list.canWrite && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
+																				{list.canAct('settle', expense.id) && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
 										onPress={() => handleCalendarAction('settle', expense)}
@@ -1264,7 +1265,7 @@ setPendingAction(null);
 																				{expense.isPaidForCurrentCycle ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
-																							disabled={!list.canWrite}
+																							disabled={!list.canAct('reclaim', expense.id)}
 																							onPress={() => setPendingAction({ type: 'reclaim', expense })}
 																						style={{
 																							flexDirection: 'row',
@@ -1280,7 +1281,7 @@ setPendingAction(null);
 
 																				<TouchableOpacity
 																					activeOpacity={0.85}
-																						disabled={!list.canWrite}
+																						disabled={!list.canAct('delete', expense.id)}
 																						onPress={() => setPendingAction({ type: 'delete', expense })}
 																					style={{
 																						flexDirection: 'row',
@@ -1363,7 +1364,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || (pendingAction?.type === 'settle' && (!selectedSettlementValueInCents || selectedSettlementInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || (pendingAction.type === 'settle' && (!selectedSettlementValueInCents || selectedSettlementInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (

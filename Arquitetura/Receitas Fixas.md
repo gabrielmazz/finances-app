@@ -16,6 +16,8 @@ Modelos históricos exigem verificação antes de serem incorporados. Lembretes 
 
 O formulário de ganho bancário permite registrar um recebimento avulso como ganho obrigatório usando uma categoria compatível. O lançamento credita a conta e preserva a categoria e a identificação no extrato. O recebimento avulso é independente dos modelos e ciclos históricos.
 
+O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o registro do recebimento e o estorno a cada pessoa vinculada. O recebimento autorizado usa um banco do titular do compromisso. Ver [[Gerenciamento de Usuários]].
+
 ## Arquivos de apresentação
 
 AddMandatoryGainsScreen / MandatoryGainsListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
@@ -26,4 +28,4 @@ O recebimento do ciclo usa a data financeira. Quando a data coincide com a refer
 
 ## Recebimentos antecipados
 
-O fluxo compartilha com [[Despesas Fixas]] a confirmação de uma ou mais parcelas, o cálculo em centavos, a quantidade restante e a alteração individual do valor efetivo. A confirmação soma ao banco o valor recebido. O estorno usa o valor registrado e repõe as parcelas.
+O fluxo compartilha com [[Despesas Fixas]] a confirmação de uma ou mais parcelas, o cálculo em centavos, a quantidade restante e a alteração individual do valor efetivo. Uma parcela por ciclo pode ser ajustada também em modelos mensais sem limite de parcelas; a diferença vale só para o recebimento daquele ciclo e não altera a previsão dos ciclos futuros. A confirmação soma ao banco o valor recebido. O estorno usa o valor registrado e repõe as parcelas.

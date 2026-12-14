@@ -1,3 +1,4 @@
+import type { LinkedPermission } from './linkedPermissions';
 import { validCents } from './money';
 
 export type BankScope = {
@@ -5,7 +6,8 @@ export type BankScope = {
 	id: string;
 	uid: string;
 	canManageLinkedOwner?: boolean;
-	owners?: readonly { id: string; name: string }[];
+	linkedPermissions?: readonly LinkedPermission[];
+	owners?: readonly { id: string; name: string; permissions?: readonly LinkedPermission[] }[];
 };
 
 export function canManagePersonalScope(scope: BankScope) {
@@ -14,8 +16,17 @@ export function canManagePersonalScope(scope: BankScope) {
 
 export const scopedRecordId = (owner: string, id: string) => `${owner}:${id}`;
 export function ownerBankScope(scope: BankScope, id: string): BankScope {
-	if (!scope.owners?.some(owner => owner.id === id)) throw Error('banks/invalid-context');
-	return { kind: 'personal', id, uid: scope.uid, canManageLinkedOwner: id !== scope.uid };
+	const owner = scope.owners?.find(person => person.id === id);
+	if (!owner) throw Error('banks/invalid-context');
+	return { kind: 'personal', id, uid: scope.uid, canManageLinkedOwner: id !== scope.uid, linkedPermissions: owner.permissions };
+}
+
+export function canUseLinkedPermission(scope: BankScope, permission: LinkedPermission) {
+	return scope.kind !== 'personal' || scope.id === scope.uid || scope.linkedPermissions?.includes(permission) === true;
+}
+
+export function requireLinkedPermission(scope: BankScope, permission: LinkedPermission) {
+	if (scope.linkedPermissions && !canUseLinkedPermission(scope, permission)) throw Error('relationships/operation-denied');
 }
 
 export function ownBankScope(scope: BankScope): BankScope {
@@ -28,6 +39,14 @@ export function resolveScopedRecord(scope: BankScope, id: string) {
 	if (separator === -1) return { scope: ownBankScope(scope), id };
 	if (separator === 0) throw Error('banks/invalid-context');
 	return { scope: ownerBankScope(scope, id.slice(0, separator)), id: id.slice(separator + 1) };
+}
+export function canUseRecordPermission(scope: BankScope, id: string, permission: LinkedPermission) {
+	if (!scope.owners && scope.kind === 'personal' && id.includes(':')) return false;
+	try {
+		return canUseLinkedPermission(resolveScopedRecord(scope, id).scope, permission);
+	} catch {
+		return false;
+	}
 }
 export function recordIdForOwner(workspace: BankScope, owner: BankScope, id: string) {
 	const target = resolveScopedRecord(workspace, id);

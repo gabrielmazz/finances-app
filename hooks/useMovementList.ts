@@ -5,7 +5,7 @@ import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { getFirebaseClient } from '@/firebase/client';
 import { cancelBankOperation, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '@/firebase/movements';
 import { errorMessage } from '@/application/errors';
-import { resolveScopedRecord } from '@/domain/banks';
+import { canUseRecordPermission, resolveScopedRecord } from '@/domain/banks';
 import type { MovementRecord } from '@/types/bankMovements';
 
 function dateBoundary(value: string, end = false): Date | undefined {
@@ -68,16 +68,20 @@ export function useMovementList(accountId: string | null, start: string, end: st
     return () => { generation.current++; inFlight.current = false; };
   }, [identity, fetchPage, enabled ? accounts.ledgerRevision : 0, enabled ? categoryRevision : 0]);
   React.useEffect(() => { setTransferDetails({ identity, names: {} }); }, [identity]);
+  const canChange = React.useCallback((record: MovementRecord) => {
+    if (!scope || !canWrite || record.type === 'sync' || record.recurringTemplateId) return false;
+    return canUseRecordPermission(scope, record.id, record.isBankTransfer ? 'transfers' : record.isCashRescue ? 'withdrawals' : `${record.type}-manage`);
+  }, [scope, canWrite]);
   const cancel = React.useCallback(async (record: MovementRecord) => {
     if (!scope) throw Error('movements/invalid-context');
-    if (!canWrite) throw Error('read-only/operation');
+    if (!canChange(record)) throw Error('relationships/operation-denied');
     const client = getFirebaseClient();
     const target = resolveScopedRecord(scope, record.id);
     if (record.isBankTransfer || record.isCashRescue) await cancelBankOperation(client, scope, record.id);
     else await updateMovement(client, target.scope, await readMovement(client, target.scope, target.id), null);
     if (identityRef.current !== identity) return;
     await accounts.refreshAfterMovement(scope);
-  }, [scope, canWrite, identity, accounts.refreshAfterMovement]);
+  }, [scope, canChange, identity, accounts.refreshAfterMovement]);
   const loadTransferDetails = React.useCallback(async (movement: MovementRecord) => {
     if (!scope || movement.storageSource !== 'new' || !movement.bankTransferPairId || !movement.bankTransferDirection) return;
     const update = (name: string | null) => {
@@ -93,5 +97,5 @@ export function useMovementList(accountId: string | null, start: string, end: st
   }, [scope, identity]);
   const visible = state.identity === identity ? state : { identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null };
   return { ...visible, refresh: async () => { await accounts.reload(); await fetchPage(); }, loadMore: () => fetchPage(true),
-    cancel, canWrite, accounts, loadTransferDetails, transferNames: transferDetails.identity === identity ? transferDetails.names : {} };
+    cancel, canChange, accounts, loadTransferDetails, transferNames: transferDetails.identity === identity ? transferDetails.names : {} };
 }

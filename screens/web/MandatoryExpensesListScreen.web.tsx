@@ -473,7 +473,7 @@ setPendingAction(null);
 	const selectedSettlementValueInCents = pendingAction?.type === 'settle' && selectedSettlementInstallments ? list.amount(pendingAction.expense.id, selectedSettlementInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!list.canWrite || !pendingAction || actionLock.current) return;
+		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || actionLock.current) return;
 		const { type, expense: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -488,7 +488,7 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: typeof item.installmentTotal === 'number' && installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
@@ -846,6 +846,7 @@ setPendingAction(null);
 													(expense as MandatoryExpenseItem | undefined)?.isCompletedForCurrentCycle,
 												)}
 											onAction={list.canWrite ? handleCalendarAction : undefined}
+										canAct={list.canAct}
 											valueLabel="Previsto"
 											dueLabel="Vencimento"
 											completedLabel="pagos"
@@ -1221,7 +1222,7 @@ setPendingAction(null);
 																					<View className="mt-3 flex-row flex-wrap gap-4">
 																						<Pressable
 																							onPress={() => setPendingAction({ type: 'register', expense })}
-																							disabled={!list.canWrite || isExpenseCompleted}
+																							disabled={!list.canAct('register', expense.id) || isExpenseCompleted}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Registrar pagamento de ${expense.name}`}
 																							className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
@@ -1232,7 +1233,7 @@ setPendingAction(null);
 																						</Pressable>
 
 																						<Pressable
-																							disabled={!list.canWrite}
+																							disabled={!list.canAct('edit', expense.id)}
 																							onPress={() => setPendingAction({ type: 'edit', expense })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Editar ${expense.name}`}
@@ -1242,7 +1243,7 @@ setPendingAction(null);
 																							<RNText className="text-xs font-semibold text-white">Editar</RNText>
 																						</Pressable>
 
-																						{list.canWrite && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
+																						{list.canAct('settle', expense.id) && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
 																							<Pressable
 																								onPress={() => handleCalendarAction('settle', expense)}
 																								accessibilityRole="button"
@@ -1256,7 +1257,7 @@ setPendingAction(null);
 
 																						{expense.isPaidForCurrentCycle ? (
 																							<Pressable
-																								disabled={!list.canWrite}
+																								disabled={!list.canAct('reclaim', expense.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', expense })}
 																								accessibilityRole="button"
 																								accessibilityLabel={`Desfazer pagamento de ${expense.name}`}
@@ -1268,7 +1269,7 @@ setPendingAction(null);
 																						) : null}
 
 																						<Pressable
-																							disabled={!list.canWrite}
+																							disabled={!list.canAct('delete', expense.id)}
 																							onPress={() => setPendingAction({ type: 'delete', expense })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Excluir ${expense.name}`}
@@ -1352,7 +1353,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || (pendingAction?.type === 'settle' && (!selectedSettlementValueInCents || selectedSettlementInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || (pendingAction.type === 'settle' && (!selectedSettlementValueInCents || selectedSettlementInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (

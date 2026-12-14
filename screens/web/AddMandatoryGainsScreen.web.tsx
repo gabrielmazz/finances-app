@@ -796,8 +796,6 @@ setLastReceiptCycle(null);
 										selectedOption={tagOptions.find(tag => tag.id === selectedTagId) ?? (pinnedCategory?.id === selectedTagId ? pinnedCategory : null)}
 														selectedLabel={selectedTagLabel}
 														onSelect={handleSelectTag}
-										onLoadMore={entry.tags.hasMore ? () => void entry.tags.loadMore() : undefined}
-										isLoadingMore={entry.tags.loading}
 														isDisabled={isTagSelectDisabled}
 														isDarkMode={isDarkMode}
 														bodyTextClassName={bodyText}

@@ -43,7 +43,7 @@ O painel adicional Dados da conta foi removido das variantes Web e mobile do ext
 
 - Navegação de Configurações. O hero decorativo fica restrito ao conteúdo e ignora ponteiros. O menu Web fica acima da área rolável. Execução nativa pendente.
 - Bancos. A coluna de ações foi compactada e o contêiner usa a largura disponível. As ações mantêm alvos interativos e rótulos.
-- Categorias. Os filtros e a paginação exibem os estados disponíveis. Os seletores oferecem acesso à próxima página em diferentes alturas de tela.
+- Categorias. Filtros por nome/tipo e estados de carregamento, vazios e erro permanecem visíveis; listas completas são agregadas antes da apresentação, sem paginação visível. O seletor filtra por nome e tipo vinculado.
 - Formulários financeiros. A modalidade de pagamento e o valor previsto entram no formulário existente. Foram mantidos os componentes de interação do Lumus.
 
 ## Contas vinculadas em 27/11
@@ -59,3 +59,17 @@ A remoção da rota de vínculos e a ausência de estados de consentimento bloqu
 
 
 Na revisão da busca de vínculos, a confirmação separa nome autorizado e ID selecionável. O formulário comunica a visibilidade do nome no mesmo fluxo e permite revogar a exibição.
+
+## Busca de categorias — 2026-12-14
+
+- **Moderado — descoberta de categorias:** seletores e acordeão mostravam resultados em lotes com paginação explícita. Os componentes compartilhados agora reúnem as páginas internas antes de apresentar a lista; seletores usam campos simples para nome e tipo, e Configurações mantém seus filtros de nome, destino e situação sem páginas visíveis.
+- **Correção:** a seleção filtra localmente por nome e tipo vinculado. Configurações filtra o nome localmente e lista todos os resultados, preservando destino, situação, estado vazio e mensagem de carregamento/erro. Os controles de nome e tipo ficam lado a lado, com labels Lumus; o tipo usa o seletor padrão em vez do cartão de categoria.
+- **Validação da lista completa:** `npm run lint:styles`, `npm run typecheck`, exportação Web e bundle Android passaram. Após este refinamento visual, lint de estilos e typecheck passaram novamente.
+- **Risco residual:** a consulta completa ainda percorre cursores internos; a composição final dos dois campos não foi verificada em navegador nem em aparelho Android.
+
+## Ícones de categorias na Web — 2026-12-14
+
+- **Moderado — legibilidade dos ícones:** cinco fontes TTF usadas pelo bundle público retornaram HTTP 404. A exportação local continha as fontes sob `assets/node_modules`; a configuração padrão do Firebase Hosting exclui esse caminho. A inicialização registrava a falha, mas seguia renderizando os ícones como quadrados.
+- **Correção:** foi criada uma configuração Hosting dedicada ao diretório `dist`, removendo o ignore de `node_modules` apenas para os assets gerados do Expo, além de um verificador que confere a presença das fontes e a configuração antes do deploy.
+- **Validação:** consulta somente leitura ao Hosting confirmou os 404; exportação Web de produção local e `npm run web:verify-icon-fonts` confirmaram os 19 arquivos TTF e as cinco famílias necessárias.
+- **Risco residual:** a Web oficial continua sem essas fontes até uma publicação Hosting autorizada; confirmar os HTTP 200 após a publicação.

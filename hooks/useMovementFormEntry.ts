@@ -13,7 +13,7 @@ export function useMovementFormEntry(id?: string | null) {
   const [version, setVersion] = React.useState(0);
   const identity = JSON.stringify([id, scope?.uid, scope?.kind, scope?.id]);
   const [state, setState] = React.useState<{ identity: string; movement: Movement | null; loading: boolean; error: string | null; tagName?: string; tagIcon?: import('@/utils/tagIconCatalog').TagIconSelection; bankName?: string }>({ identity, movement: null, loading: !!id, error: null });
-  React.useEffect(() => {
+  const loadEntry = React.useEffectEvent(() => {
     let active = true;
     if (id === undefined) { setState({ identity, movement: null, loading: false, error: FEATURE_UNAVAILABLE_MESSAGE }); return () => { active = false; }; }
     if (id === null) { setState({ identity, movement: null, loading: false, error: null }); return () => { active = false; }; }
@@ -28,7 +28,8 @@ export function useMovementFormEntry(id?: string | null) {
       if (active) setState({ identity, movement, tagName: tag?.name ?? 'Categoria indisponível', tagIcon: tag ?? undefined, bankName: bank?.name, loading: false, error: null });
     }, reason => { if (active) setState({ identity, movement: null, loading: false, error: errorMessage(reason) }); });
     return () => { active = false; };
-  }, [id, scope, version, identity]);
+  });
+  React.useEffect(() => loadEntry(), [identity, version]);
   const movement = state.identity === identity ? state.movement : null;
   const record = React.useMemo<Record<string, unknown> | null>(() => {
     if (!movement) return null;

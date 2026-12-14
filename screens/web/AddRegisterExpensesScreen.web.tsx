@@ -242,7 +242,7 @@ export default function AddRegisterExpensesScreen() {
 	}, [params.expenseId]);
 	const isEditing = Boolean(editingExpenseId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingExpenseId);
-	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, decodeParam(params.templateMandatoryExpenseId));
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, decodeParam(params.templateMandatoryExpenseId));
 	const templateData = React.useMemo(() => {
 		const name = decodeParam(params.templateName);
 		const description = decodeParam(params.templateDescription);
@@ -365,7 +365,12 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 
 	const handleSubmit = React.useCallback(async (_options: SubmitOptions = {}) => {
-		if ((moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) || params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) {
+			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
+				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			return;
+		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !expenseValueCents) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
@@ -861,9 +866,6 @@ export default function AddRegisterExpensesScreen() {
 															selectedLabel={selectedTagLabel}
 															selectedOption={selectedTagOption}
 															onSelect={handleSelectTag}
-												onOpen={() => { if (!tags.length && hasMoreTags) void loadMoreTags(); }}
-												onLoadMore={hasMoreTags ? () => void loadMoreTags() : undefined}
-												isLoadingMore={isLoadingMoreTags}
 															isDisabled={isTagSelectDisabled}
 															isDarkMode={isDarkMode}
 															bodyTextClassName={bodyText}

@@ -148,6 +148,7 @@ const getCategoryKindLabel = (tag: CategoryAnalysisTagOption | null | undefined)
 const toTagActionsheetOption = (tag: CategoryAnalysisTagOption): TagActionsheetOption => ({
 	id: tag.id,
 	name: tag.name,
+	usageType: tag.usageType,
 	description: getCategoryKindLabel(tag),
 	iconFamily: tag.icon?.iconFamily ?? null,
 	iconName: tag.icon?.iconName ?? null,

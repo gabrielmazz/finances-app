@@ -16,6 +16,8 @@ Parcelas e quitação antecipada usam centavos inteiros. A última confirmação
 
 O formulário de despesa bancária permite registrar um pagamento avulso como gasto obrigatório usando uma categoria compatível. O lançamento debita a conta, mantém a categoria e aparece como despesa obrigatória no extrato. O pagamento avulso é independente dos modelos e ciclos históricos.
 
+O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o registro do pagamento e o estorno a cada pessoa vinculada. O pagamento autorizado usa um banco do titular do compromisso. Ver [[Gerenciamento de Usuários]].
+
 ## Arquivos de apresentação
 
 AddMandatoryExpensesScreen / MandatoryExpensesListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
@@ -28,4 +30,4 @@ O pagamento do ciclo usa a data financeira. Quando a data coincide com a referê
 
 A confirmação permite escolher parcelas consecutivas a partir da próxima pendente. A interface mostra intervalo, quantidade restante e total previsto. A data sugerida é o dia financeiro atual. Cada ciclo permite uma confirmação ativa por compromisso. O próximo vencimento considera o mês de início e o número de parcelas concluídas.
 
-Na candidata local, plannedInstallmentCents registra o previsto quando há ajuste individual. O valor efetivo fica em amountCents e define o efeito no saldo e no estorno. O estorno repõe a quantidade de parcelas. Ao confirmar o mesmo ciclo após o estorno de um ajuste, reversalHistory guarda os valores e a data da operação estornada, com limite de 50 versões. O compromisso mantém o total previsto como referência das parcelas pendentes. Ver [[Receitas Fixas]] e [[Transações de Despesas]].
+Na candidata local, plannedInstallmentCents registra o previsto quando há ajuste individual. Uma parcela por ciclo pode ser ajustada também em modelos mensais sem limite de parcelas; a diferença vale só para o lançamento daquele ciclo e não altera a previsão dos ciclos futuros. O valor efetivo fica em amountCents e define o efeito no saldo e no estorno. O estorno repõe a quantidade de parcelas. Ao confirmar o mesmo ciclo após o estorno de um ajuste, reversalHistory guarda os valores e a data da operação estornada, com limite de 50 versões. O compromisso mantém o total previsto como referência das parcelas pendentes. Ver [[Receitas Fixas]] e [[Transações de Despesas]].

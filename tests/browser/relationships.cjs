@@ -84,6 +84,7 @@ async function verify(browser, environment, width) {
     return page;
   };
   const gotoProfile = async page => {
+    if (new URL(page.url()).pathname === '/web/profile') return;
     // Use a route link to retain the client-side context selected in this browser session.
     const profileName = { name: 'Meu perfil', exact: true };
     const navigator = page.getByRole('link', profileName).or(page.getByRole('button', profileName)).first();
@@ -138,6 +139,23 @@ async function verify(browser, environment, width) {
     await a.getByText('Conta de Bruno · Bruno', { exact: true }).first().waitFor({ state: 'attached' });
     await goHome(b);
     await b.getByText('Conta de Aline · Aline', { exact: true }).first().waitFor({ state: 'attached' });
+    await gotoProfile(b);
+    const permissions = b.getByRole('button', { name: 'Permissões de Aline', exact: true });
+    await permissions.click();
+    const drawer = b.getByRole('dialog', { name: 'Permissões de Aline' });
+    const expensePermission = drawer.getByRole('checkbox', { name: 'Registrar gastos avulsos', exact: true });
+    const paymentPermission = drawer.getByRole('checkbox', { name: 'Registrar pagamentos de gastos obrigatórios', exact: true });
+    assert.equal(await expensePermission.isChecked(), false);
+    await expensePermission.check();
+    await drawer.getByRole('checkbox', { name: 'Registrar e estornar transferências', exact: true }).check();
+    await drawer.getByRole('button', { name: 'Salvar permissões', exact: true }).click();
+    await b.getByRole('status').filter({ hasText: 'Permissões salvas.' }).waitFor();
+    await drawer.waitFor({ state: 'hidden' });
+    await permissions.click();
+    assert.equal(await expensePermission.isChecked(), true);
+    assert.equal(await paymentPermission.isChecked(), false);
+    await b.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'hidden' });
     await gotoProfile(a);
     assert.equal(await a.getByRole('button', { name: /Contexto atual|Ver minhas contas|Gerenciar contas de/ }).count(), 0);
     const expenseRoute = { name: 'Registrar despesa', exact: true };

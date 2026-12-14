@@ -4,12 +4,18 @@ import {
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { validId } from '../domain/banks';
+import { parseLinkedPermissions, type LinkedPermission } from '../domain/linkedPermissions';
 import type { AccountClient } from './profiles';
 
 export type LinkedPerson = { id: string; name: string };
+export type LinkedRelationship = LinkedPerson & {
+  inviteId: string;
+  permissions: readonly LinkedPermission[];
+  grantedPermissions: readonly LinkedPermission[];
+};
 export type RelationshipAction = 'invite' | 'accept' | 'decline' | 'cancel' | 'unlink';
 export type RelationshipReview = { person: LinkedPerson; action: RelationshipAction; fingerprint: string; operationId: string };
-export type RelationshipOverview = { linked: LinkedPerson[]; incoming: LinkedPerson[]; outgoing: LinkedPerson[] };
+export type RelationshipOverview = { linked: LinkedRelationship[]; incoming: LinkedPerson[]; outgoing: LinkedPerson[] };
 type Pair = {
   status: 'invited' | 'linked' | 'revoked'; revision: number; senderId: string; senderName: string;
   recipientName?: string; acceptedBy?: string; lastActorId: string; inviteId: string; createdAt: Timestamp; acceptedAt: Timestamp | null;
@@ -153,6 +159,30 @@ export async function commitRelationship(client: AccountClient, uid: string, rev
   }
 }
 
+function permissionField(owner: string, linked: string) {
+  return owner < linked ? 'permissionsFromFirst' : 'permissionsFromSecond';
+}
+
+export async function setLinkedPermissions(client: AccountClient, uid: string, linked: LinkedRelationship, permissions: readonly LinkedPermission[]) {
+  assertSession(client, uid);
+  const ref = relationshipRef(client, uid, linked.id);
+  const field = permissionField(uid, linked.id);
+  const selected = parseLinkedPermissions(permissions);
+  await runTransaction(client.db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    assertSession(client, uid);
+    if (!snapshot.exists()) throw Error('relationships/changed');
+    const data = snapshot.data();
+    const pair = parsePair(data, uid, linked.id);
+    if (pair.status !== 'linked' || pair.inviteId !== linked.inviteId) throw Error('relationships/changed');
+    const current = parseLinkedPermissions(data[field]);
+    if (current.join() === selected.join()) return;
+    if (current.join() !== linked.grantedPermissions.join()) throw Error('relationships/permissions-changed');
+    transaction.update(ref, { [field]: selected });
+  });
+  assertSession(client, uid);
+}
+
 export function watchRelationships(client: AccountClient, uid: string, onValue: (value: RelationshipOverview | null) => void, onError: (error: unknown) => void) {
   const subscriptions: { stop: () => void; rows?: QueryDocumentSnapshot[]; tail?: string }[] = [];
   let active = true;
@@ -180,7 +210,11 @@ export function watchRelationships(client: AccountClient, uid: string, onValue: 
       try {
         const pair = parsePair(item.data(), uid, other);
         const person = { id: other, name: (pair.senderId === other ? pair.senderName : pair.recipientName) || other };
-        if (pair.status === 'linked') result.linked.push(person);
+        if (pair.status === 'linked') result.linked.push({
+          ...person, inviteId: pair.inviteId,
+          permissions: parseLinkedPermissions(item.data()[permissionField(other, uid)]),
+          grantedPermissions: parseLinkedPermissions(item.data()[permissionField(uid, other)]),
+        });
         const expiresAt = pair.createdAt.toMillis() + lifetime;
         if (pair.status === 'invited' && expiresAt > Date.now()) {
           nextExpiration = Math.min(nextExpiration, expiresAt);

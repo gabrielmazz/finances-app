@@ -8,6 +8,8 @@ export function errorMessage(error: unknown): string {
 	if (code === 'context/record-owner-mismatch') return 'Selecione um banco e uma categoria do mesmo titular.';
 	if (code === 'read-only/operation') return 'Esta versão permite apenas consultas. Nenhuma alteração foi realizada.';
 	const relationshipErrors: Record<string, string> = {
+		'relationships/operation-denied': 'O titular precisa liberar esta ação em Meu perfil.',
+		'relationships/permissions-changed': 'As permissões mudaram em outra sessão. Feche o painel e abra novamente.',
 		'relationships/invalid-target': 'Informe o ID de outra pessoa, disponível em Meu perfil.',
 		'relationships/not-found': 'Conta não encontrada. Confira o ID informado.',
 		'relationships/changed': 'O vínculo mudou. Volte à lista e confira a solicitação atual.',
@@ -71,6 +73,8 @@ export function errorMessage(error: unknown): string {
 		'movements/before-opening': 'A data deve ser igual ou posterior à abertura da conta.',
 		'movements/invalid-account': 'Selecione uma conta ativa com saldo disponível.',
 		'movements/cash-history-unavailable': 'O histórico em dinheiro está indisponível nesta versão.',
+		'movements/cash-not-released': 'Lançamentos em dinheiro ainda estão indisponíveis neste ambiente. Os dados continuam no formulário.',
+		'movements/mandatory-cash-unavailable': 'A confirmação deste lançamento obrigatório exige uma conta bancária.',
 		'movements/same-account': 'Selecione contas diferentes para a transferência.',
 		'movements/insufficient-balance': 'O saldo da conta é insuficiente. Atualize o saldo e confira o valor.',
 		'movements/unsupported-edit': 'Esta movimentação não permite edição.',

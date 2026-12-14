@@ -462,7 +462,7 @@ setPendingAction(null);
 	const selectedReceiptValueInCents = pendingAction?.type === 'register' && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!list.canWrite || !pendingAction || actionLock.current) return;
+		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || actionLock.current) return;
 		const { type, gain: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -477,7 +477,7 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterGain, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: typeof item.installmentTotal === 'number' && installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
@@ -824,6 +824,7 @@ setPendingAction(null);
 											getStatusClassName={getGainStatusClassName}
 											getDueDayColorClass={getGainDueDayColorClass}
 											onAction={list.canWrite ? handleCalendarAction : undefined}
+										canAct={list.canAct}
 											valueLabel="Previsto"
 											dueLabel="Recebimento"
 											completedLabel="receb."
@@ -1106,7 +1107,7 @@ setPendingAction(null);
 																					<View className="mt-3 flex-row flex-wrap gap-4">
 																						<Pressable
 																							onPress={() => handleCalendarAction('register', gain)}
-																							disabled={!list.canWrite || isGainCompleted}
+																							disabled={!list.canAct('register', gain.id) || isGainCompleted}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Registrar recebimento de ${gain.name}`}
 																							className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
@@ -1117,7 +1118,7 @@ setPendingAction(null);
 																						</Pressable>
 
 																						<Pressable
-																							disabled={!list.canWrite}
+																							disabled={!list.canAct('edit', gain.id)}
 																							onPress={() => setPendingAction({ type: 'edit', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Editar ${gain.name}`}
@@ -1129,7 +1130,7 @@ setPendingAction(null);
 
 																						{gain.isReceivedForCurrentCycle ? (
 																							<Pressable
-																								disabled={!list.canWrite}
+																								disabled={!list.canAct('reclaim', gain.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', gain })}
 																								accessibilityRole="button"
 																								accessibilityLabel={`Desfazer recebimento de ${gain.name}`}
@@ -1141,7 +1142,7 @@ setPendingAction(null);
 																						) : null}
 
 																						<Pressable
-																							disabled={!list.canWrite}
+																							disabled={!list.canAct('delete', gain.id)}
 																							onPress={() => setPendingAction({ type: 'delete', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Excluir ${gain.name}`}
@@ -1215,7 +1216,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || (pendingAction?.type === 'register' && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || (pendingAction.type === 'register' && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (

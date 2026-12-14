@@ -2,7 +2,7 @@ import { civilDateKey, financialDateKey } from '@/utils/financialCivilDate';
 import { useMovementBanks } from './useMovementOptions';
 
 export function useTransferFormData(originId: string | null, destinationId: string | null, date: Date | null = null) {
-	const { accounts, banks, writable, optionsError: error } = useMovementBanks();
+	const { accounts, banks, writable, optionsError: error } = useMovementBanks('transfers');
 	const { active } = accounts;
 	const hasMore = !active.complete;
 	const originAccount = writable.find(bank => bank.id === originId);

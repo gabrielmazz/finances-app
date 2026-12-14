@@ -6,7 +6,7 @@ import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { getFirebaseClient } from '@/firebase/client';
 import { newMandatoryId, readMandatoryTemplate, saveMandatoryTemplate } from '@/firebase/mandatory';
-import { recordIdForOwner, resolveScopedRecord, scopedRecordId } from '@/domain/banks';
+import { canUseLinkedPermission, recordIdForOwner, resolveScopedRecord, scopedRecordId } from '@/domain/banks';
 import { civilDate, type MandatoryInput, type MandatoryTemplate } from '@/domain/mandatory';
 import type { MovementType } from '@/domain/movements';
 import { getMandatoryInstallmentEndDateFromTotal } from '@/utils/mandatoryInstallments';
@@ -27,7 +27,7 @@ export function useMandatoryTemplate(type: MovementType, id: string | null) {
   currentIdentity.current = identity;
   const [version, refresh] = React.useReducer(value => value + 1, 0);
   const [state, setState] = React.useState<{ identity: string; template: MandatoryTemplate | null; categoryOption?: import('@/components/uiverse/categories/tag-actionsheet-selector').TagActionsheetOption | null; error: string | null; loading: boolean }>({ identity, template: null, error: null, loading: !!id });
-  React.useEffect(() => {
+  const loadTemplate = React.useEffectEvent(() => {
     if (!id || !scope) return;
     let active = true;
     setState({ identity, template: null, error: null, loading: true });
@@ -40,7 +40,8 @@ export function useMandatoryTemplate(type: MovementType, id: string | null) {
       if (active) setState({ identity, template: null, error: errorMessage(error), loading: false });
     });
     return () => { active = false; };
-  }, [id, identity, scope, type, version]);
+  });
+  React.useEffect(() => loadTemplate(), [identity, type, version]);
 
   const template = state.identity === identity ? state.template : null;
   const start = template?.installmentStartDate;
@@ -77,9 +78,11 @@ export function useMandatoryTemplate(type: MovementType, id: string | null) {
     });
   }
 
-  const tagOptions = React.useMemo(() => tags.items.filter(tag => !tag.blocked).map(tag => ({
-    id: `${tag.source}:${targetScope ? scopedRecordId(targetScope.id, tag.id) : tag.id}`, name: tag.name, iconFamily: tag.iconFamily, iconName: tag.iconName, iconStyle: tag.iconStyle,
-  })), [tags.items, targetScope]);
-  return { record, categoryOption: state.identity === identity ? state.categoryOption ?? null : null, loading: !!id && !!scope && (state.identity !== identity || state.loading), ready: !!scope && canWrite && (!id || !!template),
-    error: scope && !canWrite ? errorMessage(Error('read-only/operation')) : state.identity === identity ? state.error : null, retry: refresh, save, tagOptions, tags };
+  const editAllowed = !targetScope || canUseLinkedPermission(targetScope, `${type}-template-manage`);
+  const tagOptions = React.useMemo(() => tags.items.filter(tag => !tag.blocked &&
+    (!!id || !scope || canUseLinkedPermission(resolveScopedRecord(scope, tag.id).scope, `${type}-template-create`))).map(tag => ({
+    id: `${tag.source}:${targetScope ? scopedRecordId(targetScope.id, tag.id) : tag.id}`, name: tag.name, usageType: tag.usageType, iconFamily: tag.iconFamily, iconName: tag.iconName, iconStyle: tag.iconStyle,
+  })), [tags.items, targetScope, id, scope, type]);
+  return { record, categoryOption: state.identity === identity ? state.categoryOption ?? null : null, loading: !!id && !!scope && (state.identity !== identity || state.loading), ready: !!scope && canWrite && editAllowed && (!id || !!template),
+    error: scope && !canWrite ? errorMessage(Error('read-only/operation')) : !editAllowed ? errorMessage(Error('relationships/operation-denied')) : state.identity === identity ? state.error : null, retry: refresh, save, tagOptions, tags };
 }

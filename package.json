@@ -11,6 +11,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "web:export": "expo export --platform web",
+    "web:verify-icon-fonts": "node script/verify-web-icon-fonts.cjs",
     "web:serve": "node script/serve_web.cjs",
     "version:set": "node script/update_app_version.js",
     "test": "jest",

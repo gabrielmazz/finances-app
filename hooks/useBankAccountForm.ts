@@ -4,7 +4,7 @@ import { getFirebaseClient } from '../firebase/client';
 import { createBank, readBank, updateBank } from '../firebase/banks';
 import { beginAnotherBank, pendingBankIntent } from '../application/bankIntents';
 import { errorMessage } from '../application/errors';
-import { canManagePersonalScope, ownBankScope, type AccountType, type BankAccount, type BankRef } from '../domain/banks';
+import { canManagePersonalScope, canUseRecordPermission, ownBankScope, type AccountType, type BankAccount, type BankRef } from '../domain/banks';
 import { useBankAccounts } from '../contexts/BankAccountsContext';
 import { useSession } from './useSession';
 import { usePostSubmitBehavior } from './usePostSubmitBehavior';
@@ -46,7 +46,7 @@ export function useBankAccountForm() {
 		[nameValidationError, setNameValidationError] = React.useState<string | null>(null);
 	const referenceRequired = loaded?.migrated === true && loaded.openingDate === null;
 	const canWrite =
-		!!scope &&
+		!!scope && (!ref || canUseRecordPermission(scope, ref.id, 'banks')) &&
 		(canManagePersonalScope(scope) || (session.context?.kind === 'group' && session.context.role === 'admin'));
 	function fill(bank: BankAccount) {
 		setNameBank(bank.name);

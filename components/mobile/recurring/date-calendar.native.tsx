@@ -68,6 +68,7 @@ type DateCalendarProps = {
 	getStatusClassName: (item: DateCalendarItem) => string;
 	getDueDayColorClass: (dueDay: number, item?: DateCalendarItem) => string;
 	onAction?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	canAct?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
 	valueLabel?: string;
 	dueLabel?: string;
 	completedLabel?: string;
@@ -291,6 +292,7 @@ function DateCalendar({
 	formatCurrency,
 	getStatusText,
 	onAction,
+	canAct,
 	dueLabel = 'Vencimento',
 	completedLabel = 'pagos',
 	pendingLabel = 'pend.',
@@ -882,7 +884,7 @@ function DateCalendar({
 														{onAction && <View className="flex-row flex-wrap gap-x-4 gap-y-2 pt-0.5">
 															<Pressable
 																onPress={() => handleDayAction('register', item)}
-																disabled={item.isCompletedForCurrentCycle}
+																disabled={item.isCompletedForCurrentCycle || canAct?.('register', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Registrar pagamento de ${item.name}`}
 																style={{
@@ -890,7 +892,7 @@ function DateCalendar({
 																	alignItems: 'center',
 																	gap: 8,
 																	paddingVertical: 8,
-																	opacity: item.isCompletedForCurrentCycle ? 0.45 : 1,
+																	opacity: item.isCompletedForCurrentCycle || canAct?.('register', item.id) === false ? 0.45 : 1,
 																}}
 															>
 																<Icon as={AddIcon} size="sm" className="text-white" />
@@ -900,6 +902,7 @@ function DateCalendar({
 															{typeof item.installmentTotal === 'number' && !item.isInstallmentComplete ? (
 																<Pressable
 																	onPress={() => handleDayAction('settle', item)}
+																	disabled={canAct?.('settle', item.id) === false}
 																	accessibilityRole="button"
 																	accessibilityLabel={`Quitar parcelas restantes de ${item.name}`}
 																	style={{
@@ -916,6 +919,7 @@ function DateCalendar({
 
 															<Pressable
 																onPress={() => handleDayAction('edit', item)}
+																disabled={canAct?.('edit', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Editar ${item.name}`}
 																style={{
@@ -932,6 +936,7 @@ function DateCalendar({
 															{item.isCompletedForCurrentCycle && item.canReclaimCurrentCycle !== false ? (
 																<Pressable
 																	onPress={() => handleDayAction('reclaim', item)}
+																	disabled={canAct?.('reclaim', item.id) === false}
 																	accessibilityRole="button"
 																	accessibilityLabel={`Desfazer pagamento de ${item.name}`}
 																	style={{
@@ -948,6 +953,7 @@ function DateCalendar({
 
 															<Pressable
 																onPress={() => handleDayAction('delete', item)}
+																disabled={canAct?.('delete', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Excluir ${item.name}`}
 																style={{

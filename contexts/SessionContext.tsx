@@ -136,7 +136,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 			value => setRelationships(previous => {
 				const previousLinks = previous?.uid === uid ? previous.value?.linked : undefined;
 				if (value && previousLinks?.length === value.linked.length &&
-					previousLinks.every((owner, index) => owner.id === value.linked[index].id && owner.name === value.linked[index].name)) {
+					previousLinks.every((owner, index) => owner.id === value.linked[index].id && owner.name === value.linked[index].name
+            && owner.inviteId === value.linked[index].inviteId
+            && owner.permissions.join() === value.linked[index].permissions.join()
+            && owner.grantedPermissions.join() === value.linked[index].grantedPermissions.join())) {
 					return { uid, value: { ...value, linked: previousLinks }, error: null };
 				}
 				return { uid, value, error: null };

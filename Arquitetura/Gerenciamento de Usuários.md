@@ -14,9 +14,19 @@ Em **Meu perfil**, a seção **Contas vinculadas** mostra as solicitações rece
 
 O fluxo recupera o protocolo Spark do histórico Git `594f2d2`. Cada par ordenado de UIDs tem um documento em `financialUserLinks/{primeiro}:{segundo}`. A transação verifica a revisão e grava o recibo junto do estado. Envio e aceite gravam uma cota por janela de um minuto, com início marcado pelo servidor. O cliente tenta a outra transição apenas se o servidor rejeitar a primeira e já existir uma janela válida para reavaliar. O destinatário aceita dentro de sete dias. A recusa, o cancelamento e a desvinculação gravam o estado revogado. Um novo convite exige novo aceite.
 
-Cada vínculo aceito dá aos dois titulares acesso aos registros financeiros um do outro. A Home reúne automaticamente os registros próprios e os vínculos diretos após o login. Os formulários mostram os bancos autorizados com seus titulares. A escolha do banco define onde o lançamento é salvo e quais categorias podem ser usadas. Em lançamentos em dinheiro, a categoria identifica o titular.
+Cada vínculo aceito dá aos dois titulares acesso de consulta aos registros financeiros um do outro. A Home reúne automaticamente os registros próprios e os vínculos diretos após o login. Os formulários mostram os bancos autorizados com seus titulares. A escolha do banco define onde o lançamento é salvo e quais categorias podem ser usadas. Em lançamentos em dinheiro, a categoria identifica o titular.
 
 A chave de apresentação combina titular e ID original. As gravações mantêm o UID do titular no caminho e registram o usuário autenticado como autor. Transferências entre titulares gravam as duas pontas e atualizam os dois saldos na mesma transação. A atividade consolidada conta o par uma vez. A desvinculação revoga imediatamente a leitura e a escrita nos dois sentidos e retira os dados da Home nas duas sessões. Perfis, credenciais e vínculos indiretos ficam fora do compartilhamento.
+
+## Permissões financeiras por vínculo
+
+Em **Meu perfil → Contas vinculadas → Permissões**, cada titular decide o que a pessoa vinculada pode fazer nos registros dele. As caixas incluem lançamentos avulsos de gastos e ganhos, inclusive os classificados como obrigatórios. Cadastrar modelos, editar e arquivar modelos, confirmar ciclos e estornar ciclos têm controles próprios para gastos e ganhos. Contas bancárias, categorias, transferências e saques também têm controles próprios.
+
+Cada direção do vínculo tem sua própria lista de permissões no documento de consentimento. Vínculos existentes e novos partem da consulta. As Rules só aceitam alterações na lista do próprio titular enquanto o vínculo está ativo. O salvamento usa a versão do convite e a lista exibida na abertura do painel. A desvinculação remove as concessões. Um novo aceite começa com as caixas desmarcadas.
+
+O pagamento ou recebimento de um compromisso do titular usa um banco desse titular. O movimento preserva o autor autenticado e atualiza o banco e o ciclo na mesma transação. Uma transferência entre titulares verifica o acesso em cada ponta. Ver [[Despesas Fixas]], [[Receitas Fixas]] e [[Transações de Despesas]].
+
+A configuração foi implementada nas Rules locais e na candidata canônica. A publicação e o recibo seguem o [[Processo de Release]].
 
 ## Prova legada
 

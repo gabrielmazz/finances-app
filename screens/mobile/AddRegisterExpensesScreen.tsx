@@ -388,7 +388,7 @@ export default function AddRegisterExpensesScreen() {
 		params.templateTagName,
 		params.templateValueInCents,
 	]);
-	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, templateData?.mandatoryExpenseId);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, templateData?.mandatoryExpenseId);
 
 	const linkedMandatoryExpenseId = React.useMemo(
 		() => (templateData?.mandatoryExpenseId ? templateData.mandatoryExpenseId : null),
@@ -551,7 +551,12 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 
 	const handleSubmit = React.useCallback(async (_options: SubmitOptions = {}) => {
-		if ((moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) || params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) {
+			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
+				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			return;
+		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !expenseValueCents) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
@@ -1008,9 +1013,6 @@ export default function AddRegisterExpensesScreen() {
 											selectedLabel={selectedTagLabel}
 											selectedOption={selectedTagOption}
 											onSelect={handleSelectTag}
-												onOpen={() => { if (!tags.length && hasMoreTags) void loadMoreTags(); }}
-												onLoadMore={hasMoreTags ? () => void loadMoreTags() : undefined}
-												isLoadingMore={isLoadingMoreTags}
 											isDisabled={isTagSelectDisabled}
 											isDarkMode={isDarkMode}
 											bodyTextClassName={bodyText}

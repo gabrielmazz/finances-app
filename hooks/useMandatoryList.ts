@@ -1,4 +1,5 @@
-import { resolveScopedRecord } from '@/domain/banks';
+import type { LinkedPermission } from '@/domain/linkedPermissions';
+import { canUseRecordPermission, resolveScopedRecord } from '@/domain/banks';
 import { useCategoryRevision } from './useCategoryRevision';
 import { useIsFocused } from 'expo-router';
 import React from 'react';
@@ -79,10 +80,17 @@ export function useMandatoryList(type: MovementType) {
         lastReceiptValueInCents: template.lastAmountCents };
     });
   }, [items]);
+  const canAct = React.useCallback((action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => {
+    if (!scope || !accounts.canWrite) return false;
+    const permission: LinkedPermission = action === 'edit' || action === 'delete' ? `${type}-template-manage`
+      : action === 'reclaim' ? `${type}-cycle-reverse` : `${type}-cycle-confirm`;
+    return canUseRecordPermission(scope, id, permission);
+  }, [scope, accounts.canWrite, type]);
+
   async function change(id: string, action: 'delete' | 'reclaim') {
     const item = items?.find(value => value.id === id);
     if (!scope || !item) throw Error('mandatory/not-found');
-    if (!accounts.canWrite) throw Error('read-only/operation');
+    if (!canAct(action, id)) throw Error('relationships/operation-denied');
     const client = getFirebaseClient();
     const target = resolveScopedRecord(scope, item.id);
     if (action === 'delete') {
@@ -100,7 +108,7 @@ export function useMandatoryList(type: MovementType) {
     return item ? mandatoryAmount(item, installments) : null;
   }
   const visible = state.identity === identity ? state : null;
-  return { rows, canWrite: accounts.canWrite, tags: visible?.tags ?? {}, isLoading: !!scope && (!visible || visible.loading && !visible.items),
+  return { rows, canAct, canWrite: accounts.canWrite, tags: visible?.tags ?? {}, isLoading: !!scope && (!visible || visible.loading && !visible.items),
     isRefreshing: !!visible?.items && visible.loading, hasLoadedData: !!visible?.items, loadError: visible?.error ?? null,
     load, change, amount };
 }

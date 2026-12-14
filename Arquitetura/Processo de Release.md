@@ -10,7 +10,7 @@ versao: 3.0.0
 
 ## MVP pessoal 1.0
 
-`npm run homologation:web` inicia a Web na porta 8088; `npm run homologation:export` e `npm run homologation:serve` oferecem uma versão estática local na porta 4174. Ambos usam a configuração privada já preparada e o projeto oficial somente para leitura financeira. O aplicativo recusa as escritas fora do projeto demo; o bloqueio do cliente não substitui Rules. O procedimento anterior a qualquer ativação está em `docs/mvp-ativacao-controlada.md`.
+Na homologação do MVP 1.0, `npm run homologation:web` iniciava a Web na porta 8088; `homologation:export/serve` serviam uma versão estática local na porta 4174 em modo somente leitura. Esse estado mudou: no checkout 1.8.1, `firebase/production-readiness.json` define `financialWritesEnabled: true`; a Web conectada ao projeto oficial pode gravar operações financeiras. `homologation:prepare` apenas inspeciona Rules/Spark e grava configuração local; não torna o app somente leitura nem publica recursos. O procedimento anterior a qualquer ativação está em `docs/mvp-ativacao-controlada.md`.
 
 A configuração do splash aponta para `assets/lumusIcon.png`, ícone existente do aplicativo; a referência anterior a `assets/splash-icon.png` impedia gerar o projeto nativo por apontar para arquivo inexistente. A validação Android exige APK instalado e aparelho, além da exportação JavaScript.
 
@@ -28,7 +28,7 @@ A publicação suspendeu operações financeiras, cadastros Spark antigos, consu
 
 ## Finalização da homologação
 
-Acompanhamento contínuo das Rules e Web real autorizada foram executados; exportação Auth real e restauração do destino também foram validadas dentro dos limites do emulador. [[Homologação e Recuperação da Etapa 03]] registra os resultados atuais. `homologation:prepare/export/serve/native` prepara somente execução local no projeto aprovado; nenhuma distribuição implícita. SDK57 exige Expo Go compatível: uma instalação 58 não certifica execução 57. A cópia/chave co-localizada foi aceita pelo proprietário, sem redundância física. `backup:verify:local` faz apenas inspeção/recuperação isoladas, sem nuvem.
+Acompanhamento contínuo das Rules e Web real autorizada foram executados; exportação Auth real e restauração do destino também foram validadas dentro dos limites do emulador. [[Homologação e Recuperação da Etapa 03]] registra os resultados. `homologation:prepare/export/serve/native` prepara execução local e não distribui o app; a execução oficial 1.8.1 pode gravar operações financeiras. SDK57 exige Expo Go compatível: uma instalação 58 não certifica execução 57. A cópia/chave co-localizada foi aceita pelo proprietário, sem redundância física. `backup:verify:local` faz apenas inspeção/recuperação isoladas, sem nuvem.
 
 Homologação física assistida executada em Samsung SM_S926B/Expo Go57.0.9, com oito cenários, sem distribuição do aplicativo. O proprietário autorizou explicitamente substituir o Expo Go58 e seus dados locais; o estado do pacote Lumus permaneceu igual. Scripts e evidências em [[Homologação e Recuperação da Etapa 03]]. A automação de toque do menu foi limitada; a saída manual foi seguida de verificação automática de sessão encerrada após reinício/link privado.
 
@@ -119,3 +119,27 @@ O APK release ARM64 usa o pacote `com.gabrielmazz.lumusfinances.homologacao` e o
 O APK preserva o certificado de debug da 1.8.0 para ensaiar a atualização. O mesmo material vem no template Expo e é público. A distribuição oficial depende de um certificado privado sob controle do proprietário e de uma decisão sobre a atualização das instalações antigas. O Hosting oficial permanece na 1.8.0.
 
 O ensaio de gravação usa o APK release separado `.emulador`. Em uma cópia de build, configure `EXPO_NO_DOTENV=1`, `EXPO_PUBLIC_FIREBASE_MODE=emulator` e `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=10.0.2.2`, execute o prebuild Android e rode `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2`. O script oficial de Gradle exige `.homologacao`. Confira o identificador gerado antes de instalar. O plugin libera HTTP só na variante do emulador. Ver [[Autenticação]] e [[Navegação]].
+
+## Fontes dos ícones no Hosting Web — 14/12/2026
+
+A consulta somente leitura ao Hosting oficial encontrou cinco fontes de ícones retornando HTTP 404. Os bundles publicados as referenciam em `/assets/node_modules/@expo/vector-icons/...`; a exportação local contém esses TTFs. O `useFonts` da inicialização apenas registra a falha e continua a renderizar as telas, por isso os ícones aparecem como quadrados. O caminho de assets coincide com o padrão `**/node_modules/**` ignorado pelo Firebase Hosting ([configuração oficial](https://firebase.google.com/docs/hosting/full-config)).
+
+`firebase.web.production.json` publica somente a pasta Expo `dist`, mantém o rewrite da saída `single` e ignora apenas arquivos ocultos, incluindo os assets Expo necessários sob `assets/node_modules`. Antes de uma publicação Web, executar `npm run web:export` e `npm run web:verify-icon-fonts`. Depois da publicação autorizada, conferir que as fontes Ionicons, MaterialCommunity e FontAwesome6 retornam HTTP 200. A configuração foi preparada, sem deploy; a Web oficial ainda requer nova publicação para receber as fontes.
+
+## Lançamentos em dinheiro — 14/12/2026
+
+O hash lido no Firebase oficial coincide com `security/financial-links-published.rules`. Essa revisão permite lançamentos bancários e exige `accountId` textual. O recibo oficial habilita o razão, mas não inclui `paymentExtensionsEnabled`. O teste de integração com essa revisão aceita a despesa bancária e recusa a despesa em dinheiro. A candidata canônica aceita a despesa em dinheiro e seu cancelamento sem alterar o saldo bancário. O índice de `movements` por `status`, `accountId`, data descendente e ID ascendente está `READY` no projeto oficial.
+
+Na revisão canônica exercitada no emulador, a suíte de vínculos atingiu o limite de 1.000 expressões das Rules durante uma gravação que inclui atualização bancária. A homologação dessa revisão segue pendente.
+
+Para liberar, homologue a revisão exata das Rules em ambiente isolado, incluindo os fluxos de titulares e vínculos. Depois da publicação autorizada, confirme o hash no Firebase oficial, atualize os dois hashes do recibo para a revisão verificada e habilite `paymentExtensionsEnabled`. Gere os clientes Web e Android com esse recibo e homologue cadastro, extrato e cancelamento antes de distribuir. Mantenha o manifesto da migração existente.
+
+## Atualizações Android por OTA — 14/12/2026
+
+O projeto já inclui `expo-updates`. `app.config.ts` aponta o app ao EAS Update usando o ID EAS existente e define `runtimeVersion` pela versão do app. A checagem ocorre ao abrir; o pacote é baixado em segundo plano e entra em uso na próxima abertura do app. Alterações em JavaScript, TypeScript e assets podem ser publicadas sem Play Store. Mudanças em módulos/configuração nativa, permissões ou Expo SDK ainda exigem um novo APK.
+
+Builds EAS usam os canais `preview`, `development` e `production` definidos em `eas.json`. Builds locais usam `preview` por padrão; para incorporar o canal de produção no próximo APK local, defina `EXPO_UPDATE_CHANNEL=production` também no comando de prebuild. Builds `.emulador` mantêm atualizações remotas desligadas. A publicação exige bundle e variáveis Firebase do mesmo ambiente da instalação-alvo; testar `preview` antes de publicar no canal `production`. O runtime por versão do app exige aumentar `expo.version` sempre que um novo binário nativo trouxer mudanças incompatíveis; `npm run version:set -- <versão>` mantém a versão Expo e o pacote sincronizados.
+
+Clientes já instalados sem `updates.url`, runtime e canal incorporados não começam a receber OTA apenas pela publicação do servidor. É necessário instalar uma vez um APK preparado para atualizações, mantendo o mesmo `applicationId` e certificado da instalação. O candidato 1.8.1 ainda não resolve a distribuição: a assinatura de debug é pública e a chave privada de distribuição permanece pendente. Não foi feito build OTA, publicação no EAS, nem alteração de Rules ou dados.
+
+Para publicar, a conta EAS deve estar autenticada e a configuração do ambiente Expo `production` precisa corresponder às variáveis usadas no bundle autorizado. O fluxo padrão é `npx eas-cli@latest update --channel preview --platform android --environment preview --message "..."`; após instalar e conferir um build no canal `preview`, publicar no canal `production` com `--environment production`. O EAS Free tem cotas mensais; a Expo não cobra excedentes no plano Free e bloqueia novos updates ao atingir o limite. Assinatura ponta a ponta de updates exige plano Production ou Enterprise; até lá, proteja a conta Expo e limite as credenciais de publicação. Nenhuma atualização foi publicada nesta configuração.

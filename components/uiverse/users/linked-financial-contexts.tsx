@@ -1,3 +1,4 @@
+import LinkedPermissions from './linked-permissions';
 import { useSession } from '@/hooks/useSession';
 import { useLinkedFinancialContexts } from '@/hooks/useUserProfile';
 import { View } from 'react-native';
@@ -21,7 +22,7 @@ export default function LinkedFinancialContexts() {
 				{relationships.incoming.length > 0 && <Text className={ui.body}>{relationships.incoming.length} {relationships.incoming.length === 1 ? 'solicitação recebida' : 'solicitações recebidas'}</Text>}
 				{relationships.outgoing.length > 0 && <Text className={ui.helper}>{relationships.outgoing.length} {relationships.outgoing.length === 1 ? 'solicitação enviada' : 'solicitações enviadas'}</Text>}
 				{!relationships.linked.length && <Text className={ui.helper}>Nenhuma pessoa vinculada.</Text>}
-				{relationships.linked.map(person => <Text key={person.id} className={ui.body}>{person.name}</Text>)}
+				{relationships.linked.map(person => uid && <LinkedPermissions key={uid + ':' + person.inviteId + ':' + person.id} uid={uid} person={person} />)}
 			</View>}
 		{loadError ? (
 			<>

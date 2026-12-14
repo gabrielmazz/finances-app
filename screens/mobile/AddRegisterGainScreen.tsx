@@ -396,7 +396,7 @@ export default function AddRegisterGainScreen() {
 		params.templateLockBank,
 		params.templateInvestmentName,
 	]);
-	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement, selectedBankId, templateData?.mandatoryGainId);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement, selectedBankId, templateData?.mandatoryGainId);
 
 	const [hasAppliedTemplate, setHasAppliedTemplate] = React.useState(false);
 	const linkedMandatoryGainId = React.useMemo(
@@ -596,7 +596,12 @@ export default function AddRegisterGainScreen() {
 	}, []);
 
 	const handleSubmit = React.useCallback(async () => {
-		if ((moneyFormat && (!supportsNewPaymentFields || linkedMandatoryGainId)) || params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryGainId)) {
+			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryGainId
+				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			return;
+		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !gainValueCents) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
@@ -1113,9 +1118,6 @@ export default function AddRegisterGainScreen() {
 											selectedLabel={selectedTagLabel}
 											selectedOption={selectedTagOption}
 											onSelect={handleSelectTag}
-												onOpen={() => { if (!tags.length && hasMoreTags) void loadMoreTags(); }}
-												onLoadMore={hasMoreTags ? () => void loadMoreTags() : undefined}
-												isLoadingMore={isLoadingMoreTags}
 											isDisabled={isTagSelectDisabled}
 											isDarkMode={isDarkMode}
 											bodyTextClassName={bodyText}

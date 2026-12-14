@@ -19,7 +19,7 @@ A entrada mantém os formulários existentes, agora integrados ao Auth emulator.
 - Código e rotas: [[Organização do Código]], [[Navegação]], [[Visibilidade de Rotas]].
 - UI e temas: [[Componentes UI]], [[Componentes por Sistema]], [[Sistema de Temas]], [[Auditoria de Design]].
 - Estados e preferências: [[Hooks Customizados]], [[Privacidade de Valores]], [[Comportamento Pós-Registro]].
-- Execução local: [[Versão Web]], [[Processo de Release]].
+- Execução local: [[COMO-RODAR]], [[Versão Web]], [[Processo de Release]].
 - Telas de domínio: consulte o documento do mesmo módulo no vault antes de alterar sua apresentação.
 
 ## Fronteiras
@@ -47,6 +47,19 @@ Executar `npm run lint:styles` em mudanças de UI, tipos e os testes pertinentes
 Atualizar o documento do módulo e este Active Context quando comportamento/arquitetura mudar. Usar `[[wiki-links]]` e nomes de arquivo com espaços no vault. Preservar alterações do usuário e criar recuperação antes de remoções amplas.
 
 ## Active Context
+
+- 2026-12-14, atualizações Android por OTA: `expo-updates` usa o EAS Update com runtime por versão do app; builds locais apontam para `preview` por padrão, builds de produção usam `production`, e o emulador não busca atualizações remotas. A primeira instalação precisa de um APK compatível, com o pacote e certificado já instalados. Nenhuma publicação OTA foi feita. Ver [[Processo de Release]].
+
+- 2026-12-14, categorias: seletores oferecem busca local por nome e tipo vinculado; o acordeão de Configurações mantém busca por nome e filtros de destino/situação. Os campos de nome e tipo ficam lado a lado, com labels e controles do formulário Lumus. Todas as categorias são agregadas antes da exibição, sem controles de paginação ou carregar mais. Os cursores continuam internos às consultas Firestore. Ver [[Gerenciamento de Tags]] e [[Configurações]].
+- 2026-12-14, ícones de categoria: a Web oficial responde 404 para as cinco fontes TTF usadas nos ícones. A exportação contém os arquivos sob `assets/node_modules`, caminho excluído pelo ignore padrão do Firebase Hosting. Foi adicionada uma configuração Hosting isolada para `dist` sem esse ignore e uma verificação dos assets antes do deploy; nenhuma publicação foi feita. Ver [[Gerenciamento de Tags]] e [[Processo de Release]].
+
+- 2026-12-14, indisponibilidade de lançamentos em dinheiro: a inspeção do Firebase oficial confirmou as Rules do recibo que exigem conta bancária nos novos lançamentos. O aviso em Web e Mobile identifica a restrição e preserva o formulário. A liberação depende da publicação das Rules compatíveis e de um novo cliente com recibo verificado. Ver [[Transações de Despesas]] e [[Processo de Release]].
+
+- 2026-12-14, candidata local: o registro de uma parcela individual de despesa ou ganho obrigatório aceita o valor efetivo ajustado também em modelos mensais sem limite de parcelas. O previsto continua no modelo e a diferença fica no lançamento do ciclo; Rules oficiais e recibo de extensões não foram atualizados. Ver [[Despesas Fixas]], [[Receitas Fixas]] e [[Processo de Release]].
+
+- 2026-12-14, permissões de vínculos: Meu perfil permite conceder ações financeiras por pessoa no Web e no Mobile. As Rules locais e a candidata canônica exigem autorização do titular para criar obrigatórios, confirmar ou estornar ciclos e operar outros registros vinculados. Publicação pendente. Ver [[Gerenciamento de Usuários]].
+
+- 2026-12-14, homologação local: `homologation:prepare` agora informa quando o Firebase CLI não tem sessão e `homologation:web` indica quando a configuração local ainda não foi criada. A homologação 1.8.1 usa o Firebase oficial com gravações financeiras habilitadas; não é somente leitura. Ver [[Processo de Release]] e [[COMO-RODAR]].
 
 - 2026-12-01, candidata 1.8.1 de estabilização Mobile. O SoLoader 0.13 corrige a falha nativa reproduzida ao carregar o pacote ARM64 em Android 15. A inicialização oferece recuperação, o bundle exclui as rotas Web e os calendários de obrigatórios consultam todas as páginas. O APK manteve o pacote e o certificado da 1.8.0 e foi instalado no AVD. A assinatura de debug limita a distribuição. Ver [[Processo de Release]] e [homologação Mobile](docs/homologacao-mobile-1.8.1.md).
 

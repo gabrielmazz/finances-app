@@ -33,16 +33,29 @@ Abra o endereço mostrado pelo Expo no terminal, normalmente `http://localhost:8
 
 Para iniciar no Expo Go em vez do navegador, rode `npm run dev:local` no terceiro terminal e leia o QR code. O telefone precisa alcançar os emuladores locais pela rede.
 
-## Consultar os dados do Firebase oficial
+## Rodar localmente com os dados do Firebase oficial
 
-Esse modo conecta ao projeto oficial. A preparação verifica a configuração local e as regras publicadas antes de iniciar.
+Esse modo inicia o app no computador, conectado ao Auth e Firestore oficiais. Requer internet e uma conta autorizada no Firebase CLI. Se ainda não estiver conectado, faça login:
+
+```bash
+npx -y firebase-tools@15.35.0 login
+```
+
+Prepare a configuração local:
 
 ```bash
 npm run homologation:prepare
+```
+
+Esse comando confere o hash das Rules publicadas e o estado Spark; não publica nem altera recursos remotos. Só depois que ele terminar com sucesso, inicie a Web:
+
+```bash
 npm run homologation:web
 ```
 
-Abra o endereço mostrado no terminal, normalmente `http://localhost:8088`, e entre com sua conta habitual. Use para consulta. Evite cadastrar, editar ou excluir dados reais durante os testes. Se `homologation:prepare` falhar, não tente contornar a verificação; envie a mensagem de erro para revisão.
+Abra `http://localhost:8088` e entre com sua conta habitual. Para Expo Go, use `npm run homologation:native` e abra o QR code na mesma rede do computador. Não inicie os emuladores nem execute o seed neste modo.
+
+**Atenção:** nesta versão, as operações financeiras estão habilitadas para o projeto oficial. Pagamentos, recebimentos, transferências, saques, edições e exclusões podem alterar dados reais. Para experimentar operações, use os emuladores locais. Se `homologation:prepare` falhar, siga a mensagem exibida e não contorne a verificação; `homologation:web` depende da configuração criada por `prepare`.
 
 ## Encerrar
 

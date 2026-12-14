@@ -8,7 +8,7 @@ versao: 3.0.0
 
 # Gerenciamento de Tags
 
-No MVP 1.5.1, as Configurações do emulador permitem consultar uma categoria antiga por ID quando a listagem não está disponível. A consulta verifica a associação no servidor. O cursor carrega a posição da próxima página e os resultados são novamente autorizados antes de serem apresentados. Ponteiros antigos permanecem inacessíveis.
+No MVP 1.5.1, as Configurações do emulador permitem consultar uma categoria antiga por ID quando a listagem não está disponível. A consulta verifica a associação no servidor. As leituras por cursor são agregadas antes de apresentar a lista completa; os resultados são novamente autorizados antes de serem apresentados. Ponteiros antigos permanecem inacessíveis.
 
 Campos de nome, ícone e disponibilidade visual, seletores e estruturas das tabelas permanecem. Consulta, cadastro, alteração e arquivamento estão implementados apenas no emulador; registros históricos não são excluídos.
 
@@ -34,7 +34,7 @@ A candidata local também permite a leitura pontual dessas tags pelo próprio UI
 
 Na preparação autorizada para o emulador, tags legadas do próprio UID sem associação explícita a grupo podem receber um ponteiro de descoberta no índice existente `legacyCategoryIndex`, sem criar `_categoryScopes`. Isso permite consultar o documento pelo ID original, mas não concede permissão para editá-lo nem muda tipos ausentes ou compartilhados. A população não é executada em produção.
 
-A listagem mantém paginação por cursor, com consultas limitadas e sem listeners. A tela atualiza após as próprias operações, ao mudar de filtro, ao reabrir e ao retornar ao primeiro plano. Não existe atualização periódica de 60 segundos; alterações externas podem requerer reabertura da lista. Rules e código permanecem locais e restritos ao emulador, sem publicação ou uso de serviços pagos.
+A listagem percorre internamente os cursores do Firestore e reúne todas as categorias do destino e da situação selecionados. Seletor e acordeão mostram o conjunto completo, sem paginação ou botão para carregar mais. A busca do acordeão é local, sem distinção de acentos; os filtros de destino/tipo e situação continuam aplicados à consulta. Seletor de categorias oferece busca local por nome e por tipo vinculado (despesas, ganhos, ambos ou tipo não definido). A tela atualiza após as próprias operações, ao mudar de filtro, ao reabrir e ao retornar ao primeiro plano. Não existe atualização periódica de 60 segundos; alterações externas podem requerer reabertura da lista. Rules e código permanecem locais e restritos ao emulador, sem publicação ou uso de serviços pagos.
 
 ### MVP 1.4 — leitura pessoal direta
 
@@ -42,8 +42,8 @@ A candidata tenta consultar diretamente `tags` com os três campos de grupo expl
 
 ## Consulta e cadastro no formulário
 
-Na revisão de 25/11, a lista entrega até cinco categorias que correspondem à consulta. O cursor existe quando há outra categoria elegível. Os destinos usam filtros por tipo ou flag no Firestore. A busca explícita por nome ignora acentos e pode percorrer os documentos do destino pesquisado em páginas. A troca de consulta interrompe leituras entre páginas. A situação ativa ou arquivada é independente do destino. No emulador, tags pessoais da raiz que exigem autorização por documento continuam acessíveis pela consulta protegida por ID. A lista usa o caminho financeiro paginável. Os seletores oferecem Carregar mais categorias.
+Na revisão de 14/12, seletores de categorias oferecem busca por nome e filtro por tipo vinculado. O acordeão de Configurações mantém busca por nome e filtro por destino/tipo e situação, e apresenta todos os resultados sem paginação. Leituras ainda usam cursores internos para respeitar os limites das consultas. Os destinos usam filtros por tipo ou flag no Firestore. A situação ativa ou arquivada é independente do destino. No emulador, tags pessoais da raiz que exigem autorização por documento continuam acessíveis pela consulta protegida por ID.
 
-O cadastro pelo formulário conserva o rascunho e seleciona a categoria devolvida ao mesmo formulário e contexto. Escritas confirmadas invalidam a lista e os metadados na Home, no extrato e nos compromissos. O arquivamento conserva ID, nome e ícone para o histórico. Um compromisso existente mantém sua referência se a categoria for alterada ou arquivada. Novas associações exigem categoria ativa e compatível. A interface renderiza também glifos válidos fora do catálogo de criação.
+O cadastro pelo formulário conserva o rascunho e seleciona a categoria devolvida ao mesmo formulário e contexto. Escritas confirmadas invalidam a lista e os metadados na Home, no extrato e nos compromissos. O arquivamento conserva ID, nome e ícone para o histórico. Um compromisso existente mantém sua referência se a categoria for alterada ou arquivada. Novas associações exigem categoria ativa e compatível. A interface renderiza também glifos válidos fora do catálogo de criação; as fontes correspondentes precisam acompanhar a exportação Web e ser verificadas no Hosting.
 
-Nas Configurações, os estados Ativas, Arquivadas e Todas são tabs. A busca por nome atualiza 300 ms após a última digitação, preservando a consulta paginada existente. A tabela ocupa a largura do acordeão; ações e alvos de toque permanecem acessíveis sem exigir rolagem horizontal. Os filtros e cabeçalhos usam o estilo padronizado de label do formulário de despesas.
+Nos seletores de categoria e no acordeão, os campos de busca por nome e filtro por tipo ficam lado a lado, com labels e controles padrão do formulário Lumus. Nas Configurações, os estados Ativas, Arquivadas e Todas são tabs; a busca atualiza 300 ms após a última digitação e o filtro de destino usa o seletor padrão do aplicativo. A tabela ocupa a largura do acordeão; ações e alvos de toque permanecem acessíveis sem exigir rolagem horizontal.
