@@ -44,7 +44,7 @@ A revisão 1.5.1 (versionCode 4) usa o mesmo pacote e certificado de desenvolvim
 
 ## MVP 1.5.2 com o Firebase oficial
 
-`npm run homologation:prepare` verifica o Firebase oficial e prepara a configuração local. `npm run homologation:export` exporta a Web oficial e `npm run homologation:serve` a serve em `http://127.0.0.1:4174/web`. O servidor escuta somente na máquina local. Para desenvolvimento, use `npm run emulators:start`, `npm run emulators:seed` e `npm run dev:local:web`.
+`npm run homologation:prepare` verifica o Firebase oficial e prepara a configuração local. `npm run homologation:export` exporta a Web oficial e `npm run homologation:serve` a serve em `http://127.0.0.1:4174/web`. O servidor escuta somente na máquina local. Para desenvolvimento integrado Web/Expo Go, use `npm run dev:local`, que inicia os emuladores, aplica o seed sintético e serve as duas plataformas no Expo.
 
 Em uma cópia de compilação, `npm run homologation:prebuild:android` gera o projeto nativo e `npm run homologation:build:android` compila o binário ARM64. O comando Gradle exige o pacote `com.gabrielmazz.lumusfinances.homologacao` e carrega o modo `production` e a chave pública do SDK antes de compilar com Metro. A assinatura usada para entregar o APK deve ser a chave local já usada no APK oficial anterior. Compare o certificado, o pacote e a versão após assinar. O build de desenvolvimento usa o pacote `com.gabrielmazz.lumusfinances.emulador`. A configuração dos dois modos é incorporada ao código pelo Expo SDK 58. [Variáveis de ambiente no Expo](https://docs.expo.dev/guides/environment-variables/)
 
@@ -120,11 +120,27 @@ O APK preserva o certificado de debug da 1.8.0 para ensaiar a atualização. O m
 
 O ensaio de gravação usa o APK release separado `.emulador`. Em uma cópia de build, configure `EXPO_NO_DOTENV=1`, `EXPO_PUBLIC_FIREBASE_MODE=emulator` e `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=10.0.2.2`, execute o prebuild Android e rode `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2`. O script oficial de Gradle exige `.homologacao`. Confira o identificador gerado antes de instalar. O plugin libera HTTP só na variante do emulador. Ver [[Autenticação]] e [[Navegação]].
 
-## Fontes dos ícones no Hosting Web — 14/12/2026
+## Release Android 1.8.2 — 15/12/2026
+
+Por confirmação do proprietário, o APK enviado ao Firebase App Distribution usa o pacote Android cadastrado `com.gabrielmazz.lumusfinances` e o app `1:909478123750:android:abdf321566d172470a4327`. A versão é 1.8.2, `versionCode` 15, ARM64, Firebase oficial e canal OTA `production`. O arquivo `../dist/mvp-1.8.2/Lumus-Financas-1.8.2-arm64.apk` tem 48.077.012 bytes e SHA-256 `3e7b955b193add707722b5dece565d8655eb9845afdcaecb0cdad59dbede427c`.
+
+O release `4l462dm6el5p0` foi enviado ao [Firebase App Distribution](https://console.firebase.google.com/project/finances-app-e8685/appdistribution/app/android:com.gabrielmazz.lumusfinances/releases/4l462dm6el5p0?utm_source=firebase-tools), sem grupos ou testadores convidados. A assinatura v2 e o alinhamento ZIP de 16 KiB passaram; as 26 bibliotecas ARM64 também têm segmentos ELF alinhados a 16 KiB. O APK usa a chave pública Android Debug padrão, adequada a esta prévia no App Distribution; a publicação em loja continua dependendo de um certificado privado sob controle do proprietário. O ADB não encontrou aparelho conectado, então não foi feita instalação física.
+
+O bundle recebeu o projeto oficial e o hash das Rules publicado/verificado (`3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7`). As candidatas locais de Rules das alterações recentes não foram publicadas. Não houve alteração de Rules, Hosting, Remote Config, EAS Update ou dados financeiros. `npm run lint:styles` passou; a compilação `:app:assembleRelease` terminou com sucesso. A verificação unitária/integrada não foi executada nesta release.
+
+O build foi local; a sessão do EAS CLI não estava autenticada e o contador remoto configurado por `appVersionSource: remote` não foi sincronizado. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o `versionCode` remoto para que seja maior que 15.
+
+## Release Web 1.8.2 — 15/12/2026
+
+A exportação Web 1.8.2 foi publicada no Hosting oficial do projeto `finances-app-e8685`, em [finances-app-e8685.web.app/web](https://finances-app-e8685.web.app/web). O deploy usou `firebase.web.production.json` e publicou somente Hosting. As rotas `/` e `/web` respondem HTTP 200 e entregam o mesmo HTML da exportação local (SHA-256 `64cf7b8bdbc82c668c72ea76e8adb4df0c0ef5fcd3213af526ab4390c430455d`). Os 10 arquivos JS/CSS referenciados conferem com o build local e as 19 fontes TTF verificadas respondem HTTP 200. [Verificação do Hosting](../dist/mvp-1.8.2/validation/hosting-verified.json)
+
+`npm run web:verify-icon-fonts` passou antes do deploy. A verificação remota foi por HTTP; não houve smoke test interativo em navegador. Nenhuma Rule, índice, conta, documento Firestore, Remote Config ou dado financeiro foi alterado. As Rules ativas permanecem no hash `3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7`; operações que dependem das candidatas locais, incluindo lançamentos em dinheiro e extensões de pagamentos, não foram habilitadas por esta publicação.
+
+## Fontes dos ícones no Hosting Web — 14/12/2026; corrigido em 15/12
 
 A consulta somente leitura ao Hosting oficial encontrou cinco fontes de ícones retornando HTTP 404. Os bundles publicados as referenciam em `/assets/node_modules/@expo/vector-icons/...`; a exportação local contém esses TTFs. O `useFonts` da inicialização apenas registra a falha e continua a renderizar as telas, por isso os ícones aparecem como quadrados. O caminho de assets coincide com o padrão `**/node_modules/**` ignorado pelo Firebase Hosting ([configuração oficial](https://firebase.google.com/docs/hosting/full-config)).
 
-`firebase.web.production.json` publica somente a pasta Expo `dist`, mantém o rewrite da saída `single` e ignora apenas arquivos ocultos, incluindo os assets Expo necessários sob `assets/node_modules`. Antes de uma publicação Web, executar `npm run web:export` e `npm run web:verify-icon-fonts`. Depois da publicação autorizada, conferir que as fontes Ionicons, MaterialCommunity e FontAwesome6 retornam HTTP 200. A configuração foi preparada, sem deploy; a Web oficial ainda requer nova publicação para receber as fontes.
+`firebase.web.production.json` publica somente a pasta Expo `dist`, mantém o rewrite da saída `single` e ignora apenas arquivos ocultos, incluindo os assets Expo necessários sob `assets/node_modules`. Antes de uma publicação Web, executar `npm run web:export` e `npm run web:verify-icon-fonts`; depois do deploy autorizado, conferir as fontes de ícones no Hosting. A correção foi publicada na Web 1.8.2 acima.
 
 ## Lançamentos em dinheiro — 14/12/2026
 

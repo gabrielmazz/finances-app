@@ -12,7 +12,7 @@ import { useSession } from '@/hooks/useSession';
 import type { RecentMovementsProps } from '@/components/uiverse/banks/recent-movements-types';
 import React from 'react';
 
-import { LUMUS_BALANCE_ADJUSTMENT_TONE } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_BALANCE_ADJUSTMENT_TONE } from '@/design-system/tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import {
@@ -709,22 +709,6 @@ const buildPeriodSummaryPdfHtml = ({
 	`;
 };
 
-const MANDATORY_SETTLED_TONE: TimelineMovementTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	iconGradient: ['#047857', '#34D399'],
-	cardGradient: ['#065F46', '#10B981'],
-};
-
-const MANDATORY_EXPENSE_TONE: TimelineMovementTone = {
-	accentColor: '#EF4444',
-	amountColor: '#EF4444',
-	lineColor: 'rgba(239, 68, 68, 0.28)',
-	iconGradient: ['#B91C1C', '#EF4444'],
-	cardGradient: ['#7F1D1D', '#EF4444'],
-};
-
 const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementTone> = {
 	balanceAdjustment: LUMUS_BALANCE_ADJUSTMENT_TONE,
 	gain: {
@@ -741,8 +725,8 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 		iconGradient: ['#B91C1C', '#EF4444'],
 		cardGradient: ['#7F1D1D', '#EF4444'],
 	},
-	mandatoryExpense: MANDATORY_EXPENSE_TONE,
-	mandatoryGain: MANDATORY_SETTLED_TONE,
+	mandatoryExpense: getLumusMandatoryMovementTone('expense', false),
+	mandatoryGain: getLumusMandatoryMovementTone('gain', false),
 	bankTransfer: {
 		accentColor: '#F59E0B',
 		amountColor: '#F59E0B',
@@ -903,7 +887,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	const [bankAccentColorHex] = React.useState<string | null>(
 		isCashView ? CASH_CARD_COLOR : null,
 	);
-	const [isPeriodTimelineExpanded, setIsPeriodTimelineExpanded] = React.useState(true);
+	const [isPeriodTimelineExpanded, setIsPeriodTimelineExpanded] = React.useState(!recentMovements);
 	const [expandedMovementIds, setExpandedMovementIds] = React.useState<string[]>([]);
 	const [tagMetadataById, setTagMetadataById] = React.useState<Record<string, MovementTagMetadata>>({});
 	React.useEffect(() => {
@@ -1098,7 +1082,12 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 	const getMovementTone = React.useCallback(
 		(movement: MovementRecord) => {
-			const tone = TIMELINE_MOVEMENT_TONES[resolveTimelineMovementToneKey(movement)];
+			const toneKey = resolveTimelineMovementToneKey(movement);
+			const tone = toneKey === 'mandatoryGain'
+				? getLumusMandatoryMovementTone('gain', isDarkMode)
+				: toneKey === 'mandatoryExpense'
+					? getLumusMandatoryMovementTone('expense', isDarkMode)
+					: TIMELINE_MOVEMENT_TONES[toneKey];
 			return movement.isBalanceAdjustment ? { ...tone, amountColor: tone.iconGradient[isDarkMode ? 1 : 0] } : tone;
 		},
 		[isDarkMode],
@@ -1846,7 +1835,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			: 'Movimentações bancárias';
 
 	const timelineContent = (
-		<VStack className="mb-4 mt-6">
+	<VStack className={recentMovements ? undefined : 'mb-4 mt-6'}>
 			<HStack className="items-start justify-between gap-3">
 				<TouchableOpacity
 					activeOpacity={0.85}

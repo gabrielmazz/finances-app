@@ -49,7 +49,7 @@ formatMandatoryInstallmentDateLabel
 // Importação do SVG
 import DateCalendar,{ DateCalendarItem } from '@/components/uiverse/recurring/date-calendar';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
-import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone,LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -95,51 +95,12 @@ type TagMetadata = {
 	iconStyle?: TagIconStyle | null;
 };
 
-type MandatoryItemTone = {
-	accentColor: string;
-	amountColor: string;
-	lineColor: string;
-	iconGradient: [string, string];
-	cardGradient: [string, string];
-};
-
-const MANDATORY_GAIN_PENDING_TONE: MandatoryItemTone = {
-	accentColor: '#0EA5E9',
-	amountColor: '#0EA5E9',
-	lineColor: 'rgba(14, 165, 233, 0.3)',
-	iconGradient: ['#0C4A6E', '#38BDF8'],
-	cardGradient: ['#075985', '#67E8F9'],
-};
-
-const MANDATORY_GAIN_COMPLETED_TONE: MandatoryItemTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	iconGradient: ['#047857', '#34D399'],
-	cardGradient: ['#065F46', '#10B981'],
-};
-
-const getDueDayColorClass = (dueDay: number, isReceivedForCurrentCycle?: boolean) => {
-	const today = new Date().getDate();
-	const difference = dueDay - today;
-
+const getDueDayColorClass = (_dueDay: number, isReceivedForCurrentCycle?: boolean) => {
 	if (isReceivedForCurrentCycle) {
-		return 'text-emerald-600 dark:text-emerald-400';
+		return 'text-lime-800 dark:text-lime-400';
 	}
 
-	if (difference < 0) {
-		return 'text-red-600 dark:text-red-400';
-	}
-
-	if (difference <= 3) {
-		return 'text-emerald-600 dark:text-emerald-400';
-	}
-
-	if (difference <= 7) {
-		return 'text-yellow-600 dark:text-yellow-400';
-	}
-
-	return 'text-gray-600 dark:text-gray-300';
+	return 'text-sky-700 dark:text-sky-400';
 };
 
 const formatReceiptDate = (value: Date | null) => {
@@ -335,7 +296,7 @@ export default function MandatoryGainsListScreen() {
 
 	const getGainStatusClassName = React.useCallback(
 		(gain: DateCalendarItem & { isCompletedForCurrentCycle?: boolean }) =>
-			gain.isCompletedForCurrentCycle ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400',
+			gain.isCompletedForCurrentCycle ? 'text-lime-800 dark:text-lime-400' : 'text-sky-700 dark:text-sky-400',
 		[],
 	);
 	const timelinePalette = React.useMemo(
@@ -347,17 +308,21 @@ export default function MandatoryGainsListScreen() {
 	);
 
 	const monthlySummaryPalette = React.useMemo(
-		() => ({
-			title: isDarkMode ? '#F8FAFC' : '#0F172A',
-			subtitle: isDarkMode ? '#94A3B8' : '#64748B',
-			border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
-			surface: isDarkMode ? 'rgba(15, 23, 42, 0.92)' : '#F8FAFC',
-			gainText: '#10B981',
-			pendingText: '#0EA5E9',
-			cardBaseColor: '#047857',
-			cardGlowColor: 'rgba(16, 185, 129, 0.38)',
-			cardHighlightColor: 'rgba(103, 232, 249, 0.42)',
-		}),
+		() => {
+			const tone = getLumusMandatoryMovementTone('gain', isDarkMode);
+			const pendingTone = getLumusMandatoryMovementTone('gain', isDarkMode, 'pending');
+			return {
+				title: isDarkMode ? '#F8FAFC' : '#0F172A',
+				subtitle: isDarkMode ? '#94A3B8' : '#64748B',
+				border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
+				surface: isDarkMode ? 'rgba(15, 23, 42, 0.92)' : '#F8FAFC',
+				gainText: tone.accentColor,
+				pendingText: pendingTone.accentColor,
+				cardBaseColor: tone.cardGradient[0],
+				cardGlowColor: tone.lineColor,
+				cardHighlightColor: tone.cardGradient[1],
+			};
+		},
 		[isDarkMode],
 	);
 
@@ -911,9 +876,11 @@ setPendingAction(null);
 													const isExpanded = expandedGainIds.includes(gain.id);
 													const tagMetadata = tagMetadataMap[gain.tagId];
 													const isCompletedDisplay = gain.isReceivedForCurrentCycle || gain.isInstallmentComplete;
-													const tone = isCompletedDisplay
-														? MANDATORY_GAIN_COMPLETED_TONE
-														: MANDATORY_GAIN_PENDING_TONE;
+													const tone = getLumusMandatoryMovementTone(
+														'gain',
+														isDarkMode,
+														isCompletedDisplay ? 'confirmed' : 'pending',
+													);
 													const summaryText = gain.isInstallmentComplete
 														? 'Parcelamento concluído.'
 														: gain.isReceivedForCurrentCycle

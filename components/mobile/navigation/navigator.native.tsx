@@ -1,6 +1,25 @@
 import React from 'react';
 import { useLocalSearchParams, usePathname } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import {
+	ArrowLeftRight,
+	BanknoteArrowDown,
+	BanknoteArrowUp,
+	BarChart3,
+	CircleMinus,
+	CirclePlus,
+	ClipboardList,
+	Grid2X2,
+	Home,
+	Landmark,
+	LogOut,
+	NotebookPen,
+	PiggyBank,
+	Settings2,
+	Sparkles,
+	TrendingUp,
+	UserRound,
+	type LucideIcon,
+} from 'lucide-react-native';
 import { BackHandler, Pressable, View } from 'react-native';
 
 import { Menu as GluestackMenu, MenuItem, MenuItemLabel } from '@/components/ui/menu';
@@ -27,15 +46,13 @@ export type NavigatorProps = {
 	onHardwareBack?: () => boolean;
 };
 
-type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
-
 type RouteParams = Record<string, string | string[] | undefined>;
 
 type NavigatorOption = {
 	id: string;
 	label: string;
 	value?: number;
-	icon: IoniconName;
+	icon: LucideIcon;
 	visibilityKey?: RouteVisibilityKey;
 	matchPaths?: AppRoutePath[];
 	onSelect: () => void;
@@ -44,8 +61,7 @@ type NavigatorOption = {
 type NavigatorGroup = {
 	label: string;
 	value: number;
-	activeIcon: IoniconName;
-	inactiveIcon: IoniconName;
+	icon: LucideIcon;
 	options: NavigatorOption[];
 };
 
@@ -75,15 +91,14 @@ const NAV_GROUPS: NavigatorGroup[] = [
 	{
 		label: 'Home',
 		value: 0,
-		activeIcon: 'home',
-		inactiveIcon: 'home-outline',
+		icon: Home,
 		options: [
 			{
 				id: 'home-start',
 				visibilityKey: 'homeDashboard',
 				label: 'Início',
 				value: 0,
-				icon: 'home-outline',
+				icon: Home,
 				matchPaths: [APP_ROUTE_PATHS.home],
 				onSelect: () => navigateToHomeDashboard(),
 			},
@@ -92,7 +107,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				visibilityKey: 'bankMovements',
 				label: 'Movimentos do banco',
 				value: 0,
-				icon: 'list-outline',
+				icon: Landmark,
 				matchPaths: [APP_ROUTE_PATHS.bankMovements],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.bankMovements),
 			},
@@ -100,7 +115,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'lumus-assistant',
 				label: 'Lumus IA',
 				value: 0,
-				icon: 'sparkles-outline',
+				icon: Sparkles,
 				visibilityKey: 'lumusAssistant',
 				matchPaths: [APP_ROUTE_PATHS.lumusAssistant],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.lumusAssistant),
@@ -110,7 +125,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				visibilityKey: 'categoryAnalysis',
 				label: 'Análise por Categoria',
 				value: 0,
-				icon: 'analytics-outline',
+				icon: BarChart3,
 				matchPaths: [APP_ROUTE_PATHS.categoryAnalysis],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.categoryAnalysis),
 			},
@@ -119,7 +134,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				visibilityKey: 'financialForecast',
 				label: 'Previsão Financeira',
 				value: 0,
-				icon: 'trending-up-outline',
+				icon: TrendingUp,
 				matchPaths: [APP_ROUTE_PATHS.financialForecast],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.financialForecast),
 			},
@@ -127,7 +142,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'annotations',
 				label: 'Anotações',
 				value: 0,
-				icon: 'document-text-outline',
+				icon: NotebookPen,
 				visibilityKey: 'annotations',
 				matchPaths: [APP_ROUTE_PATHS.annotations],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.annotations),
@@ -137,14 +152,13 @@ const NAV_GROUPS: NavigatorGroup[] = [
 	{
 		label: 'Controle',
 		value: 1,
-		activeIcon: 'grid',
-		inactiveIcon: 'grid-outline',
+		icon: Grid2X2,
 		options: [
 			{
 				id: 'register-expense',
 				label: 'Registrar despesa',
 				value: 1,
-				icon: 'remove-circle-outline',
+				icon: CircleMinus,
 				visibilityKey: 'addRegisterExpenses',
 				matchPaths: [APP_ROUTE_PATHS.addRegisterExpenses],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses),
@@ -153,7 +167,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'register-gain',
 				label: 'Registrar ganho',
 				value: 1,
-				icon: 'add-circle-outline',
+				icon: CirclePlus,
 				visibilityKey: 'addRegisterGain',
 				matchPaths: [APP_ROUTE_PATHS.addRegisterGain],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRegisterGain),
@@ -162,7 +176,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'monthly-balance',
 				label: 'Saldo mensal',
 				value: 1,
-				icon: 'calendar-outline',
+				icon: ClipboardList,
 				visibilityKey: 'registerMonthlyBalance',
 				matchPaths: [APP_ROUTE_PATHS.registerMonthlyBalance],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.registerMonthlyBalance),
@@ -171,7 +185,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'transfer',
 				label: 'Transferência',
 				value: 1,
-				icon: 'swap-horizontal-outline',
+				icon: ArrowLeftRight,
 				visibilityKey: 'transferScreen',
 				matchPaths: [APP_ROUTE_PATHS.transferScreen],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.transferScreen),
@@ -180,7 +194,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'register-rescue',
 				label: 'Registrar saque',
 				value: 1,
-				icon: 'cash-outline',
+				icon: BanknoteArrowDown,
 				visibilityKey: 'addRescue',
 				matchPaths: [APP_ROUTE_PATHS.addRescue],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRescue),
@@ -189,7 +203,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'mandatory-expenses',
 				label: 'Gastos obrigatórios',
 				value: 1,
-				icon: 'receipt-outline',
+				icon: BanknoteArrowDown,
 				visibilityKey: 'addMandatoryExpenses',
 				matchPaths: [APP_ROUTE_PATHS.mandatoryExpenses, APP_ROUTE_PATHS.addMandatoryExpenses],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.mandatoryExpenses),
@@ -198,7 +212,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'mandatory-gains',
 				label: 'Ganhos obrigatórios',
 				value: 1,
-				icon: 'cash-outline',
+				icon: BanknoteArrowUp,
 				visibilityKey: 'addMandatoryGains',
 				matchPaths: [APP_ROUTE_PATHS.mandatoryGains, APP_ROUTE_PATHS.addMandatoryGains],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.mandatoryGains),
@@ -207,7 +221,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'financial-list',
 				label: 'Investimentos',
 				value: 1,
-				icon: 'wallet-outline',
+				icon: PiggyBank,
 				visibilityKey: 'addFinance',
 				matchPaths: [APP_ROUTE_PATHS.financialList, APP_ROUTE_PATHS.addFinance],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.financialList),
@@ -217,14 +231,13 @@ const NAV_GROUPS: NavigatorGroup[] = [
 	{
 		label: 'Config',
 		value: 2,
-		activeIcon: 'settings',
-		inactiveIcon: 'settings-outline',
+		icon: Settings2,
 		options: [
 			{
 				id: 'settings',
 				label: 'Configurações',
 				value: 2,
-				icon: 'settings-outline',
+				icon: Settings2,
 				matchPaths: [APP_ROUTE_PATHS.home],
 				onSelect: () => navigateToHomeConfigurations(),
 			},
@@ -233,14 +246,14 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				visibilityKey: 'profile',
 				label: 'Meu perfil',
 				value: 2,
-				icon: 'person-outline',
+				icon: UserRound,
 				matchPaths: [APP_ROUTE_PATHS.profile, APP_ROUTE_PATHS.addUserRelation],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.profile),
 			},
 			{
 				id: 'logout',
 				label: 'Sair',
-				icon: 'log-out-outline',
+				icon: LogOut,
 				onSelect: () => {},
 			},
 		],
@@ -322,7 +335,6 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 
 		return {
 			label: hasRouteParamValue(routeParams.expenseId) ? 'Editar gasto obrigatório' : 'Registrar gasto obrigatório',
-			icon: (hasRouteParamValue(routeParams.expenseId) ? 'create-outline' : 'add-circle-outline') as IoniconName,
 			onSelect: () => {},
 		};
 	}, [normalizedPathname, routeParams.expenseId]);
@@ -335,7 +347,6 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 			label: hasRouteParamValue(routeParams.gainTemplateId)
 				? 'Editar ganho obrigatório'
 				: 'Registrar ganho obrigatório',
-			icon: (hasRouteParamValue(routeParams.gainTemplateId) ? 'create-outline' : 'add-circle-outline') as IoniconName,
 			onSelect: () => {},
 		};
 	}, [normalizedPathname, routeParams.gainTemplateId]);
@@ -346,7 +357,6 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 
 		return {
 			label: 'Registrar investimento',
-			icon: 'add-circle-outline' as IoniconName,
 			onSelect: () => {},
 		};
 	}, [normalizedPathname]);
@@ -491,6 +501,7 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 			>
 				{resolvedGroups.map((group) => {
 					const isActive = group.value === activeValue;
+					const GroupIcon = group.icon;
 
 					return (
 						<GluestackMenu
@@ -528,8 +539,7 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 											justifyContent: 'center',
 										}}
 									>
-										<Ionicons
-											name={isActive ? group.activeIcon : group.inactiveIcon}
+										<GroupIcon
 											size={22}
 											color={isActive ? palette.activeColor : palette.inactiveColor}
 										/>
@@ -548,6 +558,7 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 						>
 							{group.options.flatMap((option, optionIndex) => {
 								const isActiveOption = activeOptionId === option.id;
+								const OptionIcon = option.icon;
 								return (
 									<MenuItem
 										key={`item-${group.label}-${option.label}-${optionIndex}`}
@@ -555,9 +566,8 @@ export const Navigator: React.FC<NavigatorProps> = ({ defaultValue = 0, onHardwa
 										textValue={option.label}
 										className={palette.menuItem}
 									>
-										<Ionicons
-											name={option.icon}
-											size={16}
+										<OptionIcon
+											size={18}
 											color={isActiveOption ? palette.menuIconActive : palette.menuIcon}
 											style={{ marginRight: 10 }}
 										/>

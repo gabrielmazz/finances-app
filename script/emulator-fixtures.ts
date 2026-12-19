@@ -7,11 +7,25 @@ import {
 	signOut,
 } from 'firebase/auth';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { connectFirestoreEmulator, doc, getDoc, getFirestore, setDoc, Timestamp } from 'firebase/firestore';
+import { seedDemoFinancialFixtures } from './demo-financial-fixtures';
 
 export const LOCAL_PROJECT = 'demo-lumus-foundation';
 export const DEMO_PASSWORD = 'Lumus-local-2026!';
 export const FIXTURE_AUTHORIZATION_GENERATION = 'synthetic-authority-stage03';
+
+async function assertEmulatorsAreRunning() {
+	for (const [name, port] of [['Auth', 9098], ['Firestore', 8089]] as const) {
+		try {
+			await fetch(`http://127.0.0.1:${port}/`, { method: 'HEAD', signal: AbortSignal.timeout(1000) });
+		} catch {
+			throw new Error(
+				`${name} Emulator is not reachable at 127.0.0.1:${port}. Run "npm run emulators:start" and wait until the emulators are ready before seeding.`,
+			);
+		}
+	}
+}
+
 export async function setEmulatorClaims(uid: string, claims: Record<string, unknown>, project = LOCAL_PROJECT) {
 	if (!project.startsWith('demo-') || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw Error('Synthetic emulator identity required');
 	const response = await fetch(`http://127.0.0.1:9098/identitytoolkit.googleapis.com/v1/projects/${project}/accounts:update`, {
@@ -23,6 +37,7 @@ export async function setEmulatorClaims(uid: string, claims: Record<string, unkn
 export async function seedEmulatorFixtures() {
 	if (process.env.FIRESTORE_EMULATOR_HOST && process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8089')
 		throw Error('Local emulator required');
+	await assertEmulatorsAreRunning();
 	const app = initializeApp({ apiKey: 'demo-api-key', projectId: LOCAL_PROJECT }, 'seed-' + Date.now());
 	const auth = getAuth(app);
 	connectAuthEmulator(auth, 'http://127.0.0.1:9098', { disableWarnings: true });
@@ -32,7 +47,7 @@ export async function seedEmulatorFixtures() {
 		firestore: { host: '127.0.0.1', port: 8089 },
 	});
 	try {
-		for (const key of ['legacy', 'incomplete', 'outsider', 'missing']) {
+		for (const key of ['demo', 'legacy', 'incomplete', 'outsider', 'missing']) {
 			const email = `${key}@lumus.test`;
 			const user = await createUserWithEmailAndPassword(auth, email, DEMO_PASSWORD).catch(async (error) => {
 				if (error.code !== 'auth/email-already-in-use') throw error;
@@ -42,6 +57,7 @@ export async function seedEmulatorFixtures() {
 		}
 		await setEmulatorClaims(users.incomplete, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
 		await setEmulatorClaims(users.legacy, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
+		await setEmulatorClaims(users.demo, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
 		await environment.withSecurityRulesDisabled(async (context) => {
 			const db = context.firestore();
 			const create = async (collection: string, id: string, data: Record<string, unknown>) => {
@@ -55,6 +71,13 @@ export async function seedEmulatorFixtures() {
 				relatedIdUsers: [users.outsider],
 				createdAt: Timestamp.fromDate(new Date('2025-01-01')),
 				untouchedLegacyField: 'preserve',
+			});
+			await create('users', users.demo, {
+				name: 'Pessoa de demonstração',
+				email: 'demo@lumus.test',
+				adminUser: false,
+				relatedIdUsers: [],
+				createdAt: Timestamp.fromDate(new Date('2026-01-01')),
 			});
 			await create('users', users.incomplete, {
 				relatedIdUsers: [],
@@ -73,6 +96,7 @@ export async function seedEmulatorFixtures() {
 			});
 			await create('_authorizations', users.legacy, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: { 'fixture-group': 'admin' } });
 			await create('_authorizations', users.incomplete, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: { 'fixture-group': 'member' } });
+			await create('_authorizations', users.demo, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: {} });
 			await create('banks', 'fixture-legacy-bank', {
 				personId: users.legacy, groupId: null, financialGroupId: null, ledgerGroupId: null,
 				name: 'Banco legado',
@@ -91,6 +115,11 @@ export async function seedEmulatorFixtures() {
 			});
 		});
 		await signOut(auth);
+		await signInWithEmailAndPassword(auth, 'demo@lumus.test', DEMO_PASSWORD);
+		const db = getFirestore(app);
+		connectFirestoreEmulator(db, '127.0.0.1', 8089);
+		await seedDemoFinancialFixtures({ auth, db }, users.demo);
+		await signOut(auth);
 		return users;
 	} finally {
 		await environment.cleanup();
@@ -101,7 +130,7 @@ if (process.argv[1]?.endsWith('emulator-fixtures.ts')) {
 	seedEmulatorFixtures()
 		.then(() =>
 			console.log(
-				'Synthetic fixtures ready: legacy/incomplete/outsider/missing@lumus.test; password in the local development guide.',
+				'Synthetic fixtures ready: demo@lumus.test has sample finances; legacy/incomplete/outsider/missing@lumus.test remain available for compatibility scenarios.',
 			),
 		)
 		.catch((error) => {

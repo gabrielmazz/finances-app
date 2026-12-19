@@ -8,7 +8,9 @@ versao: 3.0.0
 
 # Autenticação
 
-Login, cadastro, recuperação e logout mantêm os formulários Web/mobile e usam Auth oficial no Emulator Suite. `SessionContext` usa um observador `onIdTokenChanged` para revalidar também claims, compartilha perfil e descarta respostas de contas anteriores. Persistência Web local/nativa AsyncStorage pelo SDK. Workspace protegido; acesso anônimo não abre telas de dados.
+Login por email e senha, cadastro, recuperação e logout mantêm os formulários Web/mobile e usam Auth no ambiente configurado. As mesmas contas e credenciais do Auth Emulator podem ser usadas nas duas plataformas. No Web aberto em `localhost`, Auth/Firestore usam `127.0.0.1`; no Expo Go, usam o IPv4 local configurado pelo comando unificado. `SessionContext` usa um observador `onIdTokenChanged` para revalidar também claims, compartilha perfil e descarta respostas de contas anteriores. Persistência Web local/nativa AsyncStorage pelo SDK. Workspace protegido; acesso anônimo não abre telas de dados.
+
+As senhas ficam sob controle do gerenciador do navegador ou do dispositivo, se a pessoa aceitar salvá-las; a Lumus não as persiste nem oferece um controle próprio para isso. Web envia o acesso por formulário HTML e marca os campos como `username` e `current-password`. Mobile usa as indicações de preenchimento automático nativas. A disponibilidade do salvamento depende do gerenciador instalado.
 
 Cadastro é do próprio usuário desconectado, com perfil mínimo transacional. Falha após criar Auth preserva conta/UID; conclusão do perfil ocorre explicitamente em Meu perfil. Contas legadas entram pelo UID existente, sem recadastro/migração. Mensagem de reset não revela existência da conta. Nenhuma senha/token é registrada no diagnóstico.
 

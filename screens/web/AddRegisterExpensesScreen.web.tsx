@@ -38,7 +38,7 @@ import AnimatedContent from '@/components/web/motion/AnimatedContent';
 import Grainient from '@/components/web/visuals/Grainient';
 import StrokeText from '@/components/web/visuals/StrokeText';
 import { useLocalSearchParams } from 'expo-router';
-import { Info } from 'lucide-react';
+import { Info } from 'lucide-react-native';
 import React from 'react';
 import {
 KeyboardAvoidingView,

@@ -7,7 +7,7 @@ import RecurringContracts from '@/components/uiverse/recurring/recurring-contrac
 import RetainedRecurringPlans,{ type RetainedRecurringPlan } from '@/components/uiverse/recurring/retained-recurring-plans';
 
 import { useLocalSearchParams } from 'expo-router';
-import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react';
+import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react-native';
 import React from 'react';
 import { Pressable,Text as RNText,RefreshControl,ScrollView,StatusBar,TextInput,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +53,7 @@ import MandatoryExpensePaymentBulletChart from '@/components/uiverse/recurring/m
 import MandatoryExpensesRadarChart from '@/components/uiverse/recurring/mandatory-expenses-radar-chart';
 import MandatoryExpensesScatterChart from '@/components/uiverse/recurring/mandatory-expenses-scatter-chart';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
+import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -111,23 +112,12 @@ const formatCurrencyBRLBase = (valueInCents: number) =>
 		currency: 'BRL',
 	}).format(valueInCents / 100);
 
-const getDueDayColorClass = (dueDay: number, isPaidForCurrentCycle?: boolean) => {
-	const today = new Date().getDate();
-	const difference = dueDay - today;
-
+const getDueDayColorClass = (_dueDay: number, isPaidForCurrentCycle?: boolean) => {
 	if (isPaidForCurrentCycle) {
-		return 'text-emerald-600 dark:text-emerald-400';
+		return 'text-rose-700 dark:text-rose-300';
 	}
 
-	if (difference <= 3) {
-		return 'text-red-600 dark:text-red-400';
-	}
-
-	if (difference <= 7) {
-		return 'text-yellow-600 dark:text-yellow-400';
-	}
-
-	return 'text-emerald-600 dark:text-emerald-400';
+	return 'text-orange-700 dark:text-orange-400';
 };
 
 const formatPaymentDate = (value: Date | null) => {
@@ -185,27 +175,6 @@ const formatExpenseResolvedDateLabel = (expense: MandatoryExpenseItem) => {
 
 	const holidaySuffix = expense.holidayName ? ` • ${expense.holidayName}` : '';
 	return `${formatResolvedMonthDateLabel(resolvedDate)}${holidaySuffix}`;
-};
-
-type MandatoryItemTone = {
-	accentColor: string;
-	amountColor: string;
-	lineColor: string;
-	gradient: [string, string];
-};
-
-const MANDATORY_EXPENSE_PENDING_TONE: MandatoryItemTone = {
-	accentColor: '#F97316',
-	amountColor: '#D97706',
-	lineColor: 'rgba(249, 115, 22, 0.3)',
-	gradient: ['#B45309', '#FACC15'],
-};
-
-const MANDATORY_EXPENSE_COMPLETED_TONE: MandatoryItemTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	gradient: ['#047857', '#34D399'],
 };
 
 function MandatoryExpensesTimelineSkeleton({
@@ -346,23 +315,27 @@ export default function MandatoryExpensesListScreen() {
 	const getExpenseStatusClassName = React.useCallback(
 		(expense: DateCalendarItem & { isCompletedForCurrentCycle?: boolean }) =>
 			expense.isCompletedForCurrentCycle
-				? 'text-emerald-600 dark:text-emerald-400'
-				: 'text-gray-500 dark:text-gray-400',
+				? 'text-rose-700 dark:text-rose-300'
+				: 'text-orange-700 dark:text-orange-400',
 		[],
 	);
 
 	const monthlySummaryPalette = React.useMemo(
-		() => ({
-			title: isDarkMode ? '#F8FAFC' : '#0F172A',
-			subtitle: isDarkMode ? '#94A3B8' : '#64748B',
-			border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
-			surface: isDarkMode ? 'rgba(15, 23, 42, 0.92)' : '#F8FAFC',
-			expenseText: '#EF4444',
-			pendingText: '#F97316',
-			cardBaseColor: '#991B1B',
-			cardGlowColor: 'rgba(249, 115, 22, 0.36)',
-			cardHighlightColor: 'rgba(250, 204, 21, 0.42)',
-		}),
+		() => {
+			const tone = getLumusMandatoryMovementTone('expense', isDarkMode);
+			const pendingTone = getLumusMandatoryMovementTone('expense', isDarkMode, 'pending');
+			return {
+				title: isDarkMode ? '#F8FAFC' : '#0F172A',
+				subtitle: isDarkMode ? '#94A3B8' : '#64748B',
+				border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
+				surface: isDarkMode ? 'rgba(15, 23, 42, 0.92)' : '#F8FAFC',
+				expenseText: tone.accentColor,
+				pendingText: pendingTone.accentColor,
+				cardBaseColor: tone.cardGradient[0],
+				cardGlowColor: tone.lineColor,
+				cardHighlightColor: tone.cardGradient[1],
+			};
+		},
 		[isDarkMode],
 	);
 
@@ -415,9 +388,11 @@ export default function MandatoryExpensesListScreen() {
 	}, [expenses, tagMetadataMap, tagsMap]);
 
 	const mandatoryExpensesScatterData = React.useMemo(() => {
+		const pendingTone = getLumusMandatoryMovementTone('expense', isDarkMode, 'pending');
+		const confirmedTone = getLumusMandatoryMovementTone('expense', isDarkMode);
 		const series = new Map<string, { name: string; color: string; data: Array<{ weekday: number; dayOfMonth: number }> }>([
-			['pending', { name: 'Pendentes', color: '#F59E0B', data: [] }],
-			['completed', { name: 'Pagos/concluídos', color: '#10B981', data: [] }],
+			['pending', { name: 'Pendentes', color: pendingTone.accentColor, data: [] }],
+			['completed', { name: 'Pagos/concluídos', color: confirmedTone.accentColor, data: [] }],
 		]);
 
 		expenses.forEach(expense => {
@@ -436,7 +411,7 @@ export default function MandatoryExpensesListScreen() {
 		});
 
 		return Array.from(series.values());
-	}, [expenses]);
+	}, [expenses, isDarkMode]);
 
 	React.useEffect(() => {
 		const visibleIds = new Set(expenses.map(expense => expense.id));
@@ -1044,9 +1019,11 @@ setPendingAction(null);
 														const isExpanded = expandedExpenseIds.includes(expense.id);
 														const tagMetadata = tagMetadataMap[expense.tagId];
 														const isCompletedDisplay = expense.isPaidForCurrentCycle || expense.isInstallmentComplete;
-														const tone = isCompletedDisplay
-															? MANDATORY_EXPENSE_COMPLETED_TONE
-															: MANDATORY_EXPENSE_PENDING_TONE;
+														const tone = getLumusMandatoryMovementTone(
+															'expense',
+															isDarkMode,
+															isCompletedDisplay ? 'confirmed' : 'pending',
+														);
 														const summaryText = expense.isInstallmentComplete
 															? 'Parcelamento concluído.'
 															: expense.isPaidForCurrentCycle

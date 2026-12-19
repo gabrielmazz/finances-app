@@ -22,6 +22,8 @@ O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o
 
 AddMandatoryExpensesScreen / MandatoryExpensesListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
 
+Despesas obrigatórias pendentes mantêm o acento laranja nos valores, cartões e calendário, em Web e Mobile. Após o pagamento confirmado, o estado usa rosa-avermelhado. O extrato mantém essa identidade quando consegue vincular uma movimentação ao ciclo confirmado. Gastos comuns preservam a cor normal de despesa. Ver [[Receitas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
+
 Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 O pagamento do ciclo usa a data financeira. Quando a data coincide com a referência da conta escolhida, a confirmação determina o efeito sobre o saldo. A baixa do ciclo, a movimentação e a atualização do banco continuam atômicas. Ver [[Gerenciamento de Bancos]].

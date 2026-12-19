@@ -6,7 +6,7 @@ import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import RecurringContracts from '@/components/uiverse/recurring/recurring-contracts';
 import RetainedRecurringPlans,{ type RetainedRecurringPlan } from '@/components/uiverse/recurring/retained-recurring-plans';
 
-import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react';
+import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react-native';
 import React from 'react';
 import { Pressable,Text as RNText,RefreshControl,ScrollView,StatusBar,TextInput,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +53,7 @@ import MandatoryExpensePaymentBulletChart from '@/components/uiverse/recurring/m
 import MandatoryExpensesRadarChart from '@/components/uiverse/recurring/mandatory-expenses-radar-chart';
 import MandatoryExpensesScatterChart from '@/components/uiverse/recurring/mandatory-expenses-scatter-chart';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
+import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -98,54 +99,18 @@ type TagMetadata = {
 	iconStyle?: TagIconStyle | null;
 };
 
-type MandatoryItemTone = {
-	accentColor: string;
-	amountColor: string;
-	lineColor: string;
-	gradient: [string, string];
-};
-
-const MANDATORY_GAIN_PENDING_TONE: MandatoryItemTone = {
-	accentColor: '#0EA5E9',
-	amountColor: '#0EA5E9',
-	lineColor: 'rgba(14, 165, 233, 0.3)',
-	gradient: ['#075985', '#38BDF8'],
-};
-
-const MANDATORY_GAIN_COMPLETED_TONE: MandatoryItemTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	gradient: ['#047857', '#34D399'],
-};
-
 const formatCurrencyBRLBase = (valueInCents: number) =>
 	new Intl.NumberFormat('pt-BR', {
 		style: 'currency',
 		currency: 'BRL',
 	}).format(valueInCents / 100);
 
-const getDueDayColorClass = (dueDay: number, isReceivedForCurrentCycle?: boolean) => {
-	const today = new Date().getDate();
-	const difference = dueDay - today;
-
+const getDueDayColorClass = (_dueDay: number, isReceivedForCurrentCycle?: boolean) => {
 	if (isReceivedForCurrentCycle) {
-		return 'text-emerald-600 dark:text-emerald-400';
+		return 'text-lime-800 dark:text-lime-400';
 	}
 
-	if (difference < 0) {
-		return 'text-red-600 dark:text-red-400';
-	}
-
-	if (difference <= 3) {
-		return 'text-emerald-600 dark:text-emerald-400';
-	}
-
-	if (difference <= 7) {
-		return 'text-yellow-600 dark:text-yellow-400';
-	}
-
-	return 'text-gray-600 dark:text-gray-300';
+	return 'text-sky-700 dark:text-sky-400';
 };
 
 const formatReceiptDate = (value: Date | null) => {
@@ -336,21 +301,25 @@ export default function MandatoryGainsListScreen() {
 
 	const getGainStatusClassName = React.useCallback(
 		(gain: DateCalendarItem & { isCompletedForCurrentCycle?: boolean }) =>
-			gain.isCompletedForCurrentCycle ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400',
+			gain.isCompletedForCurrentCycle ? 'text-lime-800 dark:text-lime-400' : 'text-sky-700 dark:text-sky-400',
 		[],
 	);
 
 	const monthlySummaryPalette = React.useMemo(
-		() => ({
-			title: isDarkMode ? '#F8FAFC' : '#0F172A',
-			subtitle: isDarkMode ? '#94A3B8' : '#64748B',
-			border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
-			gainText: '#10B981',
-			pendingText: '#0EA5E9',
-			cardBaseColor: '#047857',
-			cardGlowColor: 'rgba(16, 185, 129, 0.38)',
-			cardHighlightColor: 'rgba(103, 232, 249, 0.42)',
-		}),
+		() => {
+			const tone = getLumusMandatoryMovementTone('gain', isDarkMode);
+			const pendingTone = getLumusMandatoryMovementTone('gain', isDarkMode, 'pending');
+			return {
+				title: isDarkMode ? '#F8FAFC' : '#0F172A',
+				subtitle: isDarkMode ? '#94A3B8' : '#64748B',
+				border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
+				gainText: tone.accentColor,
+				pendingText: pendingTone.accentColor,
+				cardBaseColor: tone.cardGradient[0],
+				cardGlowColor: tone.lineColor,
+				cardHighlightColor: tone.cardGradient[1],
+			};
+		},
 		[isDarkMode],
 	);
 
@@ -403,9 +372,11 @@ export default function MandatoryGainsListScreen() {
 	}, [gains, tagMetadataMap, tagsMap]);
 
 	const mandatoryGainsScatterData = React.useMemo(() => {
+		const pendingTone = getLumusMandatoryMovementTone('gain', isDarkMode, 'pending');
+		const confirmedTone = getLumusMandatoryMovementTone('gain', isDarkMode);
 		const series = new Map<string, { name: string; color: string; data: Array<{ weekday: number; dayOfMonth: number }> }>([
-			['pending', { name: 'Pendentes', color: '#F59E0B', data: [] }],
-			['completed', { name: 'Recebidos/concluídos', color: '#10B981', data: [] }],
+			['pending', { name: 'Pendentes', color: pendingTone.accentColor, data: [] }],
+			['completed', { name: 'Recebidos/concluídos', color: confirmedTone.accentColor, data: [] }],
 		]);
 
 		gains.forEach(gain => {
@@ -422,7 +393,7 @@ export default function MandatoryGainsListScreen() {
 		});
 
 		return Array.from(series.values());
-	}, [gains]);
+	}, [gains, isDarkMode]);
 
 	React.useEffect(() => {
 		const visibleIds = new Set(gains.map(gain => gain.id));
@@ -971,7 +942,11 @@ setPendingAction(null);
 														const isExpanded = expandedGainIds.includes(gain.id);
 														const tagMetadata = tagMetadataMap[gain.tagId];
 														const isCompletedDisplay = gain.isReceivedForCurrentCycle || gain.isInstallmentComplete;
-														const tone = isCompletedDisplay ? MANDATORY_GAIN_COMPLETED_TONE : MANDATORY_GAIN_PENDING_TONE;
+														const tone = getLumusMandatoryMovementTone(
+															'gain',
+															isDarkMode,
+															isCompletedDisplay ? 'confirmed' : 'pending',
+														);
 														const summaryText = gain.isInstallmentComplete
 															? 'Parcelamento concluído.'
 															: gain.isReceivedForCurrentCycle

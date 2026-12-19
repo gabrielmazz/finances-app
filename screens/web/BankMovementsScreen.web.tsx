@@ -13,8 +13,7 @@ import { useSession } from '@/hooks/useSession';
 import type { RecentMovementsProps } from '@/components/uiverse/banks/recent-movements-types';
 import React from 'react';
 
-import AnimatedContent from '@/components/web/motion/AnimatedContent';
-import Grainient from '@/components/web/visuals/Grainient';
+import MovementDetailCard from '@/components/web/dashboard/movement-detail-card';
 import {
 MANTINE_MOVEMENT_TABS_CLASS_NAMES,
 MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
@@ -25,7 +24,7 @@ MANTINE_TAGS_INPUT_CLEAR_BUTTON_STYLE,
 getMantineTabsStyles,
 getMantineTagsInputStyles,
 } from '@/design-system/mantine';
-import { LUMUS_BALANCE_ADJUSTMENT_TONE,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone,LUMUS_BALANCE_ADJUSTMENT_TONE,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { MantineProvider,Tabs as MantineTabs,Pill,TagsInput,type OptionsFilter } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { useLocalSearchParams } from 'expo-router';
@@ -726,22 +725,6 @@ const buildPeriodSummaryPdfHtml = ({
 	`;
 };
 
-const MANDATORY_SETTLED_TONE: TimelineMovementTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	iconGradient: ['#047857', '#34D399'],
-	cardGradient: ['#065F46', '#10B981'],
-};
-
-const MANDATORY_EXPENSE_TONE: TimelineMovementTone = {
-	accentColor: '#EF4444',
-	amountColor: '#EF4444',
-	lineColor: 'rgba(239, 68, 68, 0.28)',
-	iconGradient: ['#B91C1C', '#EF4444'],
-	cardGradient: ['#7F1D1D', '#EF4444'],
-};
-
 const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementTone> = {
 	balanceAdjustment: LUMUS_BALANCE_ADJUSTMENT_TONE,
 	gain: {
@@ -758,8 +741,8 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 		iconGradient: ['#B91C1C', '#EF4444'],
 		cardGradient: ['#7F1D1D', '#EF4444'],
 	},
-	mandatoryExpense: MANDATORY_EXPENSE_TONE,
-	mandatoryGain: MANDATORY_SETTLED_TONE,
+	mandatoryExpense: getLumusMandatoryMovementTone('expense', false),
+	mandatoryGain: getLumusMandatoryMovementTone('gain', false),
 	bankTransfer: {
 		accentColor: '#F59E0B',
 		amountColor: '#F59E0B',
@@ -899,7 +882,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	const [bankAccentColorHex] = React.useState<string | null>(
 		isCashView ? CASH_CARD_COLOR : null,
 	);
-	const [isPeriodTimelineExpanded, setIsPeriodTimelineExpanded] = React.useState(true);
+	const [isPeriodTimelineExpanded, setIsPeriodTimelineExpanded] = React.useState(!recentMovements);
 	const [expandedMovementIds, setExpandedMovementIds] = React.useState<string[]>([]);
 	const [renderedMovementIds, setRenderedMovementIds] = React.useState<string[]>([]);
 	const [tagMetadataById, setTagMetadataById] = React.useState<Record<string, MovementTagMetadata>>({});
@@ -1122,7 +1105,12 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 	const getMovementTone = React.useCallback(
 		(movement: MovementRecord) => {
-			const tone = TIMELINE_MOVEMENT_TONES[resolveTimelineMovementToneKey(movement)];
+			const toneKey = resolveTimelineMovementToneKey(movement);
+			const tone = toneKey === 'mandatoryGain'
+				? getLumusMandatoryMovementTone('gain', isDarkMode)
+				: toneKey === 'mandatoryExpense'
+					? getLumusMandatoryMovementTone('expense', isDarkMode)
+					: TIMELINE_MOVEMENT_TONES[toneKey];
 			return movement.isBalanceAdjustment ? { ...tone, amountColor: tone.iconGradient[isDarkMode ? 1 : 0] } : tone;
 		},
 		[isDarkMode],
@@ -1926,78 +1914,98 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			? `Movimentações do banco ${bankName}`
 			: 'Movimentações bancárias';
 
+	const movementInfoTip = (
+		<Popover
+			placement="bottom"
+			size="md"
+			offset={0}
+			shouldFlip
+			focusScope={false}
+			trapFocus={false}
+			trigger={triggerProps => (
+				<Pressable
+					{...triggerProps}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel="Informações sobre movimentações"
+					className={webDashboardClassNames.infoButton}
+				>
+					<Info size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+				</Pressable>
+			)}
+		>
+			<PopoverBackdrop className="bg-transparent" />
+			<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
+				<PopoverBody className="px-3 py-3">
+					<Text className={`${bodyText} text-xs leading-5`}>
+						Consulte os lançamentos de bancos e dinheiro, incluindo ganhos, despesas, transferências, investimentos e ajustes. Toque em cada movimento para ver seus detalhes e as ações disponíveis.
+						{recentMovements ? 'A Home mostra os seis movimentos mais recentes. Abra uma conta para consultar o extrato completo por período.' : 'Os movimentos seguem o período e os filtros selecionados.'}
+					</Text>
+				</PopoverBody>
+			</PopoverContent>
+		</Popover>
+	);
+
 	const timelineContent = (
-		<VStack className="mb-4 mt-6">
-			<HStack className="items-start justify-between gap-3">
-				<TouchableOpacity
-					activeOpacity={0.85}
-					onPress={handleTogglePeriodTimeline}
-					style={{ flex: 1 }}
-				>
-					<VStack className="px-2 pb-3">
-						<HStack className="gap-1 items-center">
-							<Heading
-								className={webDashboardClassNames.sectionHeadingText}
-								size="lg"
-							>
-								{recentMovements ? 'Últimas Movimentações' : 'Movimentações do período'}
-							</Heading>
-
-							<Popover
-								placement="bottom"
-								size="md"
-								offset={0}
-								shouldFlip
-								focusScope={false}
-								trapFocus={false}
-								trigger={triggerProps => (
-									<Pressable
-										{...triggerProps}
-										hitSlop={8}
-										accessibilityRole="button"
-										accessibilityLabel="Informações sobre movimentações"
-									>
-										<Info
-											size={14}
-											color={isDarkMode ? '#94A3B8' : '#64748B'}
-											style={{ marginLeft: 4 }}
-										/>
-									</Pressable>
-								)}
-							>
-								<PopoverBackdrop className="bg-transparent" />
-								<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
-									<PopoverBody className="px-3 py-3">
-										<Text className={`${bodyText} text-xs leading-5`}>
-											Consulte os lançamentos de bancos e dinheiro, incluindo ganhos, despesas, transferências, investimentos e ajustes. Toque em cada movimento para ver seus detalhes e as ações disponíveis.
-												{recentMovements ? 'A Home mostra os seis movimentos mais recentes. Abra uma conta para consultar o extrato completo por período.' : 'Os movimentos seguem o período e os filtros selecionados.'}
-										</Text>
-									</PopoverBody>
-								</PopoverContent>
-							</Popover>
-						</HStack>
-					</VStack>
-				</TouchableOpacity>
-
-				<TouchableOpacity
-					activeOpacity={0.85}
-					onPress={handleTogglePeriodTimeline}
-					style={{
-						minWidth: 28,
-						paddingLeft: 8,
-						paddingVertical: 4,
-						alignItems: 'center',
-						justifyContent: 'center',
-						flexShrink: 0,
-					}}
-				>
-					<Icon
-						as={isPeriodTimelineExpanded ? ChevronUpIcon : ChevronDownIcon}
-						size="sm"
-						className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}
-					/>
-				</TouchableOpacity>
-			</HStack>
+		<VStack className={recentMovements ? webDashboardClassNames.expenseChartSection : 'mb-4 mt-6'}>
+			{recentMovements ? (
+				<View className={webDashboardClassNames.sectionHeading}>
+					<Pressable
+						className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control px-2 lumus-focus"
+						accessibilityRole="button"
+						accessibilityState={{ expanded: isPeriodTimelineExpanded }}
+						onPress={handleTogglePeriodTimeline}
+					>
+						<Heading className={webDashboardClassNames.sectionHeadingText} size="lg">
+							Últimas Movimentações
+						</Heading>
+						<Icon
+							as={isPeriodTimelineExpanded ? ChevronUpIcon : ChevronDownIcon}
+							size="sm"
+							className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}
+						/>
+					</Pressable>
+					{movementInfoTip}
+				</View>
+			) : (
+				<HStack className="items-start justify-between gap-3">
+					<TouchableOpacity
+						activeOpacity={0.85}
+						onPress={handleTogglePeriodTimeline}
+						style={{ flex: 1 }}
+					>
+						<VStack className="px-2 pb-3">
+							<HStack className="items-center gap-1">
+								<Heading
+									className={webDashboardClassNames.sectionHeadingText}
+									size="lg"
+								>
+									Movimentações do período
+								</Heading>
+								{movementInfoTip}
+							</HStack>
+						</VStack>
+					</TouchableOpacity>
+					<TouchableOpacity
+						activeOpacity={0.85}
+						onPress={handleTogglePeriodTimeline}
+						style={{
+							minWidth: 28,
+							paddingLeft: 8,
+							paddingVertical: 4,
+							alignItems: 'center',
+							justifyContent: 'center',
+							flexShrink: 0,
+						}}
+					>
+						<Icon
+							as={isPeriodTimelineExpanded ? ChevronUpIcon : ChevronDownIcon}
+							size="sm"
+							className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}
+						/>
+					</TouchableOpacity>
+				</HStack>
+			)}
 
 			{isPeriodTimelineExpanded && (recentMovements?.cashIncomplete ?? movementList.cashIncomplete) ? <Text className={helperText}>Alguns saques não puderam ser exibidos. Consulte um período menor no extrato.</Text> : null}
 			{isPeriodTimelineExpanded && recentMovements?.incomplete ? <Text className={helperText}>Algumas movimentações não foram carregadas. Consulte o extrato.</Text> : null}
@@ -2161,7 +2169,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 								<View key={movementKey} className={webDashboardClassNames.timelineRow}>
 									<View className={webDashboardClassNames.timelineRail}>
 										<View
-											className={webDashboardClassNames.timelineDot}
+											className={recentMovements ? webDashboardClassNames.timelineDotRecent : webDashboardClassNames.timelineDot}
 											style={{ backgroundColor: movementTone.accentColor }}
 										/>
 										{index < visibleMovements.length - 1 ? (
@@ -2250,50 +2258,19 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 										</Pressable>
 
 										{renderedMovementIds.includes(movementKey) ? (
-											<AnimatedContent
+											<MovementDetailCard
 												key={`${movementKey}:detail`}
-												trigger="mount"
 												visible={isExpanded}
-												distance={18}
-												duration={0.36}
-												disappearDuration={0.28}
-												disappearScale={1}
-												ease="power3.out"
-												initialOpacity={0}
-												animateOpacity
-												scale={1}
-												className={webDashboardClassNames.movementDetailAnimation}
+												color1={movementTone.cardGradient[0]}
+												color2={movementTone.accentColor}
+												color3={movementTone.cardGradient[1]}
 												onDisappearanceComplete={() =>
 													setRenderedMovementIds(rendered =>
 														rendered.filter(id => id !== movementKey),
 													)
 												}
 											>
-												<View className={webDashboardClassNames.movementDetail}>
-													<View
-														pointerEvents="none"
-														className={webDashboardClassNames.movementDetailGrainient}
-													>
-														<Grainient
-															className="movement-detail-grainient"
-															timeSpeed={0.1}
-															warpStrength={0.8}
-															warpFrequency={3.5}
-															warpSpeed={1.6}
-															warpAmplitude={90}
-															blendSoftness={0.2}
-															grainAmount={0.06}
-															grainScale={3}
-															grainAnimated
-															contrast={1.12}
-															zoom={1.05}
-															color1={movementTone.cardGradient[0]}
-															color2={movementTone.accentColor}
-															color3={movementTone.cardGradient[1]}
-														/>
-													</View>
-													<View className={webDashboardClassNames.movementDetailContent}>
-														<VStack className="gap-3">
+												<VStack className="gap-3">
 															<View className={webDashboardClassNames.detailSection}>
 																<Text className={webDashboardClassNames.detailLabel}>RESUMO</Text>
 																<Text className={webDashboardClassNames.detailText}>
@@ -2370,10 +2347,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 																	</Pressable>
 																) : null}
 															</View>
-														</VStack>
-													</View>
-												</View>
-											</AnimatedContent>
+												</VStack>
+											</MovementDetailCard>
 										) : null}
 									</View>
 								</View>

@@ -16,7 +16,7 @@ Settings2,
 Sparkles,
 TrendingUp,
 UserRound,
-} from 'lucide-react';
+} from 'lucide-react-native';
 import React from 'react';
 import { Pressable,Text,useWindowDimensions,View } from 'react-native';
 

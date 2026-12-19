@@ -63,7 +63,7 @@ import { APP_ROUTE_PATHS,navigateToHomeDashboard } from '@/utils/navigation';
 import {
 type TagUsageType
 } from '@/utils/tagUsage';
-import { Info } from 'lucide-react';
+import { Info } from 'lucide-react-native';
 
 import AnimatedContent from '@/components/web/motion/AnimatedContent';
 import Grainient from '@/components/web/visuals/Grainient';

@@ -31,6 +31,8 @@ type DatePickerFieldProps = {
 	labelClassName?: string;
 	triggerClassName?: string;
 	inputClassName?: string;
+	minDate?: string | null;
+	maxDate?: string | null;
 };
 
 // Domingo, Segunda, Terça, Quarta, Quinta, Sexta, Sábado (sem acentos para manter ASCII)
@@ -104,6 +106,8 @@ export function DatePickerField({
 	labelClassName,
 	triggerClassName,
 	inputClassName,
+	minDate,
+	maxDate,
 }: DatePickerFieldProps) {
 	const {
 		isDarkMode,
@@ -120,6 +124,8 @@ export function DatePickerField({
 	const [visibleMonth, setVisibleMonth] = React.useState<Date>(() => parseBRDate(value) ?? new Date());
 
 	const selectedDate = React.useMemo(() => parseBRDate(value), [value]);
+	const minimumDate = React.useMemo(() => parseBRDate(minDate), [minDate]);
+	const maximumDate = React.useMemo(() => parseBRDate(maxDate), [maxDate]);
 	const monthLabel = React.useMemo(
 		() =>
 			new Intl.DateTimeFormat('pt-BR', {
@@ -133,14 +139,19 @@ export function DatePickerField({
 		() => buildCalendarDays(visibleMonth),
 		[visibleMonth],
 	);
+	const previousMonthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+	const nextMonthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+	const canGoToPreviousMonth = !minimumDate || previousMonthStart >= new Date(minimumDate.getFullYear(), minimumDate.getMonth(), 1);
+	const canGoToNextMonth = !maximumDate || nextMonthStart <= new Date(maximumDate.getFullYear(), maximumDate.getMonth(), 1);
 
 	const handleSelect = React.useCallback(
 		(date: Date) => {
+			if ((minimumDate && date < minimumDate) || (maximumDate && date > maximumDate)) return;
 			const formatted = formatDateToBR(date);
 			onChange(formatted, date);
 			setIsOpen(false);
 		},
-		[onChange],
+		[maximumDate, minimumDate, onChange],
 	);
 
 	const goToPrevMonth = React.useCallback(() => {
@@ -220,13 +231,13 @@ export function DatePickerField({
 					</ModalHeader>
 					<View className={monthNavigationContainerClassName}>
 						<HStack className="w-full items-center px-4 py-3">
-							<Button variant="link" size="md" onPress={goToPrevMonth} className="h-10 w-10 rounded-2xl px-0">
+							<Button variant="link" size="md" onPress={goToPrevMonth} isDisabled={!canGoToPreviousMonth} className="h-10 w-10 rounded-2xl px-0">
 								<ButtonIcon as={ArrowLeftIcon} className={headingText} />
 							</Button>
 							<View className="flex-1 items-center justify-center px-2">
 								<Text className={`text-base font-semibold capitalize ${headingText}`}>{monthLabel}</Text>
 							</View>
-							<Button variant="link" size="md" onPress={goToNextMonth} className="h-10 w-10 rounded-2xl px-0">
+							<Button variant="link" size="md" onPress={goToNextMonth} isDisabled={!canGoToNextMonth} className="h-10 w-10 rounded-2xl px-0">
 								<ButtonIcon as={ArrowRightIcon} className={headingText} />
 							</Button>
 						</HStack>
@@ -266,6 +277,7 @@ export function DatePickerField({
 										selectedDate.getFullYear() === date.getFullYear() &&
 										selectedDate.getMonth() === date.getMonth() &&
 										selectedDate.getDate() === date.getDate();
+									const isDisabled = (minimumDate && date < minimumDate) || (maximumDate && date > maximumDate);
 									return (
 										<View
 											key={day}
@@ -279,8 +291,10 @@ export function DatePickerField({
 											<Pressable
 												className={`h-10 w-10 items-center justify-center rounded-full ${
 													isSelected ? 'bg-[#FFE000]' : neutralDayClassName
-												}`}
+												} ${isDisabled ? 'opacity-40' : ''}`}
 												onPress={() => handleSelect(date)}
+												disabled={!!isDisabled}
+												accessibilityState={{ selected: !!isSelected, disabled: !!isDisabled }}
 											>
 												<Text
 													className={`text-center font-medium ${
@@ -313,12 +327,95 @@ export function DatePickerField({
 						<Button variant="outline" onPress={handleClose} className={submitButtonCancelClassName}>
 							<ButtonText>Cancelar</ButtonText>
 						</Button>
-						<Button variant="solid" onPress={handleSelectToday} className={submitButtonClassName}>
+						<Button variant="solid" onPress={handleSelectToday} isDisabled={Boolean((minimumDate && new Date() < minimumDate) || (maximumDate && new Date() > maximumDate))} className={submitButtonClassName}>
 							<ButtonText>Hoje</ButtonText>
 						</Button>
 					</ModalFooter>
 				</ModalContent>
 			</Modal>
+		</VStack>
+	);
+}
+
+type DateRangeValue = [string | null, string | null];
+
+type DateRangePickerFieldProps = {
+	label: string;
+	value: DateRangeValue;
+	onChange: (range: DateRangeValue) => void;
+	minDate?: string;
+	maxDate?: string;
+	containerClassName?: string;
+};
+
+const parseISODate = (value?: string | null) => {
+	if (!value) return null;
+	const [year, month, day] = value.split('-').map(Number);
+	if (!year || !month || !day) return null;
+	const date = new Date(year, month - 1, day);
+	return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+		? date
+		: null;
+};
+
+const formatDateKey = (date: Date) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const formatISODateToBR = (value?: string | null) => {
+	const date = parseISODate(value);
+	return date ? formatDateToBR(date) : null;
+};
+
+export function DateRangePickerField({
+	label,
+	value,
+	onChange,
+	minDate,
+	maxDate,
+	containerClassName,
+}: DateRangePickerFieldProps) {
+	const { labelText } = useScreenStyles();
+	const startDate = formatISODateToBR(value[0]);
+	const endDate = formatISODateToBR(value[1]);
+	const minDateBR = formatISODateToBR(minDate);
+	const maxDateBR = formatISODateToBR(maxDate);
+
+	const handleStartChange = React.useCallback((_: string, date: Date) => {
+		const nextStart = formatDateKey(date);
+		onChange([nextStart, value[1] && value[1] < nextStart ? nextStart : value[1]]);
+	}, [onChange, value]);
+	const handleEndChange = React.useCallback((_: string, date: Date) => {
+		const nextEnd = formatDateKey(date);
+		onChange([value[0] && value[0] > nextEnd ? nextEnd : value[0], nextEnd]);
+	}, [onChange, value]);
+
+	return (
+		<VStack className={containerClassName ? `w-full ${containerClassName}` : 'w-full'}>
+			<Text className={`mb-2 font-semibold ${labelText}`}>{label}</Text>
+			<HStack className="gap-3">
+				<View className="min-w-0 flex-1">
+					<DatePickerField
+						label="De"
+						accessibilityLabel="Data inicial do período"
+						value={startDate}
+						onChange={handleStartChange}
+						minDate={minDateBR}
+						maxDate={formatISODateToBR(value[1]) ?? maxDateBR}
+						containerClassName="min-w-0"
+					/>
+				</View>
+				<View className="min-w-0 flex-1">
+					<DatePickerField
+						label="Até"
+						accessibilityLabel="Data final do período"
+						value={endDate}
+						onChange={handleEndChange}
+						minDate={formatISODateToBR(value[0]) ?? minDateBR}
+						maxDate={maxDateBR}
+						containerClassName="min-w-0"
+					/>
+				</View>
+			</HStack>
 		</VStack>
 	);
 }

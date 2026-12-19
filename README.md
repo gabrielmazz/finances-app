@@ -8,15 +8,11 @@ Requer Node >=22.13, Java >=21 e npm. Não exige login administrativo, faturamen
 
 ```bash
 npm ci
-# Terminal 1:
-npm run emulators:start
-# Terminal 2:
-npm run emulators:seed
-npm run dev:local:web
-# Ou: npm run dev:local
+npm run dev:local
+# No Expo, leia o QR com Expo Go ou pressione w para abrir a Web.
 ```
 
-Conta sintética: `legacy@lumus.test`; senha local `Lumus-local-2026!`. Outros cenários e configuração Android estão em [Fundação Firebase Spark](Arquitetura/Funda%C3%A7%C3%A3o%20Firebase%20Spark.md). O cliente local utiliza o projeto demo dos emuladores; o modo produtivo exige opções explícitas e o registro do hash, já verificado após a publicação autorizada em 09/11. Sem modo local explícito, exibe indisponibilidade; não conecta automaticamente à produção.
+Conta sintética para explorar finanças: `demo@lumus.test`; senha local `Lumus-local-2026!`. O seed prepara dois bancos, ganhos, gastos, saldos, modelos obrigatórios e categorias. `legacy@lumus.test` continua reservada aos cenários de compatibilidade. Outros detalhes e configuração Android estão em [Fundação Firebase Spark](Arquitetura/Funda%C3%A7%C3%A3o%20Firebase%20Spark.md). O cliente local utiliza o projeto demo dos emuladores; não conecta automaticamente à produção.
 
 ## Verificar
 

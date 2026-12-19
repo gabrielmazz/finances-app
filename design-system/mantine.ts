@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 
 import { cn } from '@/lib/utils';
 import {
+	LUMUS_FORM_CLASS_NAMES,
 	LUMUS_FONT_STACKS,
 	LUMUS_RUNTIME_COLORS,
 } from '@/design-system/tokens';
@@ -46,6 +47,17 @@ export const MANTINE_ASSISTANT_TEXTAREA_STYLES = {
 	input: {
 		'--input-placeholder-color': LUMUS_RUNTIME_COLORS.light.textPlaceholder,
 	} as CSSProperties,
+} as const;
+
+export const MANTINE_HOME_FILTER_CHECKBOX_CLASS_NAMES = {
+	root: 'min-w-0 flex-1',
+	body: 'min-h-touch flex-row items-center gap-2',
+	input: 'focus-visible:outline-2 focus-visible:outline-lumus-focus focus-visible:outline-offset-2',
+	label: 'cursor-pointer whitespace-nowrap text-xs font-semibold text-slate-700 dark:text-slate-300',
+} as const;
+
+export const MANTINE_HOME_FILTER_GROUP_CLASS_NAMES = {
+	label: LUMUS_FORM_CLASS_NAMES.inlineLabel,
 } as const;
 
 export const MANTINE_TABS_CSS_VARIABLES = {

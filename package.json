@@ -1,11 +1,11 @@
 {
   "name": "finances-app",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "start:expo-go": "expo start --go",
-    "dev:local": "node script/firebase-local.cjs native",
+    "dev:local": "node script/dev-local.cjs",
     "dev:local:web": "node script/firebase-local.cjs web",
     "android": "expo run:android",
     "ios": "expo run:ios",

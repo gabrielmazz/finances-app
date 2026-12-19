@@ -15,7 +15,7 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { cn } from '@/lib/utils';
 import { APP_ROUTE_PATHS,createAppHref } from '@/utils/navigation';
 import { Link } from 'expo-router';
-import { Copy,UsersRound } from 'lucide-react';
+import { Copy,UsersRound } from 'lucide-react-native';
 import React from 'react';
 import { Image,useWindowDimensions,View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

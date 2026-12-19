@@ -65,6 +65,53 @@ export const LUMUS_FINANCIAL_GRADIENTS = {
 	positive: ['#065F46', '#10B981'],
 } as const;
 
+export const LUMUS_MANDATORY_MOVEMENT_COLORS = {
+	gain: {
+		light: { accent: '#4D7C0F', surface: '#F7FEE7', border: '#D9F99D', line: 'rgba(77, 124, 15, 0.28)' },
+		dark: { accent: '#A3E635', surface: 'rgba(163, 230, 53, 0.12)', border: 'rgba(163, 230, 53, 0.3)', line: 'rgba(163, 230, 53, 0.3)' },
+		gradient: ['#365314', '#84CC16'] as [string, string],
+	},
+	expense: {
+		light: { accent: '#BE123C', surface: '#FFF1F2', border: '#FECDD3', line: 'rgba(190, 18, 60, 0.28)' },
+		dark: { accent: '#FDA4AF', surface: 'rgba(251, 113, 133, 0.12)', border: 'rgba(251, 113, 133, 0.3)', line: 'rgba(251, 113, 133, 0.3)' },
+		gradient: ['#881337', '#FB7185'] as [string, string],
+	},
+} as const;
+
+export const LUMUS_MANDATORY_PENDING_COLORS = {
+	gain: {
+		light: { accent: '#0369A1', surface: '#F0F9FF', border: '#BAE6FD', line: 'rgba(14, 165, 233, 0.3)' },
+		dark: { accent: '#38BDF8', surface: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.3)', line: 'rgba(56, 189, 248, 0.3)' },
+		gradient: ['#075985', '#38BDF8'] as [string, string],
+	},
+	expense: {
+		light: { accent: '#C2410C', surface: '#FFF7ED', border: '#FED7AA', line: 'rgba(249, 115, 22, 0.3)' },
+		dark: { accent: '#FB923C', surface: 'rgba(251, 146, 60, 0.12)', border: 'rgba(251, 146, 60, 0.3)', line: 'rgba(251, 146, 60, 0.3)' },
+		gradient: ['#9A3412', '#F97316'] as [string, string],
+	},
+} as const;
+
+export function getLumusMandatoryMovementTone(
+	type: 'expense' | 'gain',
+	isDarkMode: boolean,
+	status: 'pending' | 'confirmed' = 'confirmed',
+) {
+	const movementColors = status === 'pending'
+		? LUMUS_MANDATORY_PENDING_COLORS[type]
+		: LUMUS_MANDATORY_MOVEMENT_COLORS[type];
+	const palette = isDarkMode ? movementColors.dark : movementColors.light;
+	return {
+		accentColor: palette.accent,
+		amountColor: palette.accent,
+		lineColor: palette.line,
+		iconGradient: movementColors.gradient,
+		cardGradient: movementColors.gradient,
+		gradient: movementColors.gradient,
+		backgroundColor: palette.surface,
+		borderColor: palette.border,
+	};
+}
+
 // [[Ajuste de Saldo]]: magenta distingue correções de todos os movimentos existentes.
 export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
 	accentColor: '#EC4899',

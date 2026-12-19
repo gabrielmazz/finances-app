@@ -8,6 +8,74 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Espaço entre chevron e informação — 2026-12-19
+
+- **Moderado — espaçamento horizontal e inferior divergentes:** o gatilho de informação da timeline não aplicava a classe `infoButton`, então a área do ícone tinha apenas sua largura visual; `hitSlop` não participa do layout. O contêiner também não compartilhava o padding inferior dos históricos.
+- **Correção:** aplicada a mesma classe `infoButton` (alvo 44×44) e o contrato `expenseChartSection` ao contêiner. A composição do cabeçalho e o extrato independente permanecem preservados.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura visual no navegador.
+- **Risco residual:** conferir visualmente no navegador.
+
+## Label do período na Home Web — 2026-12-19
+
+- **Baixo — hierarquia inconsistente:** o label “Período deste mês” usava texto maior e em caixa de frase, diferente dos labels do formulário de despesas.
+- **Correção:** o seletor de intervalo passou a aceitar o contrato visual de label já usado pelo seletor de data e a Home aplica `LUMUS_FORM_CLASS_NAMES.label`.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura visual no navegador.
+- **Risco residual:** conferir o resultado no navegador.
+
+## Ordem da Home e cabeçalho de últimas movimentações — 2026-12-19
+
+- **Moderado — ritmo e alinhamento:** “Próximos compromissos” aparecia depois dos gráficos; “Últimas movimentações” somava uma margem superior própria ao espaçamento da Home, e a seta e o ícone de informação tinham alinhamentos verticais diferentes e pouco espaço entre eles.
+- **Correção:** a seção de compromissos agora vem antes de “Gastos por dia” na Web e no Mobile. Os dois gráficos Web compartilham o espaçamento inferior; a timeline compacta usa somente o espaçamento do contêiner da Home, tanto recolhida quanto expandida. O extrato independente mantém suas margens. No cabeçalho Web, os ícones ficam centralizados e com maior espaçamento.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` executados. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** conferir visualmente a nova ordem e o cabeçalho no navegador e no aparelho.
+
+## Acordeão de últimas movimentações na Home — 2026-12-19
+
+- **Moderado — estado inicial divergente:** “Últimas movimentações” abria expandido na Home, enquanto “Gastos por dia” e “Atividade no ano” começavam recolhidos.
+- **Correção:** Web e Mobile iniciam a timeline recolhida somente quando o componente é usado na Home; o extrato independente continua expandido.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` executados. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** confirmar visualmente a seta recolhida no navegador e no aparelho.
+
+## Ícones de navegação Web/Mobile — 2026-12-18
+
+- **Moderado — glifos divergentes:** os mesmos itens de navegação usavam Lucide na Web e Ionicons no Mobile, com desenhos diferentes; a Web também importava uma versão diferente do pacote Lucide em algumas telas.
+- **Correção:** a navegação nativa agora usa os mesmos componentes Lucide da Web. As telas Web que importavam `lucide-react` passaram a usar `lucide-react-native`, já compartilhado pelas telas nativas. A navegação mantém tamanhos e disposição adaptados às plataformas.
+- **Validação:** `npm run lint:styles`, `npm run typecheck`, exportações Expo Web/Android e `git diff --check` aprovados. Sem inspeção física em aparelho.
+- **Risco residual:** não houve comparação visual em aparelho Android/iOS.
+
+## Seletor de período da Home Web — 2026-12-18
+
+- **Moderado — apresentação divergente:** o picker Mantine ocupava a tela inteira e quebrava a grade em uma única coluna, além de não abrir no modal usado pelo restante do Lumus.
+- **Correção:** substituído pelo `DateRangePickerField`, construído sobre a composição visual do `DatePickerField` Web: largura de 360 px, cabeçalho, navegação mensal, grade de sete colunas, círculos, cores e rodapé compartilhados. A diferença funcional é a seleção de início e fim; a primeira data fica em rascunho até o intervalo completar, e Cancelar descarta a escolha parcial. Os limites do mês atual permanecem.
+- **Validação:** `npm run typecheck` e `git diff --check` aprovados. `npm run lint:styles` aponta uma alteração pré-existente em `components/mobile/shared/date-picker.native.tsx` (5 estilos inline contra 4 registrados); o calendário Web segue dentro do limite. Captura no navegador não feita.
+- **Risco residual:** conferir o posicionamento do popup em navegador em largura compacta e ampla.
+
+## Compromissos da Home e cores obrigatórias — 2026-12-18
+
+Na Home Web, pagamentos e recebimentos confirmados do ciclo atual aparecem junto ao próximo compromisso pendente de cada modelo. Filtros de período e situação ocupam uma linha com crescimento horizontal em telas amplas e podem quebrar linha em telas compactas; a data fica restrita ao mês atual. As confirmações são derivadas dos modelos já consultados, sem leitura Firebase adicional e sem ação de gravação. Nas listas e calendários Web/Mobile, pendências mantêm laranja para despesas e azul para ganhos; confirmações usam rosa-avermelhado e verde-limão, respectivamente. A Home colore as linhas pela situação e o extrato colore movimentos obrigatórios efetivados pelo tipo, mantendo as cores normais das movimentações comuns. `npm run lint:styles` e `npm run typecheck` aprovados. Captura Web e validação em aparelho não foram feitas nesta alteração.
+
+## Filtros e ações de compromissos no Mobile — 2026-12-18
+
+A Home Mobile agora usa os mesmos filtros de período e situação da Web. O período começa no mês atual, os seletores nativos não permitem datas fora do mês e as três situações aparecem selecionadas inicialmente. Pagar/Receber é exibido apenas para ciclos pendentes com permissão e abre o formulário de despesa ou ganho com os dados do modelo preenchidos; a gravação continua dependendo da confirmação no formulário. Os filtros e a abertura do formulário não consultam novamente os modelos obrigatórios. `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Não houve captura Web ou validação em aparelho.
+
+## Ação compacta de compromissos na Web — 2026-12-18
+
+Os botões Pagar/Receber deixavam uma ação visível em cada linha e aumentavam a altura dos cards. A Home Web agora reutiliza o `MovementDetailCard` compartilhado com BankMovements, incluindo o mesmo fundo Grainient, animação e dimensões fluidas do acordeão. Todas as linhas expandem, inclusive pagamentos e recebimentos efetivados; apenas ciclos pendentes autorizados mostram Pagar/Receber dentro do card. A gravação continua no formulário existente. `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura no navegador.
+
+## Detalhes de compromissos na Home Mobile — 2026-12-18
+
+- **Moderado — interação divergente:** a Web mostrava informações completas em cards expansíveis, enquanto o Mobile mantinha linhas simples e deixava Pagar/Receber exposto em cada item.
+- **Correção:** os itens Mobile agora expandem no mesmo padrão de acordeão, usando o gradiente nativo já usado em BankMovements. Pagos e recebidos mostram os mesmos detalhes; Pagar/Receber fica dentro do card e só aparece em pendências autorizadas. O formulário preexistente mantém a confirmação, sem consulta adicional ao Firebase.
+- **Validação:** `npm run lint:styles`, `npm run typecheck`, `npx expo export --platform android` e `git diff --check` aprovados. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** captura e inspeção em aparelho não realizadas nesta etapa.
+
+## Rótulo de atraso nos compromissos — 2026-12-18
+
+- **Moderado — badge congestionado:** o badge de data também carregava o texto “Atrasado”, deixando o cabeçalho menos contínuo.
+- **Correção:** Web e Mobile agora mantêm somente a data no badge e exibem “Atrasado · Ciclo mensal” no subtítulo, junto da apresentação de pagamentos e recebimentos. O campo Situação dentro do detalhe continua mostrando “Atrasado”. No Mobile, título e valor seguem 15 px, subtítulo 12 px e data 11 px, como em BankMovements.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** inspeção visual em navegador e aparelho não realizada nesta etapa.
+
 ## Início da etapa 05 — 2026-11-10
 
 Na comparação de `6cdf312` com `7eff3db`, o painel adicional de contas na Home foi identificado como divergência do frontend anterior e retirado das variantes Web e mobile; o carrossel permanece. O aviso permanente no topo também foi retirado, preservando a apresentação de erros reais de sessão/contexto. No navegador, a Home foi aberta em 1440×900 e 390×900 com dados sintéticos; o banco apareceu no carrossel e o painel e o aviso permanente não apareceram. Link direto para categoria indisponível retornou à Home. A comparação não homologa os formulários ou a tela de categorias, que permanecem pendentes. A Home ainda mostra seções e estados de módulos não reconstruídos, e o cadastro/consulta de bancos conserva adições da etapa 04 que ainda exigem recuperação visual seletiva. Nenhuma validação Android foi realizada nesta alteração.
