@@ -39,7 +39,7 @@ const WEEKDAY_CELL_HEIGHT = 40;
 const DAY_CELL_HEIGHT = 52;
 
 const getTriggerClassName = (baseClassName: string, isOpen: boolean, isDarkMode: boolean) =>
-	`${baseClassName} ${isOpen ? (isDarkMode ? 'border-yellow-300' : 'border-[#FFE000]') : ''}`.trim();
+	`${baseClassName} ${isOpen ? (isDarkMode ? 'border-yellow-300 web:border-lumus-accent-dark web:ring-lumus-accent-dark' : 'border-[#FFE000] web:ring-lumus-accent') + ' web:ring-2' : ''}`.trim();
 
 const formatDateToBR = (date: Date) => {
 	const day = String(date.getDate()).padStart(2, '0');

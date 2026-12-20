@@ -8,6 +8,83 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Crédito e fatura — 2026-12-19
+
+- Saldo e fatura aberta ocupam cards pareados no Bank Movement; os cards de banco da Home também mostram a fatura da própria conta.
+- Compras e quitações usam a paleta rosa escuro do design system; os gastos obrigatórios marcados no crédito identificam essa modalidade nos cards e no formulário de registro.
+- A fatura respeita o estado de leitura e a preferência de ocultação de valores. Falhas não aparecem como fatura zerada.
+- Typecheck, lint de estilos e exportações Web/Android passaram. A inspeção visual em navegador e Android continua pendente.
+
+## Interação e contraste do filtro de categorias — 2026-12-19
+
+- **Moderado — dropdown preso no Mobile:** o `TagsInput` fica em Expo DOM e não recebe os toques nativos feitos fora do WebView.
+- **Correção:** BankMovements Mobile identifica toques fora dos limites do campo e chama o fechamento/blur exposto pelo Expo DOM. As tags e opções passaram a compartilhar fundo azul-marinho escuro e labels/ícones brancos no Web e no Mobile.
+- **Validação:** `git diff --check` passou. `npm run lint:styles` falha porque `design-system/tokens.ts` contém 124 hexadecimais para uma dívida registrada de 118; `npm run typecheck` encontra 5 erros em `firebase/movements.ts`, fora dos arquivos deste ajuste.
+- **Risco residual:** validar o toque de seleção e o fechamento fora do campo em aparelho Android; não houve inspeção visual nesta sessão.
+
+## Interação dos campos — 2026-12-19
+
+- **Moderado — feedback inconsistente:** hover e foco variavam entre campos Gluestack, Mantine, data, valor e seletores próprios. O inventário cobriu formulários Web/Mobile de movimentações, recorrências, bancos e transferências; Assistente; filtros; perfil Web; e campos de quantidade nos modais de compromissos.
+- **Correção:** um contrato em `design-system/tokens.ts` aplica no Web a transição de borda/anel amarelo ao hover; o foco existente permanece marcado. Inputs, textareas, selects, datas, valores e tags Mantine usam o contrato compartilhado. O hover não é emitido para nativo; os estados nativos de foco, validação, desabilitado e toque preservam seus contratos.
+- **Validação:** `npm run lint:styles`, `npm run typecheck`, `npm run web:export` e `git diff --check` passaram. Sem captura visual no navegador ou inspeção em aparelho.
+- **Risco residual:** revisar hover/foco em navegador com tema claro/escuro e estados inválido/desabilitado; animações nativas não foram alteradas.
+
+## Timelines de despesas e ganhos obrigatórios Web — 2026-12-19
+
+- **Baixo — contorno inconsistente:** os pontos das listas Web de gastos e ganhos obrigatórios ainda usavam a borda branca presente na variante geral da timeline.
+- **Correção:** as duas listas Web usam agora a mesma variante preenchida e sem contorno da Home; cores de situação e apresentações Mobile permanecem iguais.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura visual no navegador.
+- **Risco residual:** conferir visualmente no navegador.
+
+## Filtro de categorias do extrato Mobile — 2026-12-19
+
+- **Moderado — filtros divergentes:** Web aceitava várias categorias no `TagsInput`; Mobile aceitava apenas uma categoria em chips, e o campo Web não destacava no hover.
+- **Correção:** Mobile agora usa o mesmo `TagsInput` Mantine dentro de Expo DOM. Selecionar várias categorias inclui movimentações de qualquer uma delas; limpar a seleção volta a mostrar todas. No Web, o campo destaca borda e anel no hover, seguindo o foco já existente. Chips e opções usam foreground com contraste adequado sobre o amarelo.
+- **Validação:** `npm run lint:styles`, typecheck isolado das telas e do componente e `npx expo export --platform android` passaram. `npm run typecheck` e `npm run web:export` estão bloqueados por JSX malformado em `screens/web/AddRegisterGainScreen.web.tsx:1100`, fora desta alteração. Sem inspeção visual em navegador ou aparelho.
+- **Risco residual:** conferir o tamanho do menu aberto do Expo DOM e o hover no navegador.
+
+## Foreground dos botões preenchidos — 2026-12-19
+
+- **Moderado — conteúdo destoante:** várias ações primárias mostravam label escuro enquanto o ícone correspondente já estava branco, como no download do resumo PDF em BankMovements Web/Mobile.
+- **Correção:** `ButtonText` e `ButtonIcon` da variante primária preenchida agora usam branco; os contratos de submit e os overrides equivalentes em Auth, Perfil, Assistente, relacionamentos, inicialização e controles selecionados foram alinhados nas duas plataformas. Botões neutros, `outline` e `link` preservam as cores próprias.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` nos arquivos deste ajuste passaram. A checagem do worktree todo aponta whitespace no diff de `screens/web/CategoryAnalysisScreen.web.tsx:515`, fora deste ajuste. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** branco sobre `#FACC15` tem contraste aproximado de 1,53:1 no tema claro e sobre `#FDE047`, 1,32:1 no escuro. Conferir a leitura em tela com brilho baixo.
+
+## Campos de escolha de pagamento nas despesas — 2026-12-19
+
+- **Moderado — controles com dimensões diferentes:** Banco/Dinheiro e Débito/Crédito usavam agrupamentos e tamanhos distintos nas variantes Web e Mobile.
+- **Correção:** `PaymentChoiceCard` aplica a mesma borda, largura e alvo mínimo aos dois grupos; selecionar Dinheiro não repete a mensagem sobre vínculo bancário. O aviso de indisponibilidade ao salvar permanece.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` aprovados. Sem captura visual no navegador ou inspeção em aparelho.
+- **Risco residual:** confirmar a composição em navegador e aparelho, especialmente em largura compacta.
+
+## Campos de escolha nos ganhos — 2026-12-19
+
+- **Moderado — grupos de escolha inconsistentes:** Renda variável/Pagamento externo usavam checkboxes, enquanto Recebimento em Banco/Dinheiro usava controles com dimensões diferentes nas telas Web e Mobile.
+- **Correção:** os dois grupos agora usam o `PaymentChoiceCard` compartilhado. O banco aparece abaixo do cartão quando Banco está selecionado; o texto auxiliar de vínculo bancário não aparece em Dinheiro. Estado, `paymentFormats` e `accountId` mantêm as regras existentes.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram. Sem captura visual no navegador ou inspeção em aparelho.
+- **Risco residual:** conferir a quebra dos rótulos em largura compacta.
+
+## Pontos da timeline do extrato Web — 2026-12-19
+
+- **Baixo — contorno destoante:** os pontos do extrato Web tinham uma borda branca que também aparecia na timeline da Home antes do ajuste anterior.
+- **Correção:** o extrato Web reutiliza agora a variante preenchida e sem contorno da Home. A timeline Mobile e as demais timelines não mudaram.
+- **Validação:** `npm run typecheck` e `git diff --check` aprovados. Naquele ajuste, `npm run lint:styles` apontava um valor Tailwind arbitrário em `design-system/transactions.ts`; a atualização dos campos de pagamento removeu esse valor e o lint atual passou. Sem captura visual no navegador.
+- **Risco residual:** conferir visualmente no navegador.
+
+## Ícone de saque na navegação — 2026-12-19
+
+- **Baixo — itens com o mesmo símbolo:** “Registrar saque” e “Gastos obrigatórios” usavam `BanknoteArrowDown`, dificultando distinguir as ações no menu.
+- **Correção:** “Registrar saque” usa `Wallet` na Web e no Mobile; gastos obrigatórios preservam `BanknoteArrowDown`.
+- **Validação:** `npm run lint:styles` e `npm run typecheck` aprovados; exportação Web concluída. O bundle principal Android compilou, mas a exportação terminou com código 137 durante a geração dos bundles Expo DOM. `git diff --check` aprovado.
+- **Risco residual:** sem inspeção visual em navegador ou aparelho; exportação Android completa não concluída.
+
+## Accordions de histórico na Home Mobile — 2026-12-19
+
+- **Moderado — apresentação divergente:** os dois gráficos não tinham tooltip no Mobile; “Últimas movimentações” usava outro cabeçalho, e o gatilho de informação ocupava somente a largura visual do ícone. As três seções também não tinham o mesmo intervalo quando recolhidas ou expandidas. Os títulos da Home ainda recebiam padding à esquerda.
+- **Correção:** os três históricos agora compartilham um cabeçalho Mobile, tooltips com alvo 44×44 e espaçamentos uniformes entre cabeçalhos, conteúdo e seções. Removido o recuo inicial dos títulos na Home Web/Mobile.
+- **Validação:** `npm run lint:styles`, `npm run typecheck`, `npx expo export --platform android`, `npm run web:export` e `git diff --check` aprovados. Sem captura visual ou inspeção em aparelho.
+- **Risco residual:** conferir o resultado em aparelho.
+
 ## Espaço entre chevron e informação — 2026-12-19
 
 - **Moderado — espaçamento horizontal e inferior divergentes:** o gatilho de informação da timeline não aplicava a classe `infoButton`, então a área do ícone tinha apenas sua largura visual; `hitSlop` não participa do layout. O contêiner também não compartilhava o padding inferior dos históricos.

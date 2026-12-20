@@ -12,6 +12,8 @@ A análise reaproveita as leituras paginadas do extrato no contexto escolhido. C
 
 A tela atualiza a análise ao abrir e quando o período muda. A atualização manual permanece disponível pelo gesto de atualizar a lista; o botão “Atualizar análise” foi removido.
 
+Na Web, a rolagem ocupa toda a página, incluindo o cabeçalho; a navegação permanece fora da área rolável. O conteúdo do relatório mantém a largura máxima do layout.
+
 ## Arquivos de apresentação
 
 CategoryAnalysisScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.

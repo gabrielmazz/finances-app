@@ -156,8 +156,12 @@ service cloud.firestore {
     }
     function movementPermission(data, action) {
       let operation = data.get('operation', '');
-      return operation != '' ? (operation == 'cash-withdrawal' ? 'withdrawals' : 'transfers')
+      return operation != '' ? (operation in ['cash-withdrawal','credit-card-payment'] ? 'withdrawals' : 'transfers')
         : data.type + '-' + action;
+    }
+    function maySettleCredit(key) {
+      return mayWriteOwnContext(key) || (isAuthenticated()
+        && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), 'withdrawals'));
     }
     function hasActiveGroupAdmin(id) {
       let grant = authorization();
@@ -275,7 +279,7 @@ service cloud.firestore {
     function validMandatoryTemplate(data) {
       return data.keys().hasOnly(['type','name','valueInCents','categoryId','categorySource','description','dueDay','usesBusinessDays',
           'installmentTotal','installmentTotalValueInCents','installmentStartDate','installmentsCompleted','lastCycle',
-          'lastMovementDate','lastAmountCents','lastInstallments','isActive','revision','updatedBy','updatedAt'])
+          'lastMovementDate','lastAmountCents','lastInstallments','isActive','revision','updatedBy','updatedAt','paymentMethod'])
         && data.type in ['gain','expense'] && isValidName(data)
         && validAmount(data.valueInCents) && data.valueInCents > 0
         && data.description is string && data.description.size() <= 500
@@ -284,6 +288,7 @@ service cloud.firestore {
         && data.usesBusinessDays is bool && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= (data.usesBusinessDays ? 23 : 31)
         && data.isActive is bool && data.revision is int && data.revision >= 0 && data.revision <= 1000000000
         && data.installmentsCompleted is int && data.installmentsCompleted >= 0
+        && (!data.keys().hasAny(['paymentMethod']) || (data.type == 'expense' && data.paymentMethod == 'credit'))
         && validMandatoryInstallments(data)
         && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
     }
@@ -318,6 +323,7 @@ service cloud.firestore {
       let count = movement.installmentCount;
       let completed = before.installmentsCompleted + count;
       return after.lastMovementDate == movement.date && after.lastAmountCents == movement.amountCents
+        && (before.get('paymentMethod','debit') == 'credit' ? movement.get('paymentMethod','') == 'credit' : movement.get('paymentMethod','debit') == 'debit')
         && count is int && count > 0 && after.lastInstallments == count
         && (before.lastCycle == null || cycleNumber(after.lastCycle) >= cycleNumber(before.lastCycle))
         && (before.installmentTotal == null
@@ -339,7 +345,7 @@ service cloud.firestore {
         && (existing ? movement.revision == prior.data.revision + 1 : movement.revision == 0)
         && (movement.status == 'posted'
           ? (!existing || prior.data.status == 'cancelled') && validMandatoryConfirmation(before,after,movement)
-          : existing && prior.data.status == 'posted' && movement.status == 'cancelled'
+            : existing && prior.data.status == 'posted' && movement.status == 'cancelled' && !movement.keys().hasAny(['creditPaymentMovementId'])
             && before.lastCycle == after.lastCycle && before.lastMovementDate == movement.date
             && after.lastMovementDate == null && after.lastAmountCents == null && after.lastInstallments == 0
             && after.installmentsCompleted == before.installmentsCompleted - (before.installmentTotal == null ? 0 : before.lastInstallments));
@@ -360,7 +366,7 @@ service cloud.firestore {
         && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','revision','updatedBy','updatedAt']) && !request.resource.data.isActive
           || request.resource.data.isActive &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','valueInCents','categoryId','categorySource','description',
-              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','revision','updatedBy','updatedAt'])
+              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','paymentMethod','revision','updatedBy','updatedAt'])
             && (resource.data.installmentsCompleted == 0 || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['installmentTotal','installmentTotalValueInCents','installmentStartDate']))
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['categoryId','categorySource'])
               || mandatoryCategory(request.resource.data,key)));
@@ -405,20 +411,23 @@ service cloud.firestore {
     function validMovementExtension(data) {
       let adjusted = data.keys().hasAny(['plannedInstallmentCents','reversalHistory']);
       return adjusted
-        ? data.keys().hasAll(['recurringTemplateId','installmentCount']) && !data.keys().hasAny(['paymentMethod'])
+        ? data.keys().hasAll(['recurringTemplateId','installmentCount'])
+          && (!data.keys().hasAny(['paymentMethod']) || (data.type == 'expense' && data.paymentMethod in ['debit','credit']
+            && (data.paymentMethod != 'credit' || !data.keys().hasAny(['referenceTreatment']))))
           && (!data.keys().hasAny(['reversalHistory']) || resource.data.status == 'cancelled')
         : data.type == 'expense' && data.paymentMethod in ['debit','credit']
-          && !data.keys().hasAny(['operation','recurringTemplateId'])
+          && !data.keys().hasAny(['operation'])
           && (data.paymentMethod != 'credit' || !data.keys().hasAny(['referenceTreatment']));
     }
     function validMovement(data,key) {
-      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory'])
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory','creditPaymentMovementId'])
         && data.keys().hasAll(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','date','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt'])
         && data.schemaVersion == 1 && data.scopeKind in ['personal','group'] && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.type in ['gain','expense'] && validAmount(data.amountCents) && data.amountCents > 0
         && (data.accountId == null ? !data.keys().hasAny(['operation','recurringTemplateId','referenceTreatment','paymentMethod'])
           : data.accountId is string && data.accountId.matches('^[A-Za-z0-9]{20}$'))
         && (!data.keys().hasAny(['paymentMethod','plannedInstallmentCents','reversalHistory']) || validMovementExtension(data))
+        && (!data.keys().hasAny(['creditPaymentMovementId']) || (data.paymentMethod == 'credit' && data.creditPaymentMovementId is string && data.creditPaymentMovementId.matches('^[A-Za-z0-9]{20}$')))
         && data.date is timestamp && data.date >= timestamp.date(1900,1,1) && data.date <= (request.time - duration.value(3,'h')).date() && validOccurrence(data)
         && (!data.keys().hasAny(['referenceTreatment']) || data.referenceTreatment in ['historical','included','after'])
         && data.explanation is string && data.explanation.size() <= 500 && data.explanation.matches('[^\\x00-\\x1F\\x7F]*')
@@ -431,7 +440,7 @@ service cloud.firestore {
     function validBankOperationMovement(data,key) {
       return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId',
           'date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision',
-          'createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId'])
+          'createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId','creditPurchaseId'])
         && data.schemaVersion == 1 && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.accountId is string && data.accountId.matches('^[A-Za-z0-9]{20}$')
         && validAmount(data.amountCents) && data.amountCents > 0
@@ -461,11 +470,46 @@ service cloud.firestore {
         && (!outgoing || (other.amountCents == data.amountCents && other.date == data.date
           && other.explanation == data.explanation && other.get('occurredAt',null) == data.get('occurredAt',null)));
     }
+    function validCreditPaymentPair(data,key,id,settling) {
+      let purchasePath = /databases/$(database)/documents/financialContexts/$(key)/movements/$(data.creditPurchaseId);
+      let before = exists(purchasePath) ? get(purchasePath).data : {};
+      let after = getAfter(purchasePath).data;
+      return data.operation == 'credit-card-payment' && data.type == 'expense'
+        && data.creditPurchaseId is string && data.creditPurchaseId.matches('^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2]))?$')
+        && exists(purchasePath) && before.status == 'posted' && before.get('paymentMethod','') == 'credit'
+        && before.accountId == data.accountId && before.amountCents == data.amountCents
+        && after.status == 'posted'
+        && (settling
+          ? !before.keys().hasAny(['creditPaymentMovementId']) && after.creditPaymentMovementId == id
+          : before.get('creditPaymentMovementId','') == id && !after.keys().hasAny(['creditPaymentMovementId']));
+    }
+    function validMandatoryCreditPurchase(data,id) {
+      return data.get('isFromMandatory',false) == true && data.recurringTemplateId is string
+        && data.recurringTemplateId.matches('^[A-Za-z0-9]{20}$') && data.installmentCount is int
+        && data.installmentCount > 0 && data.installmentCount <= 360 && data.paymentMethod == 'credit'
+        && data.date is timestamp && id == data.recurringTemplateId + '-' + cycleKey(data.date);
+    }
+    function validCreditPurchaseLinkUpdate(before,after,key,movementId) {
+      let paymentId = after.get('creditPaymentMovementId',before.get('creditPaymentMovementId',''));
+      let paymentPath = /databases/$(database)/documents/financialContexts/$(key)/movements/$(paymentId);
+      let paymentBefore = exists(paymentPath) ? get(paymentPath).data : {};
+      let paymentAfter = getAfter(paymentPath).data;
+      return before.status == 'posted' && after.status == 'posted' && before.get('paymentMethod','') == 'credit'
+        && before.accountId == after.accountId && before.amountCents == after.amountCents
+        && paymentId is string && paymentId.matches('^[A-Za-z0-9]{20}$')
+        && paymentAfter.operation == 'credit-card-payment' && paymentAfter.creditPurchaseId == movementId
+        && paymentAfter.accountId == before.accountId && paymentAfter.amountCents == before.amountCents
+        && (before.keys().hasAny(['creditPaymentMovementId'])
+          ? before.creditPaymentMovementId == paymentId && !after.keys().hasAny(['creditPaymentMovementId'])
+            && exists(paymentPath) && paymentBefore.status == 'posted' && paymentAfter.status == 'cancelled'
+          : !exists(paymentPath) && after.creditPaymentMovementId == paymentId && paymentAfter.status == 'posted');
+    }
     function validMovementOperation(data,key,id) {
       return !data.keys().hasAny(['operation'])
         ? (data.keys().hasAny(['recurringTemplateId','installmentCount'])
           ? linkedMandatoryMovement(data,key,id) : id.matches('^[A-Za-z0-9]{20}$') && movementCategory(data,key))
         : data.operation == 'cash-withdrawal' ? id.matches('^[A-Za-z0-9]{20}$') && data.type == 'expense' && !data.keys().hasAny(['transferId'])
+        : data.operation == 'credit-card-payment' ? id.matches('^[A-Za-z0-9]{20}$') && validCreditPaymentPair(data,key,id,true)
         : data.operation in ['transfer-in','transfer-out'] && validTransferPair(data,key,id,data.operation == 'transfer-out',true);
     }
     function categoryMatchesMovement(category,data) {
@@ -526,7 +570,7 @@ service cloud.firestore {
           : !data.keys().hasAny(['referenceTreatment']) && data.date >= account.openingDate.date())));
     }
     function readableMovementAccount(key,data) {
-      return data.accountId == null || readableMovementBank(key,data);
+      return data.get('accountId',null) == null || readableMovementBank(key,data);
     }
     function readableMovementBank(key,data) {
       let account = get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
@@ -607,7 +651,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && validMovementOperation(request.resource.data,key,id) && validMovementBankCreate(key,request.resource.data,id);
-      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId']) && mayWriteMovement(key,resource.data,'manage') && validMovementAccountDate(key,request.resource.data)
+      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId','creditPaymentMovementId']) && mayWriteMovement(key,resource.data,'manage') && validMovementAccountDate(key,request.resource.data)
         && unusedHistoricalIdForUpdate(key,resource.data,request.resource.data,id)
         && validMovement(request.resource.data,key) && resource.data.status == 'posted'
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
@@ -620,16 +664,23 @@ service cloud.firestore {
         && (resource.data.accountId == null || accountChangedForMovement(key,resource.data.accountId,id))
         && (request.resource.data.accountId == null || request.resource.data.accountId == resource.data.accountId
           || accountChangedForMovement(key,request.resource.data.accountId,id));
+      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId','historicalSourcePath'])
+        && maySettleCredit(key)
+        && request.resource.data.status == 'posted' && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditPaymentMovementId','revision','updatedBy','updatedAt'])
+        && validCreditPurchaseLinkUpdate(resource.data,request.resource.data,key,id);
       allow update: if resource.data.keys().hasAny(['operation']) && !resource.data.keys().hasAny(['historicalSourcePath'])
         && mayWriteMovement(key,resource.data,'manage') && resource.data.status == 'posted' && request.resource.data.status == 'cancelled'
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.revision <= 1000000000
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
         && (resource.data.operation == 'cash-withdrawal' ||
+          (resource.data.operation == 'credit-card-payment' && validCreditPaymentPair(request.resource.data,key,id,false)) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
         && validMovementAccountDate(key,resource.data) && accountChangedForMovement(key,resource.data.accountId,id);
-      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath'])
+      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath','creditPaymentMovementId'])
         && isAuthenticated()
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.revision <= 1000000000
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
@@ -638,9 +689,15 @@ service cloud.firestore {
           ? request.resource.data.status == 'cancelled' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
           : resource.data.status == 'cancelled' && request.resource.data.status == 'posted'
             && validMovement(request.resource.data,key) && preservesMandatoryReversal(resource.data,request.resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt','name','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','installmentCount','plannedInstallmentCents','reversalHistory'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt','name','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','paymentMethod','installmentCount','plannedInstallmentCents','reversalHistory'])
             && validMovementAccountDate(key,request.resource.data)) && unusedHistoricalId(key,request.resource.data,id)
         && accountChangedForMovement(key,request.resource.data.accountId,id);
+      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath'])
+        && maySettleCredit(key) && validMandatoryCreditPurchase(request.resource.data,id)
+        && request.resource.data.status == 'posted' && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditPaymentMovementId','revision','updatedBy','updatedAt'])
+        && validCreditPurchaseLinkUpdate(resource.data,request.resource.data,key,id);
     }
     match /financialContexts/{key}/bankAccounts/{id} {
       // Namespace authority comes from the path; missing-document reads are scoped too.

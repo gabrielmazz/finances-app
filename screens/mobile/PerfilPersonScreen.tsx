@@ -111,7 +111,7 @@ export default function PerfilPersonScreen() {
 									</View>
 									<View className="gap-3">
 										<Button onPress={() => void save()} isDisabled={state.saving || !state.dirty} accessibilityState={{ busy: state.saving }} className={cn(ui.primaryButton, 'min-h-12')}>
-											<ButtonText className="font-bold text-lumus-on-accent">{state.saving ? 'Salvando…' : 'Salvar alterações'}</ButtonText>
+											<ButtonText className="font-bold text-white">{state.saving ? 'Salvando…' : 'Salvar alterações'}</ButtonText>
 										</Button>
 										{state.dirty && <Button onPress={state.reset} isDisabled={state.saving} className={cn(ui.secondaryButton, 'min-h-12')}><ButtonText className={ui.body}>Descartar alterações</ButtonText></Button>}
 									</View>

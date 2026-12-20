@@ -53,7 +53,7 @@ import MandatoryExpensePaymentBulletChart from '@/components/uiverse/recurring/m
 import MandatoryExpensesRadarChart from '@/components/uiverse/recurring/mandatory-expenses-radar-chart';
 import MandatoryExpensesScatterChart from '@/components/uiverse/recurring/mandatory-expenses-scatter-chart';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
-import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -960,7 +960,7 @@ setPendingAction(null);
 														return (
 															<View key={gain.id} className={webStyles.timelineRow}>
 																<View className={webStyles.timelineRail}>
-																	<View className={webStyles.timelineDot} style={{ backgroundColor: tone.accentColor }} />
+																<View className={webStyles.timelineDotRecent} style={{ backgroundColor: tone.accentColor }} />
 																	{index < gains.length - 1 ? (
 																		<View className={webStyles.timelineLine} style={{ backgroundColor: tone.lineColor }} />
 																	) : null}
@@ -1168,7 +1168,7 @@ setPendingAction(null);
 										onChangeText={value => setReceiptInstallmentCount(value.replace(/\D/g, '').slice(0, 3))}
 										keyboardType="number-pad"
 										accessibilityLabel="Quantidade de parcelas a receber"
-										className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										className={`${LUMUS_FORM_CLASS_NAMES.input} text-base`}
 									/>
 									<Text className={helperText}>
 										{selectedReceiptInstallments > 0

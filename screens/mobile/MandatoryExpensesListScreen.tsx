@@ -48,7 +48,7 @@ formatMandatoryInstallmentDateLabel
 // Importação do SVG
 import DateCalendar,{ DateCalendarItem } from '@/components/uiverse/recurring/date-calendar';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
-import { getLumusMandatoryMovementTone,LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -70,6 +70,7 @@ type PendingExpenseAction =
 	| { type: 'reclaim'; expense: MandatoryExpenseItem };
 
 type MandatoryExpenseItem = DateCalendarItem & {
+	paymentMethod?: 'debit' | 'credit';
 
 	usesBusinessDays?: boolean;
 	resolvedDueDate?: Date | null;
@@ -425,6 +426,7 @@ setPendingAction(null);
 				templateMandatoryExpenseId: item.id,
 				templateMandatoryExpenseInstallmentsCount: String(installments),
 				templateMandatoryExpenseSettlement: type === 'settle' ? '1' : undefined,
+				templateMandatoryExpensePaymentMethod: item.paymentMethod === 'credit' ? 'credit' : 'debit',
 				templateTagName: tag?.name ? encodeURIComponent(tag.name) : undefined,
 				templateTagIconFamily: tag?.iconFamily ? encodeURIComponent(tag.iconFamily) : undefined,
 				templateTagIconName: tag?.iconName ? encodeURIComponent(tag.iconName) : undefined,
@@ -1002,6 +1004,9 @@ setPendingAction(null);
 																				>
 																					{tagMetadata?.name ?? tagsMap[expense.tagId] ?? 'Tag não encontrada'}
 																				</Text>
+															{expense.paymentMethod === 'credit' ? (
+																<Text numberOfLines={1} className="mt-0.5 text-xs font-bold leading-4 text-lumus-adjustment-light dark:text-lumus-adjustment-dark">Pagamento no crédito</Text>
+															) : null}
 																				{expense.installmentLabel ? (
 																					<Text
 																						numberOfLines={1}
@@ -1122,6 +1127,7 @@ setPendingAction(null);
 																			>
 																	{[
 																		{ label: 'Tipo', value: 'Gasto obrigatório' },
+													{ label: 'Pagamento', value: expense.paymentMethod === 'credit' ? 'Crédito' : 'Débito' },
 																		{ label: 'Vencimento', value: formatConfiguredMonthlyDueLabel(expense.dueDay, expense.usesBusinessDays) },
 																		{ label: 'Neste mês', value: formatExpenseResolvedDateLabel(expense) },
 																		{ label: 'Tag', value: tagMetadata?.name ?? tagsMap[expense.tagId] ?? 'Sem tag' },

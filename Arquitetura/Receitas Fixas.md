@@ -22,7 +22,7 @@ O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o
 
 AddMandatoryGainsScreen / MandatoryGainsListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
 
-Ganhos obrigatórios pendentes mantêm o acento azul nos valores, cartões e calendário, em Web e Mobile. Após o recebimento confirmado, o estado usa verde-limão. O extrato mantém essa identidade quando consegue vincular uma movimentação ao ciclo confirmado. Ganhos comuns preservam a cor normal de receita. Ver [[Despesas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
+Ganhos obrigatórios pendentes mantêm o acento azul nos valores, cartões e calendário, em Web e Mobile. Após o recebimento confirmado, o estado usa verde-limão. Na Web, os pontos da timeline são preenchidos e sem contorno branco, no padrão da Home. O extrato mantém a identidade de cor quando consegue vincular uma movimentação ao ciclo confirmado. Ganhos comuns preservam a cor normal de receita. Ver [[Despesas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
 
 Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 

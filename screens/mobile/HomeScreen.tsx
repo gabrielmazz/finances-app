@@ -2,6 +2,7 @@ import HomeActivityHeatmap from '@/components/uiverse/dashboard/home-activity-he
 import HomeExpenseLineChart from '@/components/uiverse/dashboard/home-expense-line-chart';
 import { formatCents } from '@/domain/money';
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
+import { LUMUS_CREDIT_MOVEMENT_TONE } from '@/design-system/tokens';
 import React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -17,6 +18,7 @@ type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BankMovementsScreen from './BankMovementsScreen';
+import HomeAccordionHeader from '@/components/mobile/dashboard/home-accordion-header';
 
 import { useSharedValue } from 'react-native-reanimated';
 import Carousel,{ Pagination,type ICarouselInstance } from 'react-native-reanimated-carousel';
@@ -364,6 +366,34 @@ export default function HomeScreen() {
 		skeletonHighlightColor,
 		webDashboardClassNames,
 	} = useScreenStyles();
+	const renderInfoTip = (label: string, content: string) => (
+		<Popover
+			placement="bottom"
+			size="md"
+			offset={0}
+			shouldFlip
+			focusScope={false}
+			trapFocus={false}
+			trigger={triggerProps => (
+				<Pressable
+					{...triggerProps}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel={label}
+					className={webDashboardClassNames.infoButton}
+				>
+					<Info size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+				</Pressable>
+			)}
+		>
+			<PopoverBackdrop className="bg-transparent" />
+			<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
+				<PopoverBody className="px-3 py-3">
+					<Text className={`${bodyText} text-xs leading-5`}>{content}</Text>
+				</PopoverBody>
+			</PopoverContent>
+		</Popover>
+	);
 
 	const [isMonthlyBalanceModalOpen, setIsMonthlyBalanceModalOpen] = React.useState(false);
 	const [dismissedMonthlyBalancePromptKey, setDismissedMonthlyBalancePromptKey] = React.useState<string | null>(null);
@@ -811,7 +841,7 @@ export default function HomeScreen() {
 										setBankOverviewWidth(current => (current === nextWidth ? current : nextWidth));
 									}}
 								>
-								<VStack className="px-2 pb-3">
+								<VStack className="pr-2 pb-3">
 									<HStack className="gap-1 items-center">
 										<Heading
 											className={webDashboardClassNames.sectionHeadingText}
@@ -951,6 +981,19 @@ export default function HomeScreen() {
 																				{monthlyExpenseInCents === null ? 'Indisponível' : formatCurrencyBRL(monthlyExpenseInCents)}
 																			</Text>
 																		</VStack>
+												{item.kind !== 'cash' ? (
+													<VStack className="flex-1 gap-1 items-center">
+														<Text className="text-xs uppercase tracking-wide" style={{ color: cardPalette.textSecondary }}>Fatura</Text>
+														<Text className="font-semibold" style={{ color: LUMUS_CREDIT_MOVEMENT_TONE.accentColor }}>
+															{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
+																? 'Indisponível' : formatCurrencyBRL(item.creditOutstandingInCents)}
+														</Text>
+										<Text className="text-xs" style={{ color: cardPalette.textSecondary }}>
+											{item.creditPurchaseCount === null || item.creditPurchaseCount === undefined
+												? 'Indisponível' : shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : `${item.creditPurchaseCount} ${item.creditPurchaseCount === 1 ? 'compra em aberto' : 'compras em aberto'}`}
+										</Text>
+													</VStack>
+												) : null}
 
 																		<VStack className="flex-1 gap-1 items-end">
 																			<Text
@@ -1003,7 +1046,7 @@ export default function HomeScreen() {
 									className="mb-6"
 									style={isDesktopWeb ? { flex: 1, minWidth: 0, marginTop: 16 } : undefined}
 								>
-								<VStack className="px-2 pb-3">
+								<VStack className="pr-2 pb-3">
 									<HStack className="gap-1 items-center">
 										<Heading
 											className={webDashboardClassNames.sectionHeadingText}
@@ -1299,7 +1342,7 @@ export default function HomeScreen() {
 							</View>
 
 							<VStack className="w-full py-4">
-								<VStack className="px-2 pb-3">
+								<VStack className="pr-2 pb-3">
 									<Heading
 										accessibilityRole="header"
 										className={webDashboardClassNames.sectionHeadingText}
@@ -1479,23 +1522,18 @@ export default function HomeScreen() {
 
 							<VStack className="gap-4 py-4">
 								<VStack className="gap-2">
-									<Pressable
-									className="min-h-touch w-full flex-row items-center justify-between rounded-control px-2 lumus-focus"
-									accessibilityRole="button"
-									accessibilityState={{ expanded: isExpenseHistoryExpanded }}
-									onPress={() => {
-										if (!isExpenseHistoryExpanded) requestHistory();
-										setIsExpenseHistoryExpanded(value => !value);
-									}}
-								>
-																<Heading
-																	className={webDashboardClassNames.sectionHeadingText}
-																	size="lg"
-																>
-																	Gastos por dia
-																</Heading>
-									<Icon as={isExpenseHistoryExpanded ? ChevronUpIcon : ChevronDownIcon} className={helperText} />
-								</Pressable>
+									<HomeAccordionHeader
+										title="Gastos por dia"
+										expanded={isExpenseHistoryExpanded}
+										onPress={() => {
+											if (!isExpenseHistoryExpanded) requestHistory();
+											setIsExpenseHistoryExpanded(value => !value);
+										}}
+										infoTip={renderInfoTip(
+											'Informações sobre gastos por dia',
+											'Cada linha representa um dos últimos três meses. Os pontos aparecem somente nos dias que tiveram gastos.',
+										)}
+									/>
 								{isExpenseHistoryExpanded ? (overview.historyLoading ? <Text accessibilityLiveRegion="polite">Carregando gastos…</Text>
 									: overview.historyError ? <Text accessibilityRole="alert" className="text-lumus-error">{overview.historyError}</Text>
 									: overview.data.expenseHistoryLastThreeMonths.some(month => month.totalExpensesInCents > 0) ? (
@@ -1505,23 +1543,18 @@ export default function HomeScreen() {
 								</VStack>
 
 								<VStack className="gap-2">
-									<Pressable
-									className="min-h-touch w-full flex-row items-center justify-between rounded-control px-2 lumus-focus"
-									accessibilityRole="button"
-									accessibilityState={{ expanded: isActivityHistoryExpanded }}
-									onPress={() => {
-										if (!isActivityHistoryExpanded) requestHistory();
-										setIsActivityHistoryExpanded(value => !value);
-									}}
-								>
-																<Heading
-																	className={webDashboardClassNames.sectionHeadingText}
-																	size="lg"
-																>
-																	Atividade no ano
-																</Heading>
-									<Icon as={isActivityHistoryExpanded ? ChevronUpIcon : ChevronDownIcon} className={helperText} />
-								</Pressable>
+									<HomeAccordionHeader
+										title="Atividade no ano"
+										expanded={isActivityHistoryExpanded}
+										onPress={() => {
+											if (!isActivityHistoryExpanded) requestHistory();
+											setIsActivityHistoryExpanded(value => !value);
+										}}
+										infoTip={renderInfoTip(
+											'Informações sobre atividade no ano',
+											'Cada bloco representa um dia. A intensidade mostra quantos lançamentos financeiros confirmados foram feitos nele.',
+										)}
+									/>
 								{isActivityHistoryExpanded ? (overview.historyLoading ? <Text accessibilityLiveRegion="polite">Carregando atividades…</Text>
 									: overview.historyError ? <Text accessibilityRole="alert" className="text-lumus-error">{overview.historyError}</Text>
 									: overview.data.activityHeatmap.totalActions > 0 ? (
@@ -1529,7 +1562,6 @@ export default function HomeScreen() {
 											endDate={overview.data.activityHeatmap.endDate} isDarkMode={isDarkMode} dom={{ matchContents: true }} />
 									) : <Text>Nenhuma atividade registrada neste ano.</Text>) : null}
 								</VStack>
-							</VStack>
 
 							<BankMovementsScreen
 								recentMovements={{
@@ -1542,6 +1574,7 @@ export default function HomeScreen() {
 									reload,
 								}}
 							/>
+							</VStack>
 						</ScrollView>
 
 						<View

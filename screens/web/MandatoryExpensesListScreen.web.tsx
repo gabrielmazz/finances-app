@@ -53,7 +53,7 @@ import MandatoryExpensePaymentBulletChart from '@/components/uiverse/recurring/m
 import MandatoryExpensesRadarChart from '@/components/uiverse/recurring/mandatory-expenses-radar-chart';
 import MandatoryExpensesScatterChart from '@/components/uiverse/recurring/mandatory-expenses-scatter-chart';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
-import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -75,6 +75,7 @@ type PendingExpenseAction =
 	| { type: 'reclaim'; expense: MandatoryExpenseItem };
 
 type MandatoryExpenseItem = DateCalendarItem & {
+	paymentMethod?: 'debit' | 'credit';
 
 	usesBusinessDays?: boolean;
 	resolvedDueDate?: Date | null;
@@ -470,6 +471,7 @@ setPendingAction(null);
 				templateMandatoryExpenseId: item.id,
 				templateMandatoryExpenseInstallmentsCount: String(installments),
 				templateMandatoryExpenseSettlement: type === 'settle' ? '1' : undefined,
+				templateMandatoryExpensePaymentMethod: item.paymentMethod === 'credit' ? 'credit' : 'debit',
 				templateTagName: tag?.name ? encodeURIComponent(tag.name) : undefined,
 				templateTagIconFamily: tag?.iconFamily ? encodeURIComponent(tag.iconFamily) : undefined,
 				templateTagIconName: tag?.iconName ? encodeURIComponent(tag.iconName) : undefined,
@@ -1038,7 +1040,7 @@ setPendingAction(null);
 															<View key={expense.id} className={webStyles.timelineRow}>
 																<View className={webStyles.timelineRail}>
 																	<View
-																		className={webStyles.timelineDot}
+																		className={webStyles.timelineDotRecent}
 																		style={{ backgroundColor: tone.accentColor }}
 																	/>
 																	{index < expenses.length - 1 ? (
@@ -1095,6 +1097,9 @@ setPendingAction(null);
 																						{expense.installmentLabel}
 																					</RNText>
 																				) : null}
+																{expense.paymentMethod === 'credit' ? (
+																	<RNText numberOfLines={1} className="mt-0.5 text-xs font-bold leading-4 text-lumus-adjustment-light dark:text-lumus-adjustment-dark">Pagamento no crédito</RNText>
+																) : null}
 																			</View>
 																		</View>
 
@@ -1168,6 +1173,7 @@ setPendingAction(null);
 																					<View className={webStyles.detailGrid}>
 																						{[
 																							{ label: 'Tipo', value: 'Gasto obrigatório' },
+													{ label: 'Pagamento', value: expense.paymentMethod === 'credit' ? 'Crédito' : 'Débito' },
 																							{ label: 'Vencimento', value: formatConfiguredMonthlyDueLabel(expense.dueDay, expense.usesBusinessDays) },
 																							{ label: 'Neste mês', value: formatExpenseResolvedDateLabel(expense) },
 																							{ label: 'Tag', value: tagLabel },
@@ -1307,7 +1313,7 @@ setPendingAction(null);
 										onChangeText={value => setSettlementInstallmentCount(value.replace(/\D/g, '').slice(0, 3))}
 										keyboardType="number-pad"
 										accessibilityLabel="Quantidade de parcelas a quitar"
-										className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										className={`${LUMUS_FORM_CLASS_NAMES.input} text-base`}
 									/>
 									<Text className={helperText}>
 										{selectedSettlementInstallments > 0

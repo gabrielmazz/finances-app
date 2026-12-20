@@ -1,11 +1,11 @@
-import { collection, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type QueryConstraint, type DocumentReference } from 'firebase/firestore';
+import { collection, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type QueryConstraint, type DocumentReference, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
 import { bankContextKey, readBank, requireBankEnvironment, requireBankReadEnvironment, usesCanonicalRead } from './banks';
 import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './config';
 import { measureRead } from './diagnostics';
 import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
-import { ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
+import { ownBankScope, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
 import { validCents } from '../domain/money';
 import { civilDateKey, financialDateKey, financialDayStart, financialTime, toFinancialCivilDate } from '../utils/financialCivilDate';
 import { isTagVisibleInRegularUsageList } from '../utils/tagUsage';
@@ -59,10 +59,17 @@ function parseLedgerEntry(id: string, data: Record<string, any>, scope: BankScop
     ...(time ? { time } : {}), ...(data.referenceTreatment !== undefined ? { referenceTreatment: data.referenceTreatment } : {}),
     explanation: data.explanation, paymentFormats: data.paymentFormats };
   const metadata = { id, status: data.status, revision: data.revision };
-  if (data.operation === undefined) return { ...metadata, ...validateMovement({ ...common, categoryId: data.categoryId, categorySource: data.categorySource, paymentMethod: data.paymentMethod, ...(data.isFromMandatory === true ? { isFromMandatory: true } : {}) }, latest) };
+  if (data.operation === undefined) {
+    const movement = validateMovement({ ...common, categoryId: data.categoryId, categorySource: data.categorySource, paymentMethod: data.paymentMethod, ...(data.isFromMandatory === true ? { isFromMandatory: true } : {}) }, latest);
+    const paymentId = data.creditPaymentMovementId;
+    if (paymentId !== undefined && (!/^[A-Za-z0-9]{20}$/.test(paymentId) || movement.paymentMethod !== 'credit')) throw Error('movements/incompatible');
+    return { ...metadata, ...movement, ...(paymentId ? { creditPaymentMovementId: paymentId } : {}) };
+  }
   const operation: unknown = data.operation;
   const bankOperation = { ...common, ...validateBankOperation(common, latest) };
   if (operation === 'cash-withdrawal' && data.type === 'expense') return { ...metadata, ...bankOperation, operation };
+  if (operation === 'credit-card-payment' && data.type === 'expense' && /^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2]))?$/.test(data.creditPurchaseId))
+    return { ...metadata, ...bankOperation, operation, creditPurchaseId: data.creditPurchaseId };
   if ((operation === 'transfer-out' || operation === 'transfer-in') && data.type === (operation === 'transfer-out' ? 'expense' : 'gain') && /^[A-Za-z0-9]{20}$/.test(data.transferId)) {
     return { ...metadata, ...bankOperation, operation, transferId: data.transferId,
       ...(data.counterpartyOwnerId ? { counterpartyOwnerId: data.counterpartyOwnerId } : {}) };
@@ -84,6 +91,7 @@ async function checkCategory(client: AccountClient, scope: BankScope, value: Mov
 
 function matchesPostedInput(entry: LedgerEntry, expected: LedgerInput) {
   const { id, status, revision, ...current } = entry;
+  if (!('operation' in current) && 'creditPaymentMovementId' in current && !('creditPaymentMovementId' in expected)) delete current.creditPaymentMovementId;
   if (expected.referenceTreatment === undefined) delete current.referenceTreatment;
   return status === 'posted' && Object.keys(current).length === Object.keys(expected).length
     && Object.entries(current).every(([key, value]) => JSON.stringify(value) === JSON.stringify(Reflect.get(expected, key)));
@@ -171,6 +179,40 @@ export async function readMovement(client: AccountClient, scope: BankScope, id: 
   if (!snap.exists()) throw Error('movements/not-found');
   return parseMovement(snap.id, snap.data(), scope);
 }
+export type CreditCardInvoiceSummary = { amountInCents: number; purchaseCount: number };
+
+export async function readCreditCardOutstandingByAccount(client: AccountClient, workspace: BankScope): Promise<Record<string, CreditCardInvoiceSummary>> {
+  requireBankReadEnvironment(client, workspace);
+  if (workspace.owners) {
+    const scopes = [ownBankScope(workspace), ...workspace.owners.map(owner => ownerBankScope(workspace, owner.id))];
+    const results = await Promise.all(scopes.map(scope => readCreditCardOutstandingByAccount(client, scope)));
+    const totals: Record<string, CreditCardInvoiceSummary> = {};
+    results.forEach((result, index) => Object.entries(result).forEach(([accountId, cents]) => {
+      const id = index === 0 ? accountId : scopedRecordId(scopes[index].id, accountId);
+      totals[id] = cents;
+    }));
+    return totals;
+  }
+  const totals: Record<string, CreditCardInvoiceSummary> = {};
+  let cursor: QueryDocumentSnapshot | null = null;
+  for (;;) {
+    const constraints: QueryConstraint[] = [where('paymentMethod', '==', 'credit'), orderBy(documentId()), limit(MAX_PAGE_SIZE)];
+    const page: QuerySnapshot = await getDocsFromServer(query(movements(client, workspace), ...constraints, ...(cursor ? [startAfter(cursor)] : [])));
+    requireBankReadEnvironment(client, workspace);
+    for (const item of page.docs) {
+      if (item.data().status !== 'posted') continue;
+      const entry = parseLedgerEntry(item.id, item.data(), workspace);
+      if ('operation' in entry || entry.paymentMethod !== 'credit' || entry.creditPaymentMovementId || !entry.accountId) continue;
+      const summary = totals[entry.accountId] ?? { amountInCents: 0, purchaseCount: 0 };
+      const next = summary.amountInCents + entry.amountCents;
+      if (!validCents(next)) throw Error('movements/amount-limit');
+      totals[entry.accountId] = { amountInCents: next, purchaseCount: summary.purchaseCount + 1 };
+    }
+    if (page.size < MAX_PAGE_SIZE) break;
+    cursor = page.docs[page.docs.length - 1];
+  }
+  return totals;
+}
 type TimelinePosition = { date: Timestamp; id: string };
 type MovementOrder = { day: number; createdAt?: Timestamp; id: string; source?: string };
 const MAX_PAGE_SIZE = 20;
@@ -242,7 +284,7 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
   requireBankEnvironment(client, scope);
   requireLinkedPermission(scope, `${input.type}-cycle-confirm`);
   const value = validateMovement({ ...input, isFromMandatory: true });
-  if (!value.accountId || value.paymentMethod) throw Error('movements/invalid-format');
+  if (!value.accountId) throw Error('movements/invalid-format');
   const cycle = getCycleKeyFromDate(civilDate(value.date)), id = templateId + '-' + cycle;
   const template = mandatoryRef(client, scope, templateId), ref = movementRef(client, scope, id), bank = accountRef(client, scope, value.accountId);
   await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
@@ -255,6 +297,7 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
     if (!plan.exists()) throw Error('mandatory/not-found');
     const current = parseMandatory(templateId, plan.data());
     if (!current.isActive || (current.lastCycle && cycle < current.lastCycle)) throw Error('mandatory/cycle-unavailable');
+    if ((current.paymentMethod === 'credit') !== (value.paymentMethod === 'credit')) throw Error('mandatory/payment-method-conflict');
     const planned = mandatoryAmount(current, installments);
     if (value.type !== current.type || value.name !== current.name || value.categoryId !== current.categoryId || value.categorySource !== current.categorySource ||
         (expectedCents !== undefined && expectedCents !== planned) ||
@@ -297,6 +340,7 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
     const current = parseMandatory(templateId, plan.data()), movement = parseMovement(id, old.data(), scope);
     requireLinkedPermission(scope, `${current.type}-cycle-reverse`);
     if (movement.status === 'cancelled') return;
+    if (movement.creditPaymentMovementId) throw Error('movements/credit-payment-first');
     if (!current.isActive || current.lastCycle !== cycle || old.data().recurringTemplateId !== templateId) throw Error('mandatory/cycle-unavailable');
     if (current.revision !== expectedRevision) throw Error('mandatory/conflict');
     if (!movement.accountId) throw Error('movements/invalid-account');
@@ -322,6 +366,54 @@ export async function createCashWithdrawal(client: AccountClient, scope: BankSco
   const value: BankLedgerInput = { ...validateBankOperation(input), name: 'Saque em dinheiro', type: 'expense', paymentFormats: [], operation: 'cash-withdrawal' };
   await createLedgerEntries(client, scope, [{ id, value }]);
   return id;
+}
+
+export async function payCreditPurchase(client: AccountClient, scope: BankScope, id: string, creditPurchaseId: string, input: BankOperationInput) {
+  requireBankEnvironment(client, scope);
+  requireLinkedPermission(scope, 'withdrawals');
+  if (!/^[A-Za-z0-9]{20}$/.test(id)) throw Error('movements/invalid-id');
+  const value = validateBankOperation(input);
+  const purchaseRef = movementRef(client, scope, creditPurchaseId), paymentRef = movementRef(client, scope, id);
+  const effectiveId = await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
+    const [purchaseSnap, paymentSnap] = await Promise.all([tx.get(purchaseRef), tx.get(paymentRef)]);
+    requireBankEnvironment(client, scope);
+    if (!purchaseSnap.exists() || purchaseSnap.data().historicalSourcePath) throw Error('movements/not-found');
+    const purchase = parseMovement(purchaseSnap.id, purchaseSnap.data(), scope);
+    if (purchase.paymentMethod !== 'credit' || purchase.status !== 'posted') throw Error('movements/invalid-credit-purchase');
+    if (purchase.creditPaymentMovementId) {
+      const linkedRef = movementRef(client, scope, purchase.creditPaymentMovementId);
+      const linkedSnap = id === purchase.creditPaymentMovementId ? paymentSnap : await tx.get(linkedRef);
+      if (!linkedSnap.exists()) throw Error('movements/incomplete-operation');
+      const linked = parseLedgerEntry(linkedSnap.id, linkedSnap.data(), scope);
+      if (!('operation' in linked) || linked.operation !== 'credit-card-payment' || linked.creditPurchaseId !== creditPurchaseId ||
+        linked.status !== 'posted' || linked.accountId !== purchase.accountId || linked.amountCents !== purchase.amountCents) throw Error('movements/incomplete-operation');
+      return linked.id;
+    }
+    if (paymentSnap.exists()) throw Error('movements/operation-conflict');
+    if (!purchase.accountId || value.accountId !== purchase.accountId || value.amountCents !== purchase.amountCents)
+      throw Error('movements/invalid-credit-purchase');
+    const bank = accountRef(client, scope, value.accountId), accountSnap = await tx.get(bank);
+    requireBankEnvironment(client, scope);
+    if (!accountSnap.exists()) throw Error('movements/invalid-account');
+    const accountData = accountSnap.data(), account = parseBank(accountSnap.id, 'new', accountData, scope);
+    if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
+    const referenceTreatment = account.referenceAt && value.time && movementDate(value.date).getTime() === financialDateKey(account.referenceAt) &&
+      movementInstant(value.date, value.time).getTime() > account.referenceAt.getTime() ? 'after' as const : value.referenceTreatment;
+    const operation: BankLedgerInput = { ...value, ...(referenceTreatment ? { referenceTreatment } : {}), name: 'Pagamento de compra no crédito', type: 'expense', paymentFormats: [],
+      operation: 'credit-card-payment', creditPurchaseId };
+    const reconciled = reconcileMovement(account, operation);
+    const posted = { ...reconciled, status: 'posted' as const };
+    const effect = movementEffect(posted, account.id), balance = account.balanceInCents + effect;
+    if (!validCents(balance)) throw Error('movements/amount-limit');
+    if (balance < 0) throw Error('movements/insufficient-balance');
+    observe(account.id, accountData.balanceRevision ?? 0);
+    tx.update(bank, { balanceCents: balance, balanceRevision: (accountData.balanceRevision ?? 0) + 1, lastMovementId: id });
+    tx.update(purchaseRef, { creditPaymentMovementId: id, revision: purchase.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+    tx.set(paymentRef, { schemaVersion: 1, scopeKind: scope.kind, scopeId: scope.id, ...ledgerFields(reconciled), status: 'posted', revision: 0,
+      createdBy: scope.uid, updatedBy: scope.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return id;
+  }));
+  return effectiveId;
 }
 
 export async function createBankTransfer(client: AccountClient, scope: BankScope, id: string, input: BankTransferInput, destinationScope = scope) {
@@ -357,7 +449,29 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
     if (data.historicalSourcePath) throw Error('movements/unsupported-edit');
     const entry = parseLedgerEntry(id, data, scope);
     if (!('operation' in entry)) throw Error('movements/unsupported-edit');
-    requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' ? 'withdrawals' : 'transfers');
+    requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' || entry.operation === 'credit-card-payment' ? 'withdrawals' : 'transfers');
+    if (entry.operation === 'credit-card-payment') {
+      if (entry.status === 'cancelled') return;
+      const purchaseRef = movementRef(client, scope, entry.creditPurchaseId), purchaseSnap = await tx.get(purchaseRef);
+      requireBankEnvironment(client, scope);
+      if (!purchaseSnap.exists() || purchaseSnap.data().historicalSourcePath) throw Error('movements/incomplete-operation');
+      const purchase = parseMovement(purchaseSnap.id, purchaseSnap.data(), scope);
+      if (purchase.paymentMethod !== 'credit' || purchase.status !== 'posted' || purchase.creditPaymentMovementId !== entry.id ||
+        purchase.accountId !== entry.accountId || purchase.amountCents !== entry.amountCents) throw Error('movements/incomplete-operation');
+      const bank = accountRef(client, scope, entry.accountId), bankSnap = await tx.get(bank);
+      requireBankEnvironment(client, scope);
+      if (!bankSnap.exists()) throw Error('movements/invalid-account');
+      const bankData = bankSnap.data(), account = parseBank(bankSnap.id, 'new', bankData, scope);
+      if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
+      reconcileMovement(account, entry);
+      const balance = account.balanceInCents - movementEffect(entry, account.id);
+      if (!validCents(balance)) throw Error('movements/amount-limit');
+      observe(account.id, bankData.balanceRevision ?? 0);
+      tx.update(bank, { balanceCents: balance, balanceRevision: (bankData.balanceRevision ?? 0) + 1, lastMovementId: entry.id });
+      tx.update(selected, { status: 'cancelled', revision: entry.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      tx.update(purchaseRef, { creditPaymentMovementId: deleteField(), revision: purchase.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      return;
+    }
     const movements = [{ ref: selected, entry, owner: scope }];
     if (entry.operation !== 'cash-withdrawal') {
       const outgoing = entry.operation === 'transfer-out';
@@ -459,6 +573,7 @@ export async function updateMovement(client: AccountClient, scope: BankScope, ex
   requireBankEnvironment(client, scope);
   requireLinkedPermission(scope, `${expected.type}-manage`);
   if (/^[A-Za-z0-9]{20}-[0-9]{4}-[0-9]{2}$/.test(expected.id)) throw Error('mandatory/manage-in-template');
+  if (expected.creditPaymentMovementId) throw Error('movements/credit-payment-first');
   if (input?.isFromMandatory && !expected.isFromMandatory) throw Error('movements/invalid-category');
   const value = input ? validateMovement(expected.isFromMandatory ? { ...input, isFromMandatory: true } : input) : null;
   if (value && value.type !== expected.type) throw Error('movements/invalid-type');
@@ -472,6 +587,7 @@ export async function updateMovement(client: AccountClient, scope: BankScope, ex
     const current = parseMovement(snap.id, snap.data(), scope);
     if (current.status === 'cancelled' && !value && current.revision === expected.revision + 1) return;
     if (JSON.stringify(current) !== JSON.stringify(expected) || current.status !== 'posted') throw Error('movements/conflict');
+    if (current.creditPaymentMovementId) throw Error('movements/credit-payment-first');
     const sameDate = value?.date === current.date;
     const samePosition = sameDate && value?.accountId === current.accountId;
     const ids = [...new Set([current.accountId, value?.accountId])].filter((id): id is string => !!id);
@@ -692,12 +808,15 @@ export async function readMovementTimeline(client: AccountClient, scope: BankSco
           explanation: value.explanation, paymentFormats: value.paymentFormats };
         if ('operation' in value) {
           if (value.operation === 'cash-withdrawal') record.isCashRescue = true;
+          else if (value.operation === 'credit-card-payment') Object.assign(record, { isCreditCardPayment: true, creditPurchaseId: value.creditPurchaseId });
           else Object.assign(record, { isBankTransfer: true, bankTransferPairId: value.operation === 'transfer-in' && value.counterpartyOwnerId
             ? scopedRecordId(value.counterpartyOwnerId, value.transferId) : value.transferId, bankTransferDirection: value.operation === 'transfer-out' ? 'outgoing' : 'incoming' });
         } else {
           const category = includeCategories ? await categoryFor(scope, value.categoryId, value.categorySource) : null;
           Object.assign(record, { tagId: `${value.categorySource}:${value.categoryId}`, tagName: category?.name ?? 'Categoria indisponível', tagUsageType: category?.usageType,
-            tagIsMandatoryExpense: category?.isMandatoryExpense, tagIsMandatoryGain: category?.isMandatoryGain, tagIconFamily: category?.iconFamily, tagIconName: category?.iconName, tagIconStyle: category?.iconStyle, isFromMandatory: value.isFromMandatory, paymentMethod: value.paymentMethod, plannedInstallmentCents: data.plannedInstallmentCents, recurringTemplateId: typeof data.recurringTemplateId === 'string' ? data.recurringTemplateId : undefined });
+            tagIsMandatoryExpense: category?.isMandatoryExpense, tagIsMandatoryGain: category?.isMandatoryGain, tagIconFamily: category?.iconFamily, tagIconName: category?.iconName, tagIconStyle: category?.iconStyle, isFromMandatory: value.isFromMandatory, paymentMethod: value.paymentMethod, creditPaymentMovementId: value.creditPaymentMovementId ?? null,
+            creditPaymentStatus: value.paymentMethod === 'credit' ? value.creditPaymentMovementId ? 'paid' : 'pending' : undefined,
+            plannedInstallmentCents: data.plannedInstallmentCents, recurringTemplateId: typeof data.recurringTemplateId === 'string' ? data.recurringTemplateId : undefined });
         }
       } else if (effectiveSource === 'legacy-cash') {
         if (data.personId !== scope.uid || data.groupId != null || data.financialGroupId != null || data.ledgerGroupId != null ||

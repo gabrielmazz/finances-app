@@ -5,13 +5,14 @@ import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { financialMovementExtensionsEnabled, selectedFinancialProject } from '@/firebase/config';
 import { readMandatoryTemplate } from '@/firebase/mandatory';
 import { getFirebaseClient } from '@/firebase/client';
-import { confirmMandatoryCycle, createBankTransfer, createCashWithdrawal, createMovement, MovementReferenceConfirmationRequired, newMovementId, updateMovement } from '@/firebase/movements';
+import { confirmMandatoryCycle, createBankTransfer, createCashWithdrawal, createMovement, MovementReferenceConfirmationRequired, newMovementId, payCreditPurchase, updateMovement } from '@/firebase/movements';
 import { ownBankScope, recordIdForOwner, resolveScopedRecord } from '@/domain/banks';
 import type { BankOperationInput, BankTransferInput, Movement, MovementInput, ReferenceChoice } from '@/domain/movements';
 import { MovementReferenceDialog } from '@/components/uiverse/banks/movement-reference-dialog';
 import { useCategoryScope } from './useCategoryScope';
 
-type MovementSubmission = MovementInput | (BankOperationInput & { operation: 'cash-withdrawal' }) | (BankTransferInput & { operation: 'transfer' });
+type MovementSubmission = MovementInput | (BankOperationInput & { operation: 'cash-withdrawal' }) |
+  (BankOperationInput & { operation: 'credit-card-payment'; creditPurchaseId: string }) | (BankTransferInput & { operation: 'transfer' });
 
 export function useMovementSubmit() {
   const workspace = useCategoryScope();
@@ -40,7 +41,7 @@ export function useMovementSubmit() {
   const save = React.useCallback(async (value: MovementSubmission, original: MovementSubmission, existing: Movement | null, mandatory?: { id: string; installments: number; expectedCents?: number }) => {
     if (!workspace) throw Error('movements/invalid-context');
     if (!canWrite) throw Error('read-only/operation');
-    const targetId = existing?.id ?? mandatory?.id ?? value.accountId ?? ('categoryId' in value ? value.categoryId : null);
+    const targetId = existing?.id ?? mandatory?.id ?? ('creditPurchaseId' in value ? value.creditPurchaseId : null) ?? value.accountId ?? ('categoryId' in value ? value.categoryId : null);
     const scope = targetId ? resolveScopedRecord(workspace, targetId).scope : ownBankScope(workspace);
     const scopedId = (id: string) => recordIdForOwner(workspace, scope, id);
     const rawAccount = value.accountId ? scopedId(value.accountId) : null;
@@ -81,7 +82,12 @@ export function useMovementSubmit() {
           const destination = resolveScopedRecord(workspace, value.destinationAccountId);
           return createBankTransfer(client, scope, id, { ...value, accountId: rawAccount!, destinationAccountId: destination.id }, destination.scope);
         })()
-        : createCashWithdrawal(client, scope, id, { ...value, accountId: rawAccount! })
+        : value.operation === 'credit-card-payment'
+          ? (() => {
+            const purchase = resolveScopedRecord(workspace, value.creditPurchaseId);
+            return payCreditPurchase(client, purchase.scope, id, purchase.id, { ...value, accountId: rawAccount! });
+          })()
+          : createCashWithdrawal(client, scope, id, { ...value, accountId: rawAccount! })
       : createMovement(client, scope, id, movementFields(value))).catch(async error => {
       if (error instanceof Error && error.message === 'movements/operation-conflict') {
         completed.current = { key, draft: null };

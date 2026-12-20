@@ -18,4 +18,4 @@ O Stack fica montado durante a transição do login para a Home. As telas privad
 
 Permanecem a barra nativa, a rail Web, histórico, retorno físico e transições. As 82 entradas de rota e 51 arquivos de tela são conferidos contra o inventário anterior. Preferências de visibilidade usam um namespace novo e começam abertas; a configuração anterior foi preservada. Ver [[Visibilidade de Rotas]].
 
-Os itens de navegação Web e Mobile usam os mesmos glifos Lucide. Tamanho, disposição, superfície e cores de estado podem se adaptar aos controles de cada plataforma.
+Os itens de navegação Web e Mobile usam os mesmos glifos Lucide. Tamanho, disposição, superfície e cores de estado podem se adaptar aos controles de cada plataforma. “Registrar saque” usa `Wallet`, enquanto `BanknoteArrowDown` identifica “Gastos obrigatórios”.

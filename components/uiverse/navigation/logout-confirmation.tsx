@@ -31,7 +31,7 @@ export function LogoutConfirmation({ isOpen, isLoggingOut, onCancel, onConfirm }
 						<ButtonText>Cancelar</ButtonText>
 					</Button>
 					<Button onPress={onConfirm} isDisabled={isLoggingOut} accessibilityState={{ busy: isLoggingOut, disabled: isLoggingOut }}>
-						<ButtonText className="text-lumus-on-accent">{isLoggingOut ? 'Saindo…' : 'Sair'}</ButtonText>
+						<ButtonText className="text-white">{isLoggingOut ? 'Saindo…' : 'Sair'}</ButtonText>
 					</Button>
 				</ModalFooter>
 			</ModalContent>

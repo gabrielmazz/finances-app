@@ -593,7 +593,7 @@ export default function LumusAssistantScreen() {
 														disabled={isSubmitDisabled}
 														className={ASSISTANT_CLASS_NAMES.sendButton}
 													>
-														<Icon as={Send} size="md" className="text-lumus-on-accent" />
+														<Icon as={Send} size="md" className="text-white" />
 														</PromptInputSubmit>
 													</PromptInputTools>
 												</PromptInputFooter>

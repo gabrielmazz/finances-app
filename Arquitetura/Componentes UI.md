@@ -14,4 +14,8 @@ A combinação permanece NativeWind 4.2.1, Tailwind 3.4.18 e Gluestack 3.0.12. N
 
 Classes e tokens pertencem a `design-system/`; exceções de APIs externas ficam em `style-exceptions.json`. Manter foco, labels, alvos de toque, estados de erro e responsividade. Avisos exclusivos de recuperação/ativação do backend removido foram eliminados. Componentes de formulário dependentes de dados mostram indisponibilidade. Ver [[Auditoria de Design]].
 
+O contrato `inputInteraction` compartilha no Web o hover de borda e anel amarelo com transição curta entre Inputs, Textareas, Selects, datas, valores e campos Mantine. O foco conserva o destaque até perder o foco; o hover é exclusivo de ponteiro Web. As primitivas nativas preservam o comportamento de toque e foco existente.
+
+Ações primárias preenchidas usam rótulos e ícones brancos no Web e no Mobile por meio da primitiva Button e dos contratos `primaryButton`/`primaryButtonText`. Variantes `outline`, `link` e secundárias preservam foreground adequado ao próprio fundo.
+
 Na homologação Android SDK57 foi observado que o core Gluestack aplica `aria-label="Input Field"` mesmo quando o consumidor fornece `accessibilityLabel`. `InputField` agora encaminha `aria-label` explícito, com fallback para `accessibilityLabel`; preserva rótulos específicos e prioridade explícita, sem alterar classes, estilos ou layout. A exceção de edição da primitiva é motivada por esse defeito reproduzido no aparelho. Tipos/estilos/testes e rótulos dos campos reais foram verificados; ver [[Homologação e Recuperação da Etapa 03]].

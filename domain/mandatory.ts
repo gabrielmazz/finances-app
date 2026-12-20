@@ -6,6 +6,7 @@ import type { MovementType } from './movements';
 
 export type MandatoryInput = {
   type: MovementType;
+  paymentMethod?: 'credit';
   name: string;
   valueInCents: number;
   categoryId: string;
@@ -42,6 +43,7 @@ export function civilDate(value: string): Date {
 
 export function validateMandatory(input: MandatoryInput): MandatoryInput {
   const name = input.name.trim(), description = input.description.trim();
+  if (input.paymentMethod !== undefined && (input.type !== 'expense' || input.paymentMethod !== 'credit')) throw Error('mandatory/invalid-payment-method');
   if (!name || name.length > 100 || description.length > 500) throw Error('mandatory/invalid-content');
   if (!validCents(input.valueInCents) || input.valueInCents <= 0) throw Error('mandatory/invalid-amount');
   if (!Number.isInteger(input.dueDay) || input.dueDay < 1 || input.dueDay > (input.usesBusinessDays ? MAX_MONTHLY_BUSINESS_DAY : 31)) throw Error('mandatory/invalid-due-day');

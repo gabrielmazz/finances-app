@@ -1,4 +1,4 @@
-import { collection, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type DocumentData } from 'firebase/firestore';
+import { collection, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type DocumentData } from 'firebase/firestore';
 import { bankContextKey, requireBankEnvironment, requireBankReadEnvironment } from './banks';
 import { readCategory } from './categories';
 import type { AccountClient } from './profiles';
@@ -18,11 +18,13 @@ export function mandatoryRef(client: AccountClient, scope: BankScope, id: string
 }
 
 export function parseMandatory(id: string, data: DocumentData): MandatoryTemplate {
+  if (data.paymentMethod !== undefined && data.paymentMethod !== 'credit') throw Error('mandatory/invalid-payment-method');
   const start = data.installmentStartDate?.toDate();
   const last = data.lastMovementDate?.toDate();
   return {
     ...validateMandatory({
-      type: data.type, name: data.name, valueInCents: data.valueInCents, categoryId: data.categoryId,
+      type: data.type, paymentMethod: data.paymentMethod === 'credit' ? 'credit' : undefined,
+      name: data.name, valueInCents: data.valueInCents, categoryId: data.categoryId,
       categorySource: data.categorySource, description: data.description, dueDay: data.dueDay,
       usesBusinessDays: data.usesBusinessDays, installmentTotal: data.installmentTotal,
       installmentTotalValueInCents: data.installmentTotalValueInCents,
@@ -87,7 +89,8 @@ export async function saveMandatoryTemplate(client: AccountClient, scope: BankSc
   await runTransaction(client.db, async tx => {
     const snap = await tx.get(ref);
     requireBankEnvironment(client, scope);
-    const fields = { ...value, installmentStartDate: value.installmentStartDate ? Timestamp.fromDate(new Date(value.installmentStartDate + 'T00:00:00Z')) : null };
+    const { paymentMethod, ...templateValue } = value;
+    const fields = { ...templateValue, ...(paymentMethod ? { paymentMethod } : {}), installmentStartDate: value.installmentStartDate ? Timestamp.fromDate(new Date(value.installmentStartDate + 'T00:00:00Z')) : null };
     const previous = snap.exists() ? parseMandatory(id, snap.data()) : null;
     if (!previous || previous.categoryId !== value.categoryId || previous.categorySource !== value.categorySource) {
       const category = await readCategory(client, scope, { id: value.categoryId, source: value.categorySource });
@@ -108,7 +111,7 @@ export async function saveMandatoryTemplate(client: AccountClient, scope: BankSc
     if (current.revision !== expectedRevision) throw Error('mandatory/conflict');
     if (current.installmentsCompleted > 0 && (current.installmentTotal !== value.installmentTotal ||
       current.installmentTotalValueInCents !== value.installmentTotalValueInCents || current.installmentStartDate !== value.installmentStartDate)) throw Error('mandatory/installments-started');
-    tx.update(ref, { ...fields, revision: expectedRevision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+    tx.update(ref, { ...fields, ...(paymentMethod ? {} : { paymentMethod: deleteField() }), revision: expectedRevision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
   });
   return readMandatoryTemplate(client, scope, id);
 }

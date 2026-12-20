@@ -34,6 +34,10 @@ export function financialMovementExtensionsEnabled(projectId: string | undefined
 		(readiness.paymentExtensionsEnabled === true && financialLedgerAllowsWrites(projectId, readiness));
 }
 
+export function creditInvoiceReadsEnabled(projectId: string | undefined, readiness: FinanceReadiness = productionReadiness) {
+	return financialProjectAllowsWrites(projectId) || usesCanonicalFinance(projectId, readiness);
+}
+
 export function selectedFinancialProject() {
 	const mode = process.env.EXPO_PUBLIC_FIREBASE_MODE;
 	return mode === 'production' ? OFFICIAL_PROJECT_ID : mode === 'staging' ? STAGING_PROJECT_ID :

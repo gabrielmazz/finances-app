@@ -1,8 +1,11 @@
-import { formatMovementDate } from '@/utils/financialCivilDate';
+import { formatMovementDate, financialTime, toFinancialCivilDate } from '@/utils/financialCivilDate';
+import { civilDay } from '@/domain/mandatory';
 import { CASH_HISTORY_ID, hasAmbiguousMovementIds, isIncomeOrExpenseTotal } from '@/domain/movements';
 import { sumCents } from '@/domain/money';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { useMovementList } from '@/hooks/useMovementList';
+import { useMovementSubmit } from '@/hooks/useMovementSubmit';
+import { useCreditCardOutstanding } from '@/hooks/useCreditCardOutstanding';
 import { errorMessage as movementErrorMessage } from '@/application/errors';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 
@@ -11,11 +14,13 @@ import { useSession } from '@/hooks/useSession';
 
 import type { RecentMovementsProps } from '@/components/uiverse/banks/recent-movements-types';
 import React from 'react';
+import HomeAccordionHeader from '@/components/mobile/dashboard/home-accordion-header';
 
-import { getLumusMandatoryMovementTone, LUMUS_BALANCE_ADJUSTMENT_TONE } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_BALANCE_ADJUSTMENT_TONE, LUMUS_CREDIT_MOVEMENT_TONE } from '@/design-system/tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import {
+type GestureResponderEvent,
 KeyboardAvoidingView,
 Platform,
 Pressable,
@@ -81,6 +86,7 @@ import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
 
 import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
+import BankMovementsCategoryTagsInput, { type BankMovementsCategoryTagsInputRef } from '@/components/uiverse/banks/bank-movements-category-tags-input';
 import {
 CASH_CARD_COLOR,
 buildBankCardPalette,
@@ -110,6 +116,8 @@ type PendingMovementAction =
 	| { type: 'delete-standard-movement'; movement: MovementRecord }
 	| { type: 'delete-finance-investment'; movement: MovementRecord }
 	| { type: 'revert-cash-rescue'; movement: MovementRecord }
+	| { type: 'settle-credit'; movement: MovementRecord }
+	| { type: 'reverse-credit-payment'; movement: MovementRecord }
 	| { type: 'revert-investment-deposit'; movement: MovementRecord }
 	| { type: 'revert-investment-redemption'; movement: MovementRecord }
 	| { type: 'revert-investment-sync'; movement: MovementRecord };
@@ -117,6 +125,7 @@ type PendingMovementAction =
 type MovementFilter = 'all' | 'expense' | 'gain';
 type TimelineMovementToneKey =
 	| 'balanceAdjustment'
+	| 'credit'
 	| 'gain'
 	| 'expense'
 	| 'mandatoryGain'
@@ -711,6 +720,7 @@ const buildPeriodSummaryPdfHtml = ({
 
 const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementTone> = {
 	balanceAdjustment: LUMUS_BALANCE_ADJUSTMENT_TONE,
+	credit: LUMUS_CREDIT_MOVEMENT_TONE,
 	gain: {
 		accentColor: '#10B981',
 		amountColor: '#10B981',
@@ -766,6 +776,7 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 
 const resolveTimelineMovementToneKey = (movement: MovementRecord): TimelineMovementToneKey => {
 	if (movement.isBalanceAdjustment) return 'balanceAdjustment';
+	if (movement.isCreditCardPayment || movement.paymentMethod === 'credit') return 'credit';
 	if (movement.isFinanceInvestmentSync) {
 		return 'investmentSync';
 	}
@@ -869,6 +880,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 	const [isExportingPdf, setIsExportingPdf] = React.useState(false);
 	const movementList = useMovementList(isCashView ? CASH_HISTORY_ID : selectedBankId, startDateInput, endDateInput, !recentMovements);
+	const creditPaymentSubmission = useMovementSubmit();
+	const creditOutstanding = useCreditCardOutstanding(!isCashView && !recentMovements);
 	const bankCurrentBalanceInCents = accountStore.active.items.find(item => item.source === 'new' && item.id === selectedBankId)?.balanceInCents ?? null;
 	const isRefreshing = movementList.loading;
 	const canUseMovementFilters = isCashView || Boolean(activeBankId);
@@ -881,7 +894,26 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	const [isProcessingAction, setIsProcessingAction] = React.useState(false);
 	const { shouldHideValues } = useValueVisibility();
 	const [movementFilter, setMovementFilter] = React.useState<MovementFilter>('all');
-	const [selectedTagFilterId, setSelectedTagFilterId] = React.useState<string | null>(null);
+	const [selectedTagFilterIds, setSelectedTagFilterIds] = React.useState<string[]>([]);
+	const categoryTagsInputRef = React.useRef<BankMovementsCategoryTagsInputRef>(null);
+	const categoryTagsInputHostRef = React.useRef<React.ComponentRef<typeof View>>(null);
+	const categoryTagsInputFrameRef = React.useRef<{ x: number; y: number; width: number; height: number } | null>(null);
+	const updateCategoryTagsInputFrame = React.useCallback(() => {
+		categoryTagsInputHostRef.current?.measureInWindow((x, y, width, height) => {
+			categoryTagsInputFrameRef.current = { x, y, width, height };
+		});
+	}, []);
+	const handleScreenTouchStart = React.useCallback((event: GestureResponderEvent) => {
+		const frame = categoryTagsInputFrameRef.current;
+		const { pageX, pageY } = event.nativeEvent;
+		const touchIsInsideCategoryInput = frame &&
+			pageX >= frame.x && pageX <= frame.x + frame.width &&
+			pageY >= frame.y && pageY <= frame.y + frame.height;
+
+		if (!touchIsInsideCategoryInput) {
+			categoryTagsInputRef.current?.closeDropdown();
+		}
+	}, []);
 	const [monthlyInitialBalanceInCents, setMonthlyInitialBalanceInCents] = React.useState<number | null>(null);
 
 	const [bankAccentColorHex] = React.useState<string | null>(
@@ -1013,6 +1045,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			return '';
 		}
 		if (movement.isBalanceAdjustment) return movement.reversesAdjustmentId ? 'Estorno de ajuste de saldo' : 'Ajuste de saldo';
+		if (movement.isCreditCardPayment) return 'Pagamento de compra no crédito';
 		if (movement.isCashRescue) return 'Saque em dinheiro';
 		if (movement.isBankTransfer) {
 			if (movement.bankTransferDirection === 'outgoing') {
@@ -1102,6 +1135,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (movement.isCashRescue) {
 			return { iconFamily: 'ionicons', iconName: 'cash-outline' };
 		}
+		if (movement.isCreditCardPayment || movement.paymentMethod === 'credit') return { iconFamily: 'ionicons', iconName: 'card-outline' };
 
 		if (movement.isBankTransfer) {
 			return { iconFamily: 'ionicons', iconName: 'swap-horizontal-outline' };
@@ -1135,6 +1169,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 					? `Transferência para ${movement.bankTransferTargetBankNameSnapshot ?? 'banco de destino'}`
 					: `Transferência de ${movement.bankTransferSourceBankNameSnapshot ?? 'banco de origem'}`;
 			}
+
+			if (movement.isCreditCardPayment) return 'Liquidação da compra no crédito';
+			if (movement.paymentMethod === 'credit') return `Compra no crédito · ${movement.creditPaymentStatus === 'paid' ? 'paga' : 'fatura em aberto'}`;
 
 			if (movement.isInvestmentRedemption) {
 				return movement.investmentNameSnapshot
@@ -1178,6 +1215,10 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	const getMovementDetailMessage = React.useCallback(
 		(movement: MovementRecord) => {
 			if (movement.isBalanceAdjustment) return movement.reversesAdjustmentId ? 'Este estorno cancela a diferença do ajuste original e preserva seu histórico.' : 'Diferença registrada para alinhar o saldo real do banco ao Lumus. Este valor não entra nos totais de ganhos ou gastos.';
+			if (movement.isCreditCardPayment) return 'Esta operação quita a compra no crédito e debita o valor da conta bancária. O lançamento original continua contando como despesa.';
+			if (movement.paymentMethod === 'credit') return movement.creditPaymentStatus === 'paid'
+				? 'Compra no crédito quitada. O valor já foi debitado da conta bancária.'
+				: 'Compra no crédito ainda em aberto. Use “Efetivar pagamento” para debitar o valor da conta.';
 			if (movement.isFromMandatory) {
 				if (movement.storageSource === 'new' && !movement.historical && !movement.recurringTemplateId) return movement.type === 'gain'
 					? 'Recebimento registrado como ganho obrigatório.'
@@ -1301,7 +1342,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		}
 
 		setSelectedBankId(bank.id);
-		setSelectedTagFilterId(null);
+		setSelectedTagFilterIds([]);
 		setExpandedMovementIds([]);
 		setMonthlyInitialBalanceInCents(null);
 	}, [activeBankId]);
@@ -1340,28 +1381,56 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	}, [movementsMatchingMovementFilter, tagMetadataById]);
 
 	React.useEffect(() => {
-		if (!selectedTagFilterId) {
+		if (selectedTagFilterIds.length === 0) {
 			return;
 		}
 
-		const tagStillAvailable = availableTagFilters.some(option => option.id === selectedTagFilterId);
-		if (!tagStillAvailable) {
-			setSelectedTagFilterId(null);
+		const availableTagIds = new Set(availableTagFilters.map(option => option.id));
+		const nextSelectedTagFilterIds = selectedTagFilterIds.filter(tagId => availableTagIds.has(tagId));
+		if (nextSelectedTagFilterIds.length !== selectedTagFilterIds.length) {
+			setSelectedTagFilterIds(nextSelectedTagFilterIds);
 		}
-	}, [availableTagFilters, selectedTagFilterId]);
+	}, [availableTagFilters, selectedTagFilterIds]);
 
-	const selectedTagFilterOption = React.useMemo(
-		() => availableTagFilters.find(option => option.id === selectedTagFilterId) ?? null,
-		[availableTagFilters, selectedTagFilterId],
+	const selectedTagFilterOptions = React.useMemo(() => {
+		const availableTagsById = new Map(availableTagFilters.map(option => [option.id, option]));
+		return selectedTagFilterIds
+			.map(tagId => availableTagsById.get(tagId))
+			.filter((option): option is AvailableTagFilterOption => option !== undefined);
+	}, [availableTagFilters, selectedTagFilterIds]);
+	const resolveTagFilterId = React.useCallback(
+		(value: string) => {
+			const normalizedValue = value.trim().toLocaleLowerCase();
+			return availableTagFilters.find(
+				option => option.id === value || option.label.trim().toLocaleLowerCase() === normalizedValue,
+			)?.id ?? null;
+		},
+		[availableTagFilters],
+	);
+	const handleTagInputChange = React.useCallback(
+		async (values: string[]) => {
+			if (isMovementFilterDisabled) {
+				return;
+			}
+
+			const nextTagIds = values
+				.map(resolveTagFilterId)
+				.filter((tagId): tagId is string => tagId !== null);
+			setSelectedTagFilterIds(nextTagIds);
+		},
+		[isMovementFilterDisabled, resolveTagFilterId],
 	);
 
 	const visibleMovements = React.useMemo(() => {
-		if (!selectedTagFilterId) {
+		if (selectedTagFilterIds.length === 0) {
 			return movementsMatchingMovementFilter;
 		}
 
-		return movementsMatchingMovementFilter.filter(movement => movement.tagId === selectedTagFilterId);
-	}, [movementsMatchingMovementFilter, selectedTagFilterId]);
+		const selectedTagIds = new Set(selectedTagFilterIds);
+		return movementsMatchingMovementFilter.filter(
+			movement => typeof movement.tagId === 'string' && selectedTagIds.has(movement.tagId),
+		);
+	}, [movementsMatchingMovementFilter, selectedTagFilterIds]);
 
 	React.useEffect(() => {
 		const visibleIds = new Set(visibleMovements.map(movement => `${movement.type}:${movement.storageSource ?? 'legacy'}:${movement.id}`));
@@ -1421,10 +1490,17 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 		return 'Sem saldo registrado para este mês.';
 	}, [formatCurrencyBRL, isCashView, monthlyInitialBalanceInCents]);
+	const selectedCreditInvoice = creditOutstanding.invoices[selectedBankId];
+	const creditOutstandingValue = creditOutstanding.loading ? 'Carregando…' : !creditOutstanding.available || creditOutstanding.error
+		? 'Indisponível' : shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatCurrencyBRL(selectedCreditInvoice?.amountInCents ?? 0);
+	const creditPurchaseCountValue = creditOutstanding.loading ? 'Carregando…' : !creditOutstanding.available || creditOutstanding.error
+		? 'Indisponível' : shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : `${selectedCreditInvoice?.purchaseCount ?? 0} ${selectedCreditInvoice?.purchaseCount === 1 ? 'compra em aberto' : 'compras em aberto'}`;
 
 	const filteredSummaryTitle = React.useMemo(() => {
-		if (selectedTagFilterOption) {
-			return `Resumo de ${selectedTagFilterOption.label}`;
+		if (selectedTagFilterOptions.length > 0) {
+			return selectedTagFilterOptions.length === 1
+				? `Resumo de ${selectedTagFilterOptions[0].label}`
+				: `Resumo de ${selectedTagFilterOptions.length} categorias`;
 		}
 
 		if (movementFilter === 'gain') {
@@ -1436,18 +1512,24 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		}
 
 		return 'Resumo do período';
-	}, [movementFilter, selectedTagFilterOption]);
+	}, [movementFilter, selectedTagFilterOptions]);
 
 	const filteredSummaryDescription = React.useMemo(() => {
 		const movementCountLabel =
 			visibleMovements.length === 1 ? '1 movimentação encontrada.' : `${visibleMovements.length} movimentações encontradas.`;
 
-		if (selectedTagFilterOption && movementFilter !== 'all') {
-			return `${movementCountLabel} Filtro ativo: ${movementFilter === 'gain' ? 'ganhos' : 'gastos'} com a categoria ${selectedTagFilterOption.label}.`;
+		if (selectedTagFilterOptions.length > 0 && movementFilter !== 'all') {
+			const categoryLabel = selectedTagFilterOptions.length === 1
+				? `a categoria ${selectedTagFilterOptions[0].label}`
+				: `as categorias ${selectedTagFilterOptions.map(option => option.label).join(', ')}`;
+			return `${movementCountLabel} Filtro ativo: ${movementFilter === 'gain' ? 'ganhos' : 'gastos'} com ${categoryLabel}.`;
 		}
 
-		if (selectedTagFilterOption) {
-			return `${movementCountLabel} Filtro ativo: categoria ${selectedTagFilterOption.label}.`;
+		if (selectedTagFilterOptions.length > 0) {
+			const categoryLabel = selectedTagFilterOptions.length === 1
+				? `categoria ${selectedTagFilterOptions[0].label}`
+				: `categorias ${selectedTagFilterOptions.map(option => option.label).join(', ')}`;
+			return `${movementCountLabel} Filtro ativo: ${categoryLabel}.`;
 		}
 
 		if (movementFilter === 'gain') {
@@ -1459,7 +1541,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		}
 
 		return `${movementCountLabel} Exibindo todas as movimentações do período selecionado.`;
-	}, [movementFilter, selectedTagFilterOption, visibleMovements.length]);
+	}, [movementFilter, selectedTagFilterOptions, visibleMovements.length]);
 
 	const handleExportPeriodSummaryPdf = React.useCallback(async () => {
 		if (isMovementFilterDisabled || isExportingPdf || errorMessage) {
@@ -1485,8 +1567,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 				: movementFilter === 'gain'
 					? 'Ganhos'
 					: 'Gastos';
-		const tagFilterLabel = selectedTagFilterOption
-			? `Categoria: ${selectedTagFilterOption.label}`
+		const tagFilterLabel = selectedTagFilterOptions.length > 0
+			? `${selectedTagFilterOptions.length === 1 ? 'Categoria' : 'Categorias'}: ${selectedTagFilterOptions.map(option => option.label).join(', ')}`
 			: 'Todas as categorias';
 		const periodLabel = `${startDateInput} a ${endDateInput}`;
 		const generatedAtLabel = new Intl.DateTimeFormat('pt-BR', {
@@ -1655,7 +1737,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		movementFilter,
 		movements.length,
 		resolveMovementTypeLabel,
-		selectedTagFilterOption,
+		selectedTagFilterOptions,
 		shouldHideValues,
 		showScreenAlert,
 		startDateInput,
@@ -1716,6 +1798,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		async (action: 'edit' | 'delete' | 'revert-cash-rescue', movement: MovementRecord) => {
 			if (movement.type === 'sync') { showFeatureUnavailable(); return; }
 			if (action === 'revert-cash-rescue') setPendingAction({ type: 'revert-cash-rescue', movement });
+			else if (movement.isCreditCardPayment && action === 'delete') setPendingAction({ type: 'reverse-credit-payment', movement });
 			else if (movement.isBankTransfer && action === 'delete') setPendingAction({ type: 'reverse-pair', movement });
 			else setPendingAction({ type: action === 'edit' ? 'edit-standard-movement' : 'delete-standard-movement', movement });
 		}, [],
@@ -1730,16 +1813,29 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			else if (movement.type === 'expense') navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses, { expenseId: movement.id });
 			return;
 		}
-		const reversingBankOperation = pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue';
+		if (pendingAction.type === 'settle-credit') {
+			const now = new Date();
+			if (!movement.bankId) { showScreenAlert('Esta compra não tem uma conta bancária associada.'); return; }
+			setIsProcessingAction(true);
+			try {
+				await creditPaymentSubmission.submit({ operation: 'credit-card-payment', creditPurchaseId: movement.id, accountId: movement.bankId,
+					amountCents: movement.valueInCents, date: civilDay(toFinancialCivilDate(now)), time: financialTime(now), explanation: `Pagamento de ${movement.name}` });
+				setPendingAction(null);
+				showScreenAlert('Pagamento efetivado e debitado da conta.', 'success');
+			} catch (error) { showScreenAlert(movementErrorMessage(error)); }
+			finally { setIsProcessingAction(false); }
+			return;
+		}
+		const reversingBankOperation = pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue' || pendingAction.type === 'reverse-credit-payment';
 		if (pendingAction.type !== 'delete-standard-movement' && !reversingBankOperation) { showFeatureUnavailable(); return; }
 		setIsProcessingAction(true);
 		try {
 			await movementList.cancel(movement);
 			setPendingAction(null);
-			showScreenAlert(reversingBankOperation ? 'Estorno confirmado.' : 'Movimentação removida.', 'success');
+			showScreenAlert(pendingAction.type === 'reverse-credit-payment' ? 'Pagamento estornado. A compra voltou para a fatura em aberto.' : reversingBankOperation ? 'Estorno confirmado.' : 'Movimentação removida.', 'success');
 		} catch (error) { showScreenAlert(movementErrorMessage(error)); }
 		finally { setIsProcessingAction(false); }
-	}, [pendingAction, isProcessingAction, movementList.cancel, showScreenAlert]);
+	}, [pendingAction, isProcessingAction, movementList.cancel, showScreenAlert, creditPaymentSubmission.submit]);
 
 	const actionModalCopy = React.useMemo(() => {
 		if (!pendingAction) {
@@ -1753,6 +1849,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 		if (pendingAction.type === 'reverse-adjustment') return { title: 'Estornar ajuste de saldo', message: 'A diferença será compensada na data efetiva do ajuste. Uma abertura posterior continua prevalecendo. O histórico será preservado.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-pair') return { title: 'Estornar movimentação entre contas', message: 'As duas contas serão compensadas no momento da confirmação. O histórico original será preservado.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
+		if (pendingAction.type === 'settle-credit') return { title: 'Efetivar pagamento da compra?', message: `O valor de ${shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatCurrencyBRL(pendingAction.movement.valueInCents)} será debitado da conta bancária e a compra sairá da fatura em aberto.`, confirmLabel: 'Efetivar pagamento', confirmAction: 'primary' as const };
+		if (pendingAction.type === 'reverse-credit-payment') return { title: 'Estornar pagamento do crédito?', message: 'O valor volta para o saldo da conta e a compra retorna à fatura em aberto.', confirmLabel: 'Estornar pagamento', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-movement') return { title: 'Estornar lançamento', message: 'O valor será compensado na data de hoje. O lançamento original e seu histórico serão preservados.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'revert-balance-adjustment') return { title: 'Reverter ajuste de saldo', message: 'A diferença deste ajuste será cancelada por um estorno. As demais movimentações e o histórico serão mantidos.', confirmLabel: 'Reverter ajuste', confirmAction: 'primary' as const };
 		const movementName = pendingAction.movement.name || 'movimentação selecionada';
@@ -1824,7 +1922,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			confirmLabel: 'Excluir',
 			confirmAction: 'negative' as const,
 		};
-	}, [pendingAction]);
+	}, [pendingAction, formatCurrencyBRL, shouldHideValues]);
 
 	const isModalOpen = Boolean(pendingAction);
 	const confirmButtonAction = actionModalCopy.confirmAction;
@@ -1834,79 +1932,83 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			? `Movimentações do banco ${bankName}`
 			: 'Movimentações bancárias';
 
+	const movementInfoTip = (
+		<Popover
+			placement="bottom"
+			size="md"
+			offset={0}
+			shouldFlip
+			focusScope={false}
+			trapFocus={false}
+			trigger={triggerProps => (
+				<Pressable
+					{...triggerProps}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel="Informações sobre movimentações"
+					className={webDashboardClassNames.infoButton}
+				>
+					<Info size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+				</Pressable>
+			)}
+		>
+			<PopoverBackdrop className="bg-transparent" />
+			<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
+				<PopoverBody className="px-3 py-3">
+					<Text className={`${bodyText} text-xs leading-5`}>
+						Consulte os lançamentos de bancos e dinheiro, incluindo ganhos, despesas, transferências, investimentos e ajustes. Toque em cada movimento para ver seus detalhes e as ações disponíveis.
+						{recentMovements ? ' A Home mostra os seis movimentos mais recentes. Abra uma conta para consultar o extrato completo por período.' : ' Os movimentos seguem o período e os filtros selecionados.'}
+					</Text>
+				</PopoverBody>
+			</PopoverContent>
+		</Popover>
+	);
+
 	const timelineContent = (
-	<VStack className={recentMovements ? undefined : 'mb-4 mt-6'}>
-			<HStack className="items-start justify-between gap-3">
-				<TouchableOpacity
-					activeOpacity={0.85}
+		<VStack className={recentMovements ? 'w-full gap-2' : 'mb-4 mt-6'}>
+			{recentMovements ? (
+				<HomeAccordionHeader
+					title="Últimas Movimentações"
+					expanded={isPeriodTimelineExpanded}
 					onPress={handleTogglePeriodTimeline}
-					style={{ flex: 1 }}
-				>
-
-					<VStack className="px-2 pb-3">
-						<HStack className="gap-1 items-center">
-							<Heading
-								className={webDashboardClassNames.sectionHeadingText}
-								size="lg"
-							>
-								{recentMovements ? 'Últimas Movimentações' : 'Movimentações do período'}
-							</Heading>
-
-							<Popover
-								placement="bottom"
-								size="md"
-								offset={0}
-								shouldFlip
-								focusScope={false}
-								trapFocus={false}
-								trigger={triggerProps => (
-									<Pressable
-										{...triggerProps}
-										hitSlop={8}
-										accessibilityRole="button"
-										accessibilityLabel="Informações sobre movimentações"
-									>
-										<Info
-											size={14}
-											color={isDarkMode ? '#94A3B8' : '#64748B'}
-											style={{ marginLeft: 4 }}
-										/>
-									</Pressable>
-								)}
-							>
-								<PopoverBackdrop className="bg-transparent" />
-								<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
-									<PopoverBody className="px-3 py-3">
-										<Text className={`${bodyText} text-xs leading-5`}>
-											Consulte os lançamentos de bancos e dinheiro, incluindo ganhos, despesas, transferências, investimentos e ajustes. Toque em cada movimento para ver seus detalhes e as ações disponíveis.
-										{recentMovements ? 'A Home mostra os seis movimentos mais recentes. Abra uma conta para consultar o extrato completo por período.' : 'Os movimentos seguem o período e os filtros selecionados.'}
-										</Text>
-									</PopoverBody>
-								</PopoverContent>
-							</Popover>
-						</HStack>
-					</VStack>
-				</TouchableOpacity>
-
-				<TouchableOpacity
-					activeOpacity={0.85}
-					onPress={handleTogglePeriodTimeline}
-					style={{
-						minWidth: 28,
-						paddingLeft: 8,
-						paddingVertical: 4,
-						alignItems: 'center',
-						justifyContent: 'center',
-						flexShrink: 0,
-					}}
-				>
-					<Icon
-						as={isPeriodTimelineExpanded ? ChevronUpIcon : ChevronDownIcon}
-						size="sm"
-						className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}
-					/>
-				</TouchableOpacity>
-			</HStack>
+					infoTip={movementInfoTip}
+				/>
+			) : (
+				<HStack className="items-start justify-between gap-3">
+					<TouchableOpacity
+						activeOpacity={0.85}
+						onPress={handleTogglePeriodTimeline}
+						style={{ flex: 1 }}
+					>
+						<VStack className="px-2 pb-3">
+							<HStack className="gap-1 items-center">
+								<Heading className={webDashboardClassNames.sectionHeadingText} size="lg">
+									Movimentações do período
+								</Heading>
+								{movementInfoTip}
+							</HStack>
+						</VStack>
+					</TouchableOpacity>
+					<TouchableOpacity
+						activeOpacity={0.85}
+						onPress={handleTogglePeriodTimeline}
+						style={{
+							minWidth: 28,
+							paddingLeft: 8,
+							paddingVertical: 4,
+							alignItems: 'center',
+							justifyContent: 'center',
+							flexShrink: 0,
+						}}
+					>
+						<Icon
+							as={isPeriodTimelineExpanded ? ChevronUpIcon : ChevronDownIcon}
+							size="sm"
+							className={isDarkMode ? 'text-slate-400' : 'text-slate-500'}
+						/>
+					</TouchableOpacity>
+				</HStack>
+			)}
 
 			{isPeriodTimelineExpanded && (recentMovements?.cashIncomplete ?? movementList.cashIncomplete) ? <Text className={helperText}>Alguns saques não puderam ser exibidos. Consulte um período menor no extrato.</Text> : null}
 			{isPeriodTimelineExpanded && recentMovements?.incomplete ? <Text className={helperText}>Algumas movimentações não foram carregadas. Consulte o extrato.</Text> : null}
@@ -1988,6 +2090,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 									value: getMovementPrimarySourceLabel(movement),
 								},
 								...(movement.paymentMethod ? [{ label: 'Pagamento', value: movement.paymentMethod === 'credit' ? 'Crédito' : 'Débito' }] : []),
+				...(movement.paymentMethod === 'credit' ? [{ label: 'Fatura', value: movement.creditPaymentStatus === 'paid' ? 'Paga' : 'Em aberto' }] : []),
 								...(movement.plannedInstallmentCents !== undefined ? [
 									{ label: 'Valor previsto', value: formatCurrencyBRL(movement.plannedInstallmentCents) },
 									{ label: 'Diferença', value: formatCurrencyBRL(movement.valueInCents - movement.plannedInstallmentCents) },
@@ -2049,15 +2152,17 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId && movement.personId === user?.uid);
 							const canChangeAdjustmentRecord = false;
 							const canChangeMovement = movementList.canChange(movement) && !recentMovements && !movement.historical && movement.storageSource === 'new';
-							const canChangeMovementRecord = canChangeMovement && movement.isCashRescue === true;
+							const canSettleCredit = !recentMovements && creditPaymentSubmission.supportsNewPaymentFields && movementList.canPayCredit(movement);
+							const canReverseCreditPayment = canChangeMovement && movement.isCreditCardPayment === true;
+							const canChangeMovementRecord = canChangeMovement && (movement.isCashRescue === true || canReverseCreditPayment);
 							const canReverseAccountPair = canChangeMovement && movement.isBankTransfer === true;
-							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.recurringTemplateId;
-							const usesUndoAction = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || movement.isBalanceAdjustment ||
+							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.isCreditCardPayment && !movement.recurringTemplateId && movement.creditPaymentStatus !== 'paid';
+							const usesUndoAction = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment || movement.isBalanceAdjustment ||
 								movement.isInvestmentDeposit ||
 								movement.isInvestmentRedemption ||
 								movement.isFinanceInvestmentSync;
-							const canDeleteMovement = canEditMovement || canReverseAccountPair;
-							const secondaryActionLabel = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair ? 'Estornar' : movement.isBalanceAdjustment ? 'Reverter ajuste' : movement.isInvestmentDeposit
+							const canDeleteMovement = canEditMovement || canReverseAccountPair || canReverseCreditPayment;
+							const secondaryActionLabel = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment ? 'Estornar' : movement.isBalanceAdjustment ? 'Reverter ajuste' : movement.isInvestmentDeposit
 								? 'Desfazer aporte'
 								: movement.isInvestmentRedemption
 									? 'Desfazer resgate'
@@ -2369,6 +2474,14 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 															</TouchableOpacity>
 														) : null}
 
+														{canSettleCredit ? (
+															<TouchableOpacity accessibilityRole="button" accessibilityLabel={`Efetivar pagamento de ${movement.name}`} className="min-h-touch" activeOpacity={0.85}
+																onPress={() => setPendingAction({ type: 'settle-credit', movement })} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+															<Icon as={RepeatIcon} size="sm" className="text-white" />
+															<Text className="text-xs font-semibold text-white">Efetivar pagamento</Text>
+														</TouchableOpacity>
+														) : null}
+
 																				{movement.isCashRescue && canChangeMovementRecord ? (
 															<TouchableOpacity
 																		accessibilityRole="button"
@@ -2433,6 +2546,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	);
 	const movementDialogs = (
 		<>
+			{creditPaymentSubmission.referenceDialog}
 			<Modal
 				isOpen={Boolean(editingFinanceMovement)}
 				onClose={handleCloseFinanceEditModal}
@@ -2706,7 +2820,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 				barStyle={isDarkMode ? 'light-content' : 'dark-content'}
 			/>
 			<GestureHandlerRootView style={{ flex: 1, width: '100%', backgroundColor: surfaceBackground }}>
-				<View className="flex-1" style={{ backgroundColor: surfaceBackground }}>
+				<View className="flex-1" style={{ backgroundColor: surfaceBackground }} onTouchStart={handleScreenTouchStart}>
 					<View className="flex-1" style={{ backgroundColor: surfaceBackground }}>
 						<View
 							className={`absolute top-0 left-0 right-0 ${cardBackground}`}
@@ -2733,6 +2847,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 						<ScrollView
 							scrollEventThrottle={400}
 							onScroll={({ nativeEvent }) => {
+				updateCategoryTagsInputFrame();
 								if (nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >= nativeEvent.contentSize.height - 160) void movementList.loadMore();
 							}}
 							keyboardShouldPersistTaps="handled"
@@ -2862,140 +2977,42 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 												<HStack className="mb-2 ml-1 items-center justify-between gap-3">
 													<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Categorias</Text>
 													<Text className={`${helperText} text-xs`}>
-														{selectedTagFilterOption
-															? `${selectedTagFilterOption.movementCount} item(ns)`
+														{selectedTagFilterOptions.length > 0
+															? `${selectedTagFilterOptions.length} selecionada(s)`
 															: availableTagFilters.length === 0
 																? 'Sem categorias neste filtro'
 																: `${availableTagFilters.length} categoria(s)`}
 													</Text>
 												</HStack>
-
-												{availableTagFilters.length > 0 ? (
-													<ScrollView
-														horizontal
-														showsHorizontalScrollIndicator={false}
-														contentContainerStyle={{ paddingRight: 4 }}
-													>
-														<HStack className="gap-2">
-															{[
-																{
-																	id: null,
-																	label: 'Todas as categorias',
-																	icon: null,
-																	movementCount: movementsMatchingMovementFilter.length,
-																},
-																...availableTagFilters,
-															].map(option => {
-																const isSelected = selectedTagFilterId === option.id;
-																const iconColor = isSelected
-																	? '#FFFFFF'
-																	: isDarkMode
-																		? '#CBD5E1'
-																		: '#475569';
-																const labelColor = isSelected
-																	? '#FFFFFF'
-																	: periodSummaryPalette.title;
-
-																return (
-																	<TouchableOpacity
-																		key={option.id ?? 'all-categories'}
-																		activeOpacity={0.85}
-																		onPress={() => {
-																			if (!isMovementFilterDisabled) {
-																				setSelectedTagFilterId(option.id);
-																			}
-																		}}
-																		disabled={isMovementFilterDisabled}
-																		accessibilityRole="button"
-																		accessibilityLabel={`Filtrar por ${option.label}`}
-																		accessibilityState={{ selected: isSelected, disabled: isMovementFilterDisabled }}
-																		style={{
-																			flexDirection: 'row',
-																			alignItems: 'center',
-																			gap: 8,
-																			borderRadius: 999,
-																			borderWidth: 1,
-																			paddingHorizontal: 14,
-																			paddingVertical: 10,
-																			borderColor: isSelected
-																				? movementFilterPalette.selectedBorder
-																				: movementFilterPalette.unselectedBorder,
-																			backgroundColor: isSelected
-																				? movementFilterPalette.selectedBackground
-																				: movementFilterPalette.unselectedBackground,
-																			opacity: isMovementFilterDisabled ? 0.45 : 1,
-																		}}
-																	>
-																		{option.icon?.iconName ? (
-																			<TagIcon
-																				iconFamily={option.icon.iconFamily}
-																				iconName={option.icon.iconName}
-																				iconStyle={option.icon.iconStyle}
-																				size={14}
-																				color={iconColor}
-																			/>
-																		) : (
-																			<TagsIcon size={14} color={iconColor} />
-																		)}
-
-																		<Text
-																			numberOfLines={1}
-																			style={{
-																				maxWidth: 132,
-																				color: labelColor,
-																				fontSize: 12,
-																				fontWeight: '600',
-																			}}
-																		>
-																			{option.label}
-																		</Text>
-
-																		<View
-																			style={{
-																				minWidth: 24,
-																				paddingHorizontal: 7,
-																				paddingVertical: 2,
-																				borderRadius: 999,
-																				backgroundColor: isSelected
-																					? 'rgba(15, 23, 42, 0.12)'
-																					: isDarkMode
-																						? 'rgba(148, 163, 184, 0.12)'
-																						: '#E2E8F0',
-																			}}
-																		>
-																			<Text
-																				className="text-center text-[11px] font-semibold"
-																				style={{
-																					color: isSelected
-																						? '#FFFFFF'
-																						: isDarkMode
-																							? '#CBD5E1'
-																							: '#475569',
-																				}}
-																			>
-																				{option.movementCount}
-																			</Text>
-																		</View>
-																	</TouchableOpacity>
-																);
-															})}
-														</HStack>
-													</ScrollView>
-												) : (
-													<View
-														style={{
-															borderRadius: 18,
-															borderWidth: 1,
-															borderColor: periodSummaryPalette.neutralBorder,
-															paddingHorizontal: 14,
-															paddingVertical: 12,
+												<View
+													ref={categoryTagsInputHostRef}
+													collapsable={false}
+													onLayout={updateCategoryTagsInputFrame}
+												>
+													<BankMovementsCategoryTagsInput
+														ref={categoryTagsInputRef}
+														options={availableTagFilters}
+														selectedIds={selectedTagFilterIds}
+														onChange={handleTagInputChange}
+														disabled={isMovementFilterDisabled || availableTagFilters.length === 0}
+														isDarkMode={isDarkMode}
+														placeholder={
+															!canUseMovementFilters
+															? 'Selecione um banco para filtrar categorias'
+															: selectedTagFilterIds.length > 0
+																? undefined
+																: availableTagFilters.length > 0
+																	? 'Selecione alguma categoria'
+																	: 'Sem categorias disponíveis para este filtro'
+														}
+														dom={{
+															focusable: true,
+															scrollEnabled: false,
+															matchContents: true,
+															style: { backgroundColor: 'transparent' },
 														}}
-													>
-														<Text className={`${helperText} text-xs`}>
-															As categorias disponíveis aparecem aqui conforme o tipo e o período carregados.
-														</Text>
-													</View>
-												)}
+													/>
+												</View>
 											</VStack>
 
 										</VStack>
@@ -3007,7 +3024,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 									<View className={`${fieldContainerCardClassName} px-4 py-4 mb-4`}>
 										<Text accessibilityLiveRegion="polite" className="text-sm text-red-600 dark:text-red-400">{errorMessage}</Text>
 										<Button className="mt-3 min-h-touch rounded-control lumus-focus" action="primary" onPress={() => void fetchMovements()}>
-											<ButtonText className="text-lumus-on-accent">Tentar novamente</ButtonText>
+											<ButtonText className="text-white">Tentar novamente</ButtonText>
 										</Button>
 									</View>
 								)}
@@ -3019,27 +3036,23 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 										</Heading>
 									</VStack>
 
-									<View accessibilityLiveRegion="polite"
-										style={{
-											flex: 1,
-											minHeight: 100,
-											borderRadius: 24,
-											borderWidth: 1,
-											borderColor: periodSummaryPalette.neutralBorder,
-											paddingHorizontal: 16,
-											paddingVertical: 12,
-										}}
-										className="mb-3 min-h-24 rounded-section px-4 py-3"
-									>
+								<HStack className="mb-3 gap-3">
+									<View accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 100, borderRadius: 24, borderWidth: 1, borderColor: periodSummaryPalette.neutralBorder, paddingHorizontal: 16, paddingVertical: 12 }} className="min-h-24 rounded-section px-4 py-3">
 										<VStack className="flex-1 justify-between">
-											<Text className="text-xs uppercase tracking-wide" style={{ color: periodSummaryPalette.subtitle }}>
-												{summaryPrimaryBalanceLabel}
-											</Text>
-											<Heading size="md" className={`tabular-nums ${summaryPrimaryBalanceValueClassName}`}>
-												{summaryPrimaryBalanceValue}
-											</Heading>
+											<Text className="text-xs uppercase tracking-wide" style={{ color: periodSummaryPalette.subtitle }}>{summaryPrimaryBalanceLabel}</Text>
+											<Heading size="md" className={`tabular-nums ${summaryPrimaryBalanceValueClassName}`}>{summaryPrimaryBalanceValue}</Heading>
 										</VStack>
 									</View>
+									{!isCashView ? (
+										<View accessibilityLiveRegion="polite" style={{ flex: 1, minHeight: 100, borderRadius: 24, borderWidth: 1, borderColor: periodSummaryPalette.neutralBorder, paddingHorizontal: 16, paddingVertical: 12 }} className="min-h-24 rounded-section px-4 py-3">
+											<VStack className="flex-1 justify-between">
+												<Text className="text-xs uppercase tracking-wide" style={{ color: periodSummaryPalette.subtitle }}>Fatura em aberto</Text>
+												<Heading size="md" numberOfLines={1} adjustsFontSizeToFit className="tabular-nums" style={{ color: LUMUS_CREDIT_MOVEMENT_TONE.accentColor }}>{creditOutstandingValue}</Heading>
+											<Text className="text-xs" style={{ color: periodSummaryPalette.subtitle }}>{creditPurchaseCountValue}</Text>
+											</VStack>
+										</View>
+									) : null}
+								</HStack>
 
 									<HStack className="gap-3">
 										<View

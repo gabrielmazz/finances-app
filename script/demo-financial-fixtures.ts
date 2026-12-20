@@ -13,6 +13,7 @@ import { financialDateKey } from '../utils/financialCivilDate';
 const bankIds = {
 	main: 'DemoBankAccount00001',
 	reserve: 'DemoBankAccount00002',
+	test: 'DemoBankTest00000001',
 };
 
 const categoryIds = {
@@ -102,6 +103,13 @@ export async function seedDemoFinancialFixtures(client: AccountClient, uid: stri
 		institutionName: 'Banco Inter',
 		accountType: 'savings',
 		colorHex: null, initialBalanceCents: 100000, openingDate, reason: '',
+	});
+	await createBankIfMissing(client, scope, bankIds.test, {
+		name: 'Conta de testes',
+		institutionKey: 'outro-banco',
+		institutionName: 'Banco de demonstração',
+		accountType: 'checking',
+		colorHex: null, initialBalanceCents: 1000000, openingDate, reason: '',
 	});
 
 	const transactions: { id: string; input: MovementInput }[] = [

@@ -69,15 +69,20 @@ export function useMovementList(accountId: string | null, start: string, end: st
   }, [identity, fetchPage, enabled ? accounts.ledgerRevision : 0, enabled ? categoryRevision : 0]);
   React.useEffect(() => { setTransferDetails({ identity, names: {} }); }, [identity]);
   const canChange = React.useCallback((record: MovementRecord) => {
-    if (!scope || !canWrite || record.type === 'sync' || record.recurringTemplateId) return false;
+    if (!scope || !canWrite || record.type === 'sync') return false;
+    if (record.isCreditCardPayment) return canUseRecordPermission(scope, record.id, 'withdrawals');
+    if (record.recurringTemplateId) return false;
     return canUseRecordPermission(scope, record.id, record.isBankTransfer ? 'transfers' : record.isCashRescue ? 'withdrawals' : `${record.type}-manage`);
   }, [scope, canWrite]);
+  const canPayCredit = React.useCallback((record: MovementRecord) => !!scope && canWrite && record.storageSource === 'new' && !record.historical &&
+    record.type === 'expense' && record.paymentMethod === 'credit' && record.creditPaymentStatus === 'pending' && !!record.bankId &&
+    canUseRecordPermission(scope, record.bankId, 'withdrawals'), [scope, canWrite]);
   const cancel = React.useCallback(async (record: MovementRecord) => {
     if (!scope) throw Error('movements/invalid-context');
     if (!canChange(record)) throw Error('relationships/operation-denied');
     const client = getFirebaseClient();
     const target = resolveScopedRecord(scope, record.id);
-    if (record.isBankTransfer || record.isCashRescue) await cancelBankOperation(client, scope, record.id);
+    if (record.isBankTransfer || record.isCashRescue || record.isCreditCardPayment) await cancelBankOperation(client, scope, record.id);
     else await updateMovement(client, target.scope, await readMovement(client, target.scope, target.id), null);
     if (identityRef.current !== identity) return;
     await accounts.refreshAfterMovement(scope);
@@ -97,5 +102,5 @@ export function useMovementList(accountId: string | null, start: string, end: st
   }, [scope, identity]);
   const visible = state.identity === identity ? state : { identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null };
   return { ...visible, refresh: async () => { await accounts.reload(); await fetchPage(); }, loadMore: () => fetchPage(true),
-    cancel, canChange, accounts, loadTransferDetails, transferNames: transferDetails.identity === identity ? transferDetails.names : {} };
+    cancel, canChange, canPayCredit, accounts, loadTransferDetails, transferNames: transferDetails.identity === identity ? transferDetails.names : {} };
 }

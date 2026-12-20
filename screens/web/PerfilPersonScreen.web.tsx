@@ -116,7 +116,7 @@ export default function PerfilPersonScreen() {
 						</div>
 										</div>
 									<HStack className="mt-6 w-full grow gap-3">
-										<button type="submit" disabled={state.saving || !state.dirty} aria-busy={state.saving} className={cn(ui.primaryButton, 'min-h-12 flex-1 px-5 font-bold text-lumus-on-accent')}>
+										<button type="submit" disabled={state.saving || !state.dirty} aria-busy={state.saving} className={cn(ui.primaryButton, 'min-h-12 flex-1 px-5 font-bold text-white')}>
 											{state.saving ? 'Salvando…' : 'Salvar alterações'}
 										</button>
 										{state.dirty && <button type="button" disabled={state.saving} onClick={state.reset} className={cn(ui.secondaryButton, ui.focusRing, 'min-h-12 flex-1 px-5 disabled:opacity-50')}>Descartar alterações</button>}

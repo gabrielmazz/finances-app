@@ -10,6 +10,8 @@ versao: 3.0.0
 
 No emulador, os formulários e a lista originais cadastram, editam e arquivam modelos. O botão de registrar abre a despesa com a categoria e o valor do modelo e solicita a conta. A confirmação grava a despesa, o saldo bancário e o progresso das parcelas na mesma transação. O ID de lançamento identifica o modelo e o ciclo `YYYY-MM`. O último ciclo confirmado pode ser desfeito por transação, com estorno do saldo e das parcelas. O arquivamento do modelo preserva os lançamentos já confirmados.
 
+Modelos de despesa podem ser marcados para crédito. A próxima confirmação do ciclo herda essa modalidade e registra a despesa na conta escolhida no formulário; o ciclo fica pago, mas o saldo bancário não diminui até a quitação individual no Bank Movement. Cada card identifica esse método. A compra quitada impede edição ou estorno do ciclo até que a operação de quitação seja cancelada. O cadastro e a confirmação continuam sendo ações manuais; não há execução automática na data de vencimento.
+
 A lista lê automaticamente as páginas autorizadas enquanto a tela está em foco. O calendário e o resumo usam a lista completa. Uma consulta obsoleta é interrompida ao sair da tela ou mudar o contexto, e a interface mantém a ação de tentar novamente se uma página falhar.
 
 Parcelas e quitação antecipada usam centavos inteiros. A última confirmação absorve os centavos restantes. Metadados do parcelamento ficam protegidos depois de confirmar parcelas. Modelos históricos exigem verificação antes de serem incorporados. Lembretes automáticos e renegociação continuam indisponíveis.
@@ -22,7 +24,7 @@ O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o
 
 AddMandatoryExpensesScreen / MandatoryExpensesListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
 
-Despesas obrigatórias pendentes mantêm o acento laranja nos valores, cartões e calendário, em Web e Mobile. Após o pagamento confirmado, o estado usa rosa-avermelhado. O extrato mantém essa identidade quando consegue vincular uma movimentação ao ciclo confirmado. Gastos comuns preservam a cor normal de despesa. Ver [[Receitas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
+Despesas obrigatórias pendentes mantêm o acento laranja nos valores, cartões e calendário, em Web e Mobile. Após o pagamento confirmado, o estado usa rosa-avermelhado. Na Web, os pontos da timeline são preenchidos e sem contorno branco, no padrão da Home. O extrato mantém a identidade de cor quando consegue vincular uma movimentação ao ciclo confirmado. Gastos comuns preservam a cor normal de despesa. Ver [[Receitas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
 
 Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 

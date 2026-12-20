@@ -13,6 +13,8 @@ import {
 	Timestamp,
 	where,
 	type QueryConstraint,
+	type QueryDocumentSnapshot,
+	type QuerySnapshot,
 } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
 import { financialLedgerAllowsWrites, LOCAL_PROJECT_ID, STAGING_PROJECT_ID, OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './config';
@@ -64,6 +66,21 @@ function reference(client: AccountClient, scope: BankScope, ref: BankRef) {
 	if (ref.source === 'group-legacy' && scope.kind === 'group')
 		return doc(client.db, 'financialGroups', scope.id, 'accounts', ref.id);
 	throw Error('banks/invalid-context');
+}
+async function hasOpenCreditPurchases(client: AccountClient, scope: BankScope, accountId: string) {
+	const source = collection(client.db, 'financialContexts', bankContextKey(scope), 'movements');
+	let cursor: QueryDocumentSnapshot | null = null;
+	for (;;) {
+		const filters: QueryConstraint[] = [where('status', '==', 'posted'), where('accountId', '==', accountId), where('paymentMethod', '==', 'credit'), orderBy(documentId()), limit(20)];
+		const page: QuerySnapshot = await getDocsFromServer(query(source, ...filters, ...(cursor ? [startAfter(cursor)] : [])));
+		requireBankReadEnvironment(client, scope);
+		if (page.docs.some(item => {
+			const paymentId = item.data().creditPaymentMovementId;
+			return typeof paymentId !== 'string' || !/^[A-Za-z0-9]{20}$/.test(paymentId);
+		})) return true;
+		if (page.size < 20) return false;
+		cursor = page.docs[page.docs.length - 1];
+	}
 }
 export function newBankOperationId(client: AccountClient, scope: BankScope) {
 	requireBankEnvironment(client, scope);
@@ -530,6 +547,15 @@ export async function archiveBank(
 	requireLinkedPermission(scope, 'banks');
 	const target = reference(client, scope, ref);
 	if (ref.source !== 'new') throw Error('banks/reconciliation-required');
+	const preflight = await getDocFromServer(target);
+	requireBankEnvironment(client, scope);
+	if (!preflight.exists()) throw Error('banks/not-found');
+	const preflightBank = parseBank(preflight.id, 'new', preflight.data(), scope);
+	if (preflightBank.legacyBankId) throw Error('banks/reference-archive-unavailable');
+	if (preflightBank.status === 'archived') return readBank(client, scope, ref);
+	if (preflightBank.balanceInCents !== 0) throw Error('banks/nonzero-archive');
+	const expectedBalanceRevision = preflight.data().balanceRevision ?? 0;
+	if (await hasOpenCreditPurchases(client, scope, ref.id)) throw Error('banks/open-credit-invoice');
 	await runTransaction(client.db, async (transaction) => {
 		const result = await transaction.get(target);
 		requireBankEnvironment(client, scope);
@@ -537,6 +563,7 @@ export async function archiveBank(
 		const bank = parseBank(result.id, 'new', result.data(), scope);
 		if (bank.legacyBankId) throw Error('banks/reference-archive-unavailable');
 		if (bank.status === 'archived') return;
+		if ((result.data().balanceRevision ?? 0) !== expectedBalanceRevision) throw Error('banks/conflict');
 		if (bank.balanceInCents !== 0) throw Error('banks/nonzero-archive');
 		if (bank.revision !== expectedRevision) throw Error('banks/conflict');
 		transaction.update(target, {

@@ -7,6 +7,7 @@ import { civilDay } from '@/domain/mandatory';
 import { useMandatoryTemplate } from '@/hooks/useMandatoryTemplate';
 import { movementCategorySelection } from '@/hooks/useMovementOptions';
 import { usePostSubmitBehavior } from '@/hooks/usePostSubmitBehavior';
+import { financialMovementExtensionsEnabled, selectedFinancialProject } from '@/firebase/config';
 
 import { getMantineNumberInputClassNames } from '@/design-system/mantine';
 import { cn } from '@/lib/utils';
@@ -170,6 +171,7 @@ export default function AddMandatoryExpensesScreen() {
 	}, [params.expenseId]);
 
 	const entry = useMandatoryTemplate('expense', editingExpenseId);
+	const supportsCreditPayments = financialMovementExtensionsEnabled(selectedFinancialProject());
 	const tagOptions = entry.tagOptions as TagOption[];
 	const applyPostSubmit = usePostSubmitBehavior('addMandatoryExpenses');
 	const [selectedTagId, setSelectedTagId] = React.useState<string | null>(null);
@@ -182,6 +184,7 @@ export default function AddMandatoryExpensesScreen() {
 	const [valueInCents, setValueInCents] = React.useState<number | null>(null);
 	const [dueDay, setDueDay] = React.useState('');
 	const [usesBusinessDays, setUsesBusinessDays] = React.useState(false);
+	const [creditPaymentEnabled, setCreditPaymentEnabled] = React.useState(false);
 	const [installmentsEnabled, setInstallmentsEnabled] = React.useState(false);
 	const [installmentTotal, setInstallmentTotal] = React.useState('');
 	const [installmentTotalValueDisplay, setInstallmentTotalValueDisplay] = React.useState('');
@@ -449,6 +452,7 @@ setValueDisplay('');
 setValueInCents(null);
 setDueDay('');
 setUsesBusinessDays(false);
+setCreditPaymentEnabled(false);
 setInstallmentsEnabled(false);
 setInstallmentTotal('');
 setInstallmentTotalValueDisplay('');
@@ -552,6 +556,7 @@ setLastPaymentCycle(null);
 				setValueDisplay(value ? formatCurrencyBRL(value) : '');
 				setDueDay(String(dueDayValue).padStart(2, '0'));
 				setUsesBusinessDays(usesBusinessDaysValue);
+				setCreditPaymentEnabled(data.paymentMethod === 'credit');
 				setInstallmentsEnabled(installmentTotalValue !== null);
 				setInstallmentTotal(installmentTotalValue !== null ? String(installmentTotalValue) : '');
 				setInstallmentTotalValueInCents(installmentTotalValueInCents);
@@ -578,6 +583,7 @@ setLastPaymentCycle(null);
 		submitLockRef.current = lock; setIsSubmitting(true); setSubmitError(null);
 		try {
 			await entry.save({ name: expenseName, valueInCents, dueDay: Number(dueDay), usesBusinessDays,
+				paymentMethod: creditPaymentEnabled && supportsCreditPayments ? 'credit' : undefined,
 				categoryId: category.categoryId, categorySource: category.categorySource, description,
 				installmentTotal: installmentsEnabled ? normalizedInstallmentTotal : null,
 				installmentTotalValueInCents: installmentsEnabled ? installmentTotalValueInCents : null,
@@ -597,7 +603,7 @@ setLastPaymentCycle(null);
 	};
 
 	const isSaveDisabled =
-		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid);
+		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid) || (creditPaymentEnabled && !supportsCreditPayments);
 	// Mantém o formulário visível durante o prefill, conforme o fluxo progressivo descrito em [[Despesas Fixas]].
 	const isEditingMode = Boolean(editingExpenseId);
 	const screenTitle = isEditingMode ? 'Atualize seu gasto obrigatório' : 'Registro de gasto obrigatório';
@@ -751,7 +757,25 @@ setLastPaymentCycle(null);
 														) : null}
 													</VStack>
 
-													<Accordion
+								<View className={`${cardClassName} flex-row items-center justify-between gap-4 rounded-2xl px-4 py-3`}>
+									<VStack className="min-w-0 flex-1 gap-1">
+										<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText} mb-0 ml-0`}>Registrar esta despesa no crédito</Text>
+										<Text className={`${helperText} text-xs leading-5`}>Ao registrar o pagamento mensal, a despesa entrará na fatura da conta selecionada. O saldo só diminui quando você quitar a compra no Bank Movement.</Text>
+										{!supportsCreditPayments && !creditPaymentEnabled ? <Text className={`${helperText} text-xs`}>Crédito indisponível neste ambiente.</Text> : null}
+									</VStack>
+									<Switch
+										value={creditPaymentEnabled}
+										onValueChange={setCreditPaymentEnabled}
+										disabled={isFormBusy || (!supportsCreditPayments && !creditPaymentEnabled)}
+										trackColor={switchTrackColor}
+										thumbColor={switchThumbColor}
+										activeThumbColor={switchActiveThumbColor}
+										ios_backgroundColor={switchIosBackgroundColor}
+										accessibilityLabel="Registrar despesa obrigatória no crédito"
+									/>
+								</View>
+
+								<Accordion
 														size="md"
 														variant="unfilled"
 														type="single"

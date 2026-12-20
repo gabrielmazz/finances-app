@@ -12,6 +12,7 @@ import Carousel from "@/components/web/visuals/Carousel";
 import Grainient from "@/components/web/visuals/Grainient";
 import StrokeText from "@/components/web/visuals/StrokeText";
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
+import { LUMUS_CREDIT_MOVEMENT_TONE } from '@/design-system/tokens';
 import { ArrowDownCircle,ArrowUpCircle,Info } from "lucide-react-native";
 import React from "react";
 import {
@@ -427,6 +428,19 @@ const BankCard = ({
 								{monthlyExpenses === null ? 'Indisponível' : formatCurrency(monthlyExpenses, hidden)}
 							</Text>
 						</View>
+									{item.kind !== 'cash' ? (
+										<View>
+											<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>Fatura</Text>
+											<Text className={webStyles.bankFooterValue} style={{ color: LUMUS_CREDIT_MOVEMENT_TONE.accentColor }}>
+												{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
+													? 'Indisponível' : formatCurrency(item.creditOutstandingInCents, hidden)}
+											</Text>
+											<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>
+												{item.creditPurchaseCount === null || item.creditPurchaseCount === undefined
+													? 'Indisponível' : hidden ? HIDDEN_VALUE_PLACEHOLDER : `${item.creditPurchaseCount} ${item.creditPurchaseCount === 1 ? 'compra em aberto' : 'compras em aberto'}`}
+											</Text>
+										</View>
+									) : null}
 						<View className={webStyles.bankFooterRight}>
 							<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>
 								Ganhos
@@ -988,7 +1002,7 @@ export default function HomeScreen() {
 								>
 									<View className={webStyles.sectionHeading}>
 										<Pressable
-											className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control px-2 lumus-focus"
+											className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 lumus-focus"
 											accessibilityRole="button"
 											accessibilityState={{ expanded: isExpenseHistoryExpanded }}
 											onPress={() => {
@@ -1032,7 +1046,7 @@ export default function HomeScreen() {
 								>
 									<View className={webStyles.sectionHeading}>
 										<Pressable
-											className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control px-2 lumus-focus"
+										className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 lumus-focus"
 											accessibilityRole="button"
 											accessibilityState={{ expanded: isActivityHistoryExpanded }}
 											onPress={() => {

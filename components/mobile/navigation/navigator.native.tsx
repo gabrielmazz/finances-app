@@ -18,6 +18,7 @@ import {
 	Sparkles,
 	TrendingUp,
 	UserRound,
+	Wallet,
 	type LucideIcon,
 } from 'lucide-react-native';
 import { BackHandler, Pressable, View } from 'react-native';
@@ -194,7 +195,7 @@ const NAV_GROUPS: NavigatorGroup[] = [
 				id: 'register-rescue',
 				label: 'Registrar saque',
 				value: 1,
-				icon: BanknoteArrowDown,
+				icon: Wallet,
 				visibilityKey: 'addRescue',
 				matchPaths: [APP_ROUTE_PATHS.addRescue],
 				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRescue),

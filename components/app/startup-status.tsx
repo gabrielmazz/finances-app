@@ -20,7 +20,7 @@ function StartupStatus({ message, retry }: { message: string; retry?: () => void
 						onPress={retry}
 						className="min-h-touch justify-center rounded-control bg-lumus-accent px-5 web:focus-visible:ring-2 web:focus-visible:ring-lumus-focus"
 					>
-						<Text className="font-semibold text-lumus-on-accent">Tentar novamente</Text>
+						<Text className="font-semibold text-white">Tentar novamente</Text>
 					</Pressable>
 				)}
 			</View>

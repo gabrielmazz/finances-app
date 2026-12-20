@@ -2,6 +2,7 @@ import React from 'react';
 import { useIsFocused } from 'expo-router';
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
+import { useCreditCardOutstanding } from './useCreditCardOutstanding';
 import { canUseRecordPermission, ownerBankScope, scopedRecordId, type BankScope } from '@/domain/banks';
 import type { LinkedPermission } from '@/domain/linkedPermissions';
 import { civilDate, mandatoryAmount, mandatoryDueMonth, type MandatoryTemplate } from '@/domain/mandatory';
@@ -136,6 +137,7 @@ export function useHomeScreenData(_personId?: string | null, shouldLoadHistory =
 	const [refresh, setRefresh] = React.useState(0);
 	const accountIds = canonical ? '[]' : JSON.stringify(accounts.active.items.filter(bank => !bank.blocked).map(bank => bank.id).sort());
 	const historyReady = canonical || accounts.active.loaded && accounts.active.complete;
+	const creditOutstanding = useCreditCardOutstanding(focused && accounts.active.loaded);
 	const historyKey = JSON.stringify([scope?.uid, scope?.kind, scope?.id, accountIds, refresh, accounts.ledgerRevision]);
 	const [history, setHistory] = React.useState<{ key: string; value?: HomeHistorySummary; error?: string }>();
 	const [monthHistory, setMonthHistory] = React.useState<{ key: string; value?: HomeMonthHistory; error?: string }>();
@@ -201,6 +203,10 @@ export function useHomeScreenData(_personId?: string | null, shouldLoadHistory =
 					name: bank.name,
 					balanceInCents: bank.balanceInCents,
 					colorHex: bank.colorHex,
+					creditOutstandingInCents: !creditOutstanding.available || creditOutstanding.loading || creditOutstanding.error
+						? null : creditOutstanding.invoices[bank.id]?.amountInCents ?? 0,
+					creditPurchaseCount: !creditOutstanding.available || creditOutstanding.loading || creditOutstanding.error
+						? null : creditOutstanding.invoices[bank.id]?.purchaseCount ?? 0,
 					source: bank.source,
 					institutionKey: bank.institutionKey,
 				})),

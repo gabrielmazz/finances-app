@@ -14,7 +14,6 @@ import { toFinancialCivilDate } from '@/utils/financialCivilDate';
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import { HStack } from '@/components/ui/hstack';
-import { CircleIcon } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
 import {
 Modal,
@@ -27,10 +26,14 @@ ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
 import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
-import { Radio,RadioGroup,RadioIcon,RadioIndicator,RadioLabel } from '@/components/ui/radio';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
 import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
+import {
+	EXPENSE_PAYMENT_FORMAT_OPTIONS,
+	EXPENSE_PAYMENT_METHOD_OPTIONS,
+	PaymentChoiceCard,
+} from '@/components/uiverse/transactions/payment-choice-card';
 import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import DatePickerField from '@/components/uiverse/shared/date-picker';
@@ -148,10 +151,8 @@ export default function AddRegisterExpensesScreen() {
 		submitButtonCancelClassName,
 		submitButtonTextClassName,
 		insets,
-		switchRadioClassName,
 		switchRadioIndicatorClassName,
 		switchRadioIconClassName,
-		switchRadioLabelClassName,
 		infoCardStyle,
 		webDashboardClassNames,
 		webExpenseClassNames,
@@ -214,6 +215,7 @@ export default function AddRegisterExpensesScreen() {
 		templateTagIconName?: string | string[];
 		templateTagIconStyle?: string | string[];
 		templateMandatoryExpenseId?: string | string[];
+		templateMandatoryExpensePaymentMethod?: string | string[];
 		templateMandatoryExpenseSettlement?: string | string[];
 		templateMandatoryExpenseInstallmentsCount?: string | string[];
 		templateLockTag?: string | string[];
@@ -252,6 +254,7 @@ export default function AddRegisterExpensesScreen() {
 		const tagIconName = decodeParam(params.templateTagIconName);
 		const tagIconStyle = decodeParam(params.templateTagIconStyle);
 		const mandatoryExpenseId = decodeParam(params.templateMandatoryExpenseId);
+		const mandatoryExpensePaymentMethod = decodeParam(params.templateMandatoryExpensePaymentMethod);
 		const installmentsToSettle = parseNumberParam(params.templateMandatoryExpenseInstallmentsCount);
 		const valueInCents = parseNumberParam(params.templateValueInCents);
 		const dueDay = parseNumberParam(params.templateDueDay);
@@ -285,6 +288,7 @@ export default function AddRegisterExpensesScreen() {
 			dueDay,
 			usesBusinessDays: decodeParam(params.templateUsesBusinessDays) === '1',
 			mandatoryExpenseId,
+			paymentMethod: mandatoryExpensePaymentMethod === 'credit' ? 'credit' as const : undefined,
 			isMandatoryExpenseSettlement: decodeParam(params.templateMandatoryExpenseSettlement) === '1',
 			installmentsToSettle,
 			lockTag: decodeParam(params.templateLockTag) === '1',
@@ -299,6 +303,7 @@ export default function AddRegisterExpensesScreen() {
 		params.templateDueDay,
 		params.templateLockTag,
 		params.templateMandatoryExpenseId,
+		params.templateMandatoryExpensePaymentMethod,
 		params.templateMandatoryExpenseSettlement,
 		params.templateMandatoryExpenseInstallmentsCount,
 		params.templateName,
@@ -366,6 +371,7 @@ export default function AddRegisterExpensesScreen() {
 
 	const handleSubmit = React.useCallback(async (_options: SubmitOptions = {}) => {
 		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (linkedMandatoryExpenseId && templateData?.paymentMethod === 'credit' && !supportsNewPaymentFields) { showFeatureUnavailable(); return; }
 		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) {
 			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
 				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
@@ -376,11 +382,11 @@ export default function AddRegisterExpensesScreen() {
 		if (!category) return;
 		const [day, month, year] = expenseDate.split('/');
 		try {
-			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) && paymentMethod ? { paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToSettle ?? 1, expectedCents: plannedAmount } : undefined))) return;
+			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && (isTemplateLocked ? templateData?.paymentMethod === 'credit' : (supportsNewPaymentFields || editableMovement?.paymentMethod) && !!paymentMethod) ? { paymentMethod: isTemplateLocked ? 'credit' : paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToSettle ?? 1, expectedCents: plannedAmount } : undefined))) return;
 			showNotifierAlert({ type: 'success', description: isEditing ? 'Despesa atualizada.' : 'Despesa cadastrada.' });
 			navigateToHomeDashboard();
 		} catch (error) { showNotifierAlert({ type: 'error', description: errorMessage(error) }); }
-	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToSettle, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
+	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToSettle, templateData?.paymentMethod, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
 
 	const handleMoneyFormatChange = React.useCallback((nextValue: boolean) => {
 		setMoneyFormat(nextValue);
@@ -421,6 +427,7 @@ export default function AddRegisterExpensesScreen() {
 	React.useEffect(() => {
 		if (hasAppliedTemplate || isEditing || !templateData) return;
 		if (templateData.name) setExpenseName(templateData.name);
+		if (templateData.mandatoryExpenseId) setPaymentMethod(templateData.paymentMethod ?? 'debit');
 		if (typeof templateData.valueInCents === 'number' && templateData.valueInCents > 0) {
 			setExpenseValueCents(templateData.valueInCents);
 			setExpenseValueDisplay(formatCurrencyBRL(templateData.valueInCents));
@@ -480,13 +487,11 @@ export default function AddRegisterExpensesScreen() {
 			: tags.length === 0
 				? 'Cadastre uma categoria de despesa para continuar.'
 				: 'Escolha a categoria que representa esta saída.';
-	const bankHelperMessage = moneyFormat
-		? 'Pagamentos em dinheiro não ficam vinculados a banco.'
-		: isLoadingBanks
-			? 'Carregando bancos disponíveis...'
-			: banks.length === 0
-				? 'Cadastre um banco para vincular esta despesa.'
-				: 'Selecione onde essa saída foi lançada.';
+	const bankHelperMessage = isLoadingBanks
+		? 'Carregando bancos disponíveis...'
+		: banks.length === 0
+			? 'Cadastre um banco para vincular esta despesa.'
+			: 'Selecione onde essa saída foi lançada.';
 	const fieldColumn = isDesktop ? webExpenseClassNames.fieldHalf : webExpenseClassNames.fieldFull;
 	const inputClassName = `${fieldContainerClassName} ${webExpenseClassNames.fieldInput}`;
 	const cardClassName = `${fieldContainerCardClassName} ${webExpenseClassNames.fieldCard}`;
@@ -762,82 +767,57 @@ export default function AddRegisterExpensesScreen() {
 															</PopoverContent>
 														</Popover>
 													</View>
-													<View className={`${cardClassName} w-full max-w-[1120px] self-center pt-6 pb-6`}>
-														<RadioGroup className="w-full max-w-[1120px] self-center" value={valuesRadioMoneyFormat} onChange={handleRadioMoneyFormatChange}>
-															<View className="w-full flex-row flex-wrap gap-5">
-																<Radio
-																	value="Pagamento em Banco" accessibilityLabel="Pagamento em Banco"
-																	className={switchRadioClassName}
-																	isDisabled={isMoneyFormatSelectionDisabled}
-																>
-																	<RadioIndicator className={switchRadioIndicatorClassName}>
-																		<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																	</RadioIndicator>
-																	<RadioLabel className={`${switchRadioLabelClassName} ${bodyText} text-sm`}>
-																		Pagamento em Banco
-																	</RadioLabel>
-																</Radio>
-																<Radio
-																	value="Pagamento em Dinheiro" accessibilityLabel="Pagamento em Dinheiro"
-																	className={switchRadioClassName}
-																	isDisabled={isMoneyFormatSelectionDisabled}
-																>
-																	<RadioIndicator className={switchRadioIndicatorClassName}>
-																		<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																	</RadioIndicator>
-																	<RadioLabel className={`${switchRadioLabelClassName} ${bodyText} text-sm`}>
-																		Pagamento em Dinheiro
-																	</RadioLabel>
-																</Radio>
-															</View>
-														</RadioGroup>
-										{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
-											<VStack className="mt-3 gap-2">
-												<Text className={bodyText}>Modalidade do pagamento</Text>
-												<RadioGroup accessibilityLabel="Modalidade do pagamento" value={paymentMethod ?? ''} onChange={value => {
-													if (value === 'debit' || value === 'credit') setPaymentMethod(value);
-												}}>
-													<HStack className="flex-wrap gap-4">
-														{(['debit', 'credit'] as const).map(method => (
-															<Radio key={method} value={method} aria-label={method === 'debit' ? 'Débito' : 'Crédito'} className="min-h-touch gap-2" isDisabled={isFormBusy}>
-																<RadioIndicator className={switchRadioIndicatorClassName}>
-																	<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																</RadioIndicator>
-																<RadioLabel className={bodyText}>{method === 'debit' ? 'Débito' : 'Crédito'}</RadioLabel>
-															</Radio>
-														))}
-													</HStack>
-												</RadioGroup>
-												{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra nas despesas sem debitar o banco. A fatura não é controlada pelo Lumus.</Text> : null}
-											</VStack>
-										) : null}
-														{valuesRadioMoneyFormat === 'Pagamento em Banco' ? (
-															<VStack className="mt-4 w-full">
-																<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Banco</Text>
-																<BankActionsheetSelector
-																	options={banks}
-																	selectedId={selectedBankId}
-																	selectedLabel={selectedBankLabel}
-																	selectedOption={selectedBankOption}
-																	onSelect={handleSelectBank}
-												onEndReached={() => void loadMoreBanks()}
-																	isDisabled={isBankSelectDisabled}
-																	isDarkMode={isDarkMode}
-																	bodyTextClassName={bodyText}
-																	helperTextClassName={helperText}
-																	triggerClassName={fieldBankContainerClassName}
-																	placeholder="Selecione o banco vinculado"
-																	sheetTitle="Escolha o banco da despesa"
-																	emptyMessage="Nenhum banco disponível."
-																	triggerHint={bankHelperMessage}
-																	disabledHint={bankHelperMessage}
-																	accessibilityLabel="Selecionar banco da despesa"
-																/>
-															</VStack>
-														) : (
-															<Text className={`${helperText} mt-3 text-xs`}>{bankHelperMessage}</Text>
-														)}
-													</View>
+													<PaymentChoiceCard
+														accessibilityLabel="Formato de pagamento"
+														value={valuesRadioMoneyFormat}
+														onChange={handleRadioMoneyFormatChange}
+														options={EXPENSE_PAYMENT_FORMAT_OPTIONS}
+														indicatorClassName={switchRadioIndicatorClassName}
+														iconClassName={switchRadioIconClassName}
+														isDisabled={isMoneyFormatSelectionDisabled}
+														className="max-w-[1120px] self-center"
+													/>
+													{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
+														<VStack className="mt-3 gap-2">
+															<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Modalidade do pagamento</Text>
+															<PaymentChoiceCard
+																accessibilityLabel="Modalidade do pagamento"
+																value={paymentMethod ?? ''}
+																onChange={setPaymentMethod}
+																options={EXPENSE_PAYMENT_METHOD_OPTIONS}
+																indicatorClassName={switchRadioIndicatorClassName}
+																iconClassName={switchRadioIconClassName}
+																isDisabled={isFormBusy}
+															/>
+										{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra na fatura em aberto. O saldo da conta só diminui quando você quitar esta compra no Bank Movement.</Text> : null}
+														</VStack>
+								) : isTemplateLocked && templateData?.paymentMethod === 'credit' ? (
+									<Text className={`${helperText} mt-3`}>Esta despesa será registrada no crédito da conta selecionada. O saldo só diminui quando você quitar esta compra no Bank Movement.</Text>
+								) : null}
+													{valuesRadioMoneyFormat === 'Pagamento em Banco' && (
+														<VStack className="mt-4 w-full">
+															<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Banco</Text>
+															<BankActionsheetSelector
+																options={banks}
+																selectedId={selectedBankId}
+																selectedLabel={selectedBankLabel}
+																selectedOption={selectedBankOption}
+																onSelect={handleSelectBank}
+																onEndReached={() => void loadMoreBanks()}
+																isDisabled={isBankSelectDisabled}
+																isDarkMode={isDarkMode}
+																bodyTextClassName={bodyText}
+																helperTextClassName={helperText}
+																triggerClassName={fieldBankContainerClassName}
+																placeholder="Selecione o banco vinculado"
+																sheetTitle="Escolha o banco da despesa"
+																emptyMessage="Nenhum banco disponível."
+																triggerHint={bankHelperMessage}
+																disabledHint={bankHelperMessage}
+																accessibilityLabel="Selecionar banco da despesa"
+															/>
+														</VStack>
+													)}
 												</VStack>
 
 												<VStack className={webExpenseClassNames.fieldFull}>

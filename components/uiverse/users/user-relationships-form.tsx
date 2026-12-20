@@ -71,7 +71,7 @@ export default function UserRelationshipsForm({ inputRef, onInputFocus, dismissK
     </View>
     <Button onPress={() => prepare('invite')} isDisabled={disabled || !state.name.trim()}
       className={cn(ui.primaryButton, ui.focusRing, 'min-h-12')}>
-      <ButtonText className="font-bold text-lumus-on-accent">Buscar por ID</ButtonText>
+      <ButtonText className="font-bold text-white">Buscar por ID</ButtonText>
     </Button>
     {prepared && <View className={cn(ui.card, 'gap-3 p-4')}>
       <Heading size="md" className={ui.heading}>{messages[prepared.action].title}</Heading>
@@ -84,7 +84,7 @@ export default function UserRelationshipsForm({ inputRef, onInputFocus, dismissK
       <Text className={ui.helper}>{messages[prepared.action].detail}</Text>
       <Button onPress={() => void confirm()} isDisabled={busy} accessibilityState={{ busy }}
         className={cn(ui.primaryButton, ui.focusRing, 'min-h-12')}>
-        <ButtonText className="font-bold text-lumus-on-accent">{busy ? 'Confirmando…' : 'Confirmar'}</ButtonText>
+        <ButtonText className="font-bold text-white">{busy ? 'Confirmando…' : 'Confirmar'}</ButtonText>
       </Button>
       <Button onPress={state.cancel} isDisabled={busy} className={cn(ui.secondaryButton, ui.focusRing, 'min-h-12')}>
         <ButtonText className={ui.body}>Voltar sem confirmar</ButtonText>

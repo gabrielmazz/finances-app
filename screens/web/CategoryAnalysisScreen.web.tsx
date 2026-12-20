@@ -482,47 +482,47 @@ export default function CategoryAnalysisScreenWeb() {
 				barStyle={isDarkMode ? 'light-content' : 'dark-content'}
 			/>
 
-			<View className="flex-1" style={{ backgroundColor: surfaceBackground }}>
-				<View
-					className={`absolute top-0 left-0 right-0 ${cardBackground}`}
-					style={{ height: heroHeight }}
-				>
-					<RNImage
-						source={LoginWallpaper}
-						accessibilityLabel="Background da análise por categoria"
-						style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }}
-						resizeMode="cover"
+			<ScrollView
+				className="flex-1 w-full"
+				contentContainerStyle={{ flexGrow: 1, paddingBottom: 18 }}
+				showsVerticalScrollIndicator={false}
+				refreshControl={
+					<RefreshControl
+						refreshing={isRefreshing}
+						onRefresh={() => void loadAnalysis(true)}
+						tintColor={palette.warning}
 					/>
-					<WebScreenHero
-						title="Análise por categoria"
-						Illustration={CategoryAnalysisIllustration}
-						isDarkMode={isDarkMode}
-						topPadding={insets.top + 24}
-					/>
-				</View>
-
-				<View
-					className={cn(
-						categorySheetClassName,
-						cardBackground,
-						'web:relative web:z-[3]',
-					)}
-					style={{ marginTop: heroHeight - 64 }}
-				>
+				}
+			>
+				<View className="flex-1 w-full" style={{ backgroundColor: surfaceBackground }}>
 					<View
-						className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} flex-1`}
+						className={`absolute top-0 left-0 right-0 ${cardBackground}`}
+						style={{ height: heroHeight }}
 					>
-						<ScrollView
-							className="flex-1 w-full"
-							contentContainerStyle={{ paddingBottom: 18 }}
-							showsVerticalScrollIndicator={false}
-							refreshControl={
-								<RefreshControl
-									refreshing={isRefreshing}
-									onRefresh={() => void loadAnalysis(true)}
-									tintColor={palette.warning}
-								/>
-							}
+						<RNImage
+							source={LoginWallpaper}
+							accessibilityLabel="Background da análise por categoria"
+							style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }}
+							resizeMode="cover"
+						/>
+						<WebScreenHero
+							title="Análise por categoria"
+							Illustration={CategoryAnalysisIllustration}
+							isDarkMode={isDarkMode}
+							topPadding={insets.top + 24}
+						/>
+					</View>
+
+					<View
+						className={cn(
+							categorySheetClassName,
+							cardBackground,
+							'web:relative web:z-[3]',
+						)}
+						style={{ marginTop: heroHeight - 64 }}
+					>
+						<View
+							className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} flex-1`}
 						>
 							<View className="mb-5 mt-4">
 								<HStack className="items-center gap-2 px-1 pb-3">
@@ -1034,18 +1034,18 @@ export default function CategoryAnalysisScreenWeb() {
 									</VStack>
 								)}
 							</View>
-						</ScrollView>
-
-						<View
-							style={{
-								marginHorizontal: 0,
-								paddingBottom: 0,
-							}}
-						>
-							<Navigator defaultValue={0} />
 						</View>
 					</View>
 				</View>
+			</ScrollView>
+
+			<View
+				style={{
+					marginHorizontal: 0,
+					paddingBottom: 0,
+				}}
+			>
+				<Navigator defaultValue={0} />
 			</View>
 		</SafeAreaView>
 	);

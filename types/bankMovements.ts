@@ -43,6 +43,10 @@ export type MovementRecord = {
 	isFromMandatory?: boolean;
 	recurringTemplateId?: string;
 	isCashRescue?: boolean;
+	isCreditCardPayment?: boolean;
+	creditPaymentMovementId?: string | null;
+	creditPaymentStatus?: 'pending' | 'paid';
+	creditPurchaseId?: string;
 	cashRescueSourceBankName?: string | null;
 	isBankTransfer?: boolean;
 	bankTransferPairId?: string | null;
