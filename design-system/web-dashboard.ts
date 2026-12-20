@@ -40,7 +40,7 @@ export const WEB_DASHBOARD_CLASS_NAMES = {
 	mandatoryColumnHelper: 'mt-0.5 text-[11px]',
 	mandatoryItems: 'mt-3.5 gap-2.5',
 	mandatoryItem: 'min-w-0 flex-row items-center gap-2.5',
-	mandatoryItemToggle: 'w-full min-h-touch min-w-0 flex-row items-center gap-2.5 rounded-xl py-1.5 focus-visible:ring-2 focus-visible:ring-lumus-focus',
+	mandatoryItemToggle: 'w-full min-h-touch min-w-0 flex-row items-center gap-2.5 rounded-xl border-0 py-1.5 focus-visible:ring-2 focus-visible:ring-lumus-focus',
 	mandatoryItemDisclosure: 'h-8 w-8 shrink-0 items-center justify-center rounded-full',
 	mandatoryDateChip: 'min-w-date-chip items-center justify-center rounded-date-chip border px-1.75 py-1.5',
 	mandatoryDateText: 'text-center text-2xs font-extrabold',

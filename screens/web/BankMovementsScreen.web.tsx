@@ -62,6 +62,7 @@ RepeatIcon,
 TrashIcon,
 } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import {
 Modal,
 ModalBackdrop,
@@ -73,18 +74,6 @@ ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
 import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
-import {
-Select,
-SelectBackdrop,
-SelectContent,
-SelectDragIndicator,
-SelectDragIndicatorWrapper,
-SelectIcon,
-SelectInput,
-SelectItem,
-SelectPortal,
-SelectTrigger,
-} from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
@@ -2495,95 +2484,29 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 										<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>
 											Prazo de resgate
 										</Text>
-										<Select
-											selectedValue={editInvestmentTerm}
-											onValueChange={(value) =>
-												setEditInvestmentTerm(value as RedemptionTerm)
-											}
+										<WebSelectField
+											options={redemptionOptions}
+											value={editInvestmentTerm}
+											onChange={value => setEditInvestmentTerm(value as RedemptionTerm)}
 											isDisabled={isSavingFinanceMovement}
-										>
-											<SelectTrigger
-												variant="outline"
-												size="md"
-												className={fieldContainerClassName}
-											>
-												<SelectInput
-													value={redemptionTermLabels[editInvestmentTerm]}
-													className={inputField}
-												/>
-												<SelectIcon />
-											</SelectTrigger>
-											<SelectPortal>
-												<SelectBackdrop />
-												<SelectContent>
-													<SelectDragIndicatorWrapper>
-														<SelectDragIndicator />
-													</SelectDragIndicatorWrapper>
-													{redemptionOptions.map((option) => (
-														<SelectItem
-															key={option.value}
-															label={option.label}
-															value={option.value}
-														/>
-													))}
-												</SelectContent>
-											</SelectPortal>
-										</Select>
+											accessibilityLabel="Prazo de resgate"
+										/>
 									</VStack>
 
 									<VStack className="mb-4">
 										<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>
 											Banco
 										</Text>
-										<Select
-											selectedValue={editInvestmentBankId ?? undefined}
-											onValueChange={(value) => setEditInvestmentBankId(value)}
-											isDisabled={
-												isSavingFinanceMovement || bankOptions.length === 0
-											}
-										>
-											<SelectTrigger
-												variant="outline"
-												size="md"
-												className={fieldContainerClassName}
-											>
-												<SelectInput
-													placeholder="Selecione o banco"
-													value={
-														editInvestmentBankId
-															? (bankOptions.find(
-																(bankItem) => bankItem.id === editInvestmentBankId,
-															)?.name ?? '')
-															: ''
-													}
-													className={inputField}
-												/>
-												<SelectIcon />
-											</SelectTrigger>
-											<SelectPortal>
-												<SelectBackdrop />
-												<SelectContent>
-													<SelectDragIndicatorWrapper>
-														<SelectDragIndicator />
-													</SelectDragIndicatorWrapper>
-													{bankOptions.length > 0 ? (
-														bankOptions.map((bankItem) => (
-															<SelectItem
-																key={bankItem.id}
-																label={bankItem.name}
-																value={bankItem.id}
-															/>
-														))
-													) : (
-														<SelectItem
-															label="Nenhum banco disponível"
-															value="no-bank"
-															isDisabled
-														/>
-													)}
-												</SelectContent>
-											</SelectPortal>
-										</Select>
+										<WebSelectField
+											options={bankOptions.length > 0
+												? bankOptions.map(bankItem => ({ value: bankItem.id, label: bankItem.name }))
+												: [{ value: 'no-bank', label: 'Nenhum banco disponível', disabled: true }]}
+											value={editInvestmentBankId ?? ''}
+											onChange={value => setEditInvestmentBankId(value)}
+											placeholder="Selecione o banco"
+											isDisabled={isSavingFinanceMovement || bankOptions.length === 0}
+											accessibilityLabel="Banco"
+										/>
 									</VStack>
 
 									<VStack className="mb-1">

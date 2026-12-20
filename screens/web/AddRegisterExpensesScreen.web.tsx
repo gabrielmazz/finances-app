@@ -12,29 +12,29 @@ import type { MandatoryExpenseSuggestion } from '@/types/presentation/suggestion
 import { toFinancialCivilDate } from '@/utils/financialCivilDate';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
-import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
+import { Button, ButtonSpinner, ButtonText } from '@/components/ui/button';
 import { HStack } from '@/components/ui/hstack';
-import { Input,InputField } from '@/components/ui/input';
+import { Input, InputField } from '@/components/ui/input';
 import {
-Modal,
-ModalBackdrop,
-ModalBody,
-ModalCloseButton,
-ModalContent,
-ModalFooter,
-ModalHeader,
-ModalTitle,
+	Modal,
+	ModalBackdrop,
+	ModalBody,
+	ModalCloseButton,
+	ModalContent,
+	ModalFooter,
+	ModalHeader,
+	ModalTitle,
 } from '@/components/ui/modal';
-import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
-import { Textarea,TextareaInput } from '@/components/ui/textarea';
+import { Popover, PopoverBackdrop, PopoverBody, PopoverContent } from '@/components/ui/popover';
+import { Textarea, TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
-import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
+import BankActionsheetSelector, { type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
 import {
 	EXPENSE_PAYMENT_FORMAT_OPTIONS,
 	EXPENSE_PAYMENT_METHOD_OPTIONS,
 	PaymentChoiceCard,
 } from '@/components/uiverse/transactions/payment-choice-card';
-import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
+import TagActionsheetSelector, { type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import DatePickerField from '@/components/uiverse/shared/date-picker';
 import AnimatedContent from '@/components/web/motion/AnimatedContent';
@@ -44,30 +44,30 @@ import { useLocalSearchParams } from 'expo-router';
 import { Info } from 'lucide-react-native';
 import React from 'react';
 import {
-KeyboardAvoidingView,
-Platform,
-Pressable,
-Image as RNImage,
-ScrollView,
-StatusBar,
-Text,
-useWindowDimensions,
-View,
+	KeyboardAvoidingView,
+	Platform,
+	Pressable,
+	Image as RNImage,
+	ScrollView,
+	StatusBar,
+	Text,
+	useWindowDimensions,
+	View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AddExpenseIllustration from '../../assets/UnDraw/addRegisterExpanseScreen.svg';
 
 import { useAppTheme } from '@/contexts/ThemeContext';
 
-import { APP_ROUTE_PATHS,navigateToHomeDashboard,navigateToRoute } from '@/utils/navigation';
+import { APP_ROUTE_PATHS, navigateToHomeDashboard, navigateToRoute } from '@/utils/navigation';
 
 import { resolveMonthlyOccurrence } from '@/utils/businessCalendar';
 
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
-import { TagIcon,type TagIconFamily,type TagIconSelection,type TagIconStyle } from '@/hooks/useTagIcons';
+import { TagIcon, type TagIconFamily, type TagIconSelection, type TagIconStyle } from '@/hooks/useTagIcons';
 import {
-type TagUsageType
+	type TagUsageType
 } from '@/utils/tagUsage';
 
 type OptionItem = {
@@ -373,8 +373,10 @@ export default function AddRegisterExpensesScreen() {
 		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
 		if (linkedMandatoryExpenseId && templateData?.paymentMethod === 'credit' && !supportsNewPaymentFields) { showFeatureUnavailable(); return; }
 		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) {
-			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
-				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			showNotifierAlert({
+				type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
+					? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released'))
+			});
 			return;
 		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !expenseValueCents) return;
@@ -665,16 +667,16 @@ export default function AddRegisterExpensesScreen() {
 															autoComplete="off"
 															keyboardType="numeric"
 															editable={!isFormBusy && (!isTemplateLocked || canAdjustInstallment)}
-											value={expenseValueDisplay}
+															value={expenseValueDisplay}
 															onChangeText={handleValueChange}
 															onFocus={() => handleInputFocus('expense-value')}
 															returnKeyType="next"
 															className={inputField}
 														/>
 													</Input>
-										{plannedAmount ? <Text className={helperText}>
-											Valor previsto: {formatCurrencyBRL(plannedAmount)}{adjustment ? ` · Diferença: ${formatCurrencyBRL(adjustment)}` : ''}
-										</Text> : null}
+													{plannedAmount ? <Text className={helperText}>
+														Valor previsto: {formatCurrencyBRL(plannedAmount)}{adjustment ? ` · Diferença: ${formatCurrencyBRL(adjustment)}` : ''}
+													</Text> : null}
 												</VStack>
 												<VStack className={webExpenseClassNames.fieldFull}>
 													<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Data da despesa</Text>
@@ -789,11 +791,11 @@ export default function AddRegisterExpensesScreen() {
 																iconClassName={switchRadioIconClassName}
 																isDisabled={isFormBusy}
 															/>
-										{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra na fatura em aberto. O saldo da conta só diminui quando você quitar esta compra no Bank Movement.</Text> : null}
+															{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra na fatura em aberto. O saldo da conta só diminui quando você quitar esta compra no Bank Movement.</Text> : null}
 														</VStack>
-								) : isTemplateLocked && templateData?.paymentMethod === 'credit' ? (
-									<Text className={`${helperText} mt-3`}>Esta despesa será registrada no crédito da conta selecionada. O saldo só diminui quando você quitar esta compra no Bank Movement.</Text>
-								) : null}
+													) : isTemplateLocked && templateData?.paymentMethod === 'credit' ? (
+														<Text className={`${helperText} mt-3`}>Esta despesa será registrada no crédito da conta selecionada. O saldo só diminui quando você quitar esta compra no Bank Movement.</Text>
+													) : null}
 													{valuesRadioMoneyFormat === 'Pagamento em Banco' && (
 														<VStack className="mt-4 w-full">
 															<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Banco</Text>

@@ -17,8 +17,9 @@ import {
 	ModalTitle,
 } from '@/components/ui/modal';
 import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/icon';
-import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { LUMUS_CLASS_NAMES, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
+import { cn } from '@/lib/utils';
 
 type DatePickerFieldProps = {
 	label?: string;
@@ -121,6 +122,7 @@ export function DatePickerField({
 		submitButtonCancelClassName,
 	} = useScreenStyles();
 	const [isOpen, setIsOpen] = React.useState(false);
+	const [isHovered, setIsHovered] = React.useState(false);
 	const [visibleMonth, setVisibleMonth] = React.useState<Date>(() => parseBRDate(value) ?? new Date());
 
 	const selectedDate = React.useMemo(() => parseBRDate(value), [value]);
@@ -187,7 +189,8 @@ export function DatePickerField({
 	}, [handleSelect]);
 
 	const triggerFocusedClassName = isOpen ? 'border-2 border-lumus-accent' : '';
-	const resolvedTriggerClassName = `${triggerClassName ?? fieldContainerClassName} ${triggerFocusedClassName}`.trim();
+	const triggerHoverClassName = isHovered && !isDisabled ? LUMUS_CLASS_NAMES.inputHoverState : '';
+	const resolvedTriggerClassName = cn(triggerClassName ?? fieldContainerClassName, triggerFocusedClassName, triggerHoverClassName);
 	const resolvedInputClassName = inputClassName ?? defaultInputClassName;
 	const monthNavigationContainerClassName = isDarkMode
 		? 'w-full border-y border-slate-800'
@@ -205,6 +208,8 @@ export function DatePickerField({
 			) : null}
 			<Pressable
 				onPress={handleOpen}
+				onHoverIn={() => setIsHovered(true)}
+				onHoverOut={() => setIsHovered(false)}
 				disabled={isDisabled}
 				hitSlop={8}
 				accessibilityRole="button"

@@ -12,7 +12,6 @@ import Carousel from "@/components/web/visuals/Carousel";
 import Grainient from "@/components/web/visuals/Grainient";
 import StrokeText from "@/components/web/visuals/StrokeText";
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
-import { LUMUS_CREDIT_MOVEMENT_TONE } from '@/design-system/tokens';
 import { ArrowDownCircle,ArrowUpCircle,Info } from "lucide-react-native";
 import React from "react";
 import {
@@ -431,13 +430,9 @@ const BankCard = ({
 									{item.kind !== 'cash' ? (
 										<View>
 											<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>Fatura</Text>
-											<Text className={webStyles.bankFooterValue} style={{ color: LUMUS_CREDIT_MOVEMENT_TONE.accentColor }}>
+											<Text className={webStyles.bankFooterValue} style={{ color: palette.textPrimary }}>
 												{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
 													? 'Indisponível' : formatCurrency(item.creditOutstandingInCents, hidden)}
-											</Text>
-											<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>
-												{item.creditPurchaseCount === null || item.creditPurchaseCount === undefined
-													? 'Indisponível' : hidden ? HIDDEN_VALUE_PLACEHOLDER : `${item.creditPurchaseCount} ${item.creditPurchaseCount === 1 ? 'compra em aberto' : 'compras em aberto'}`}
 											</Text>
 										</View>
 									) : null}

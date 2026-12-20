@@ -44,6 +44,7 @@ SettingsIcon,
 TrashIcon,
 } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import {
 Modal,
 ModalBackdrop,
@@ -54,18 +55,6 @@ ModalFooter,
 ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
-import {
-Select,
-SelectBackdrop,
-SelectContent,
-SelectDragIndicator,
-SelectDragIndicatorWrapper,
-SelectIcon,
-SelectInput,
-SelectItem,
-SelectPortal,
-SelectTrigger,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
 Tabs,
@@ -1670,92 +1659,28 @@ setSyncInput('');
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Prazo de resgate
 											</Text>
-											<Select
-												selectedValue={editTerm}
-												onValueChange={(value) =>
-													setEditTerm(value as RedemptionTerm)
-												}
-												isDisabled={true}
-											>
-												<SelectTrigger
-													variant="outline"
-													size="md"
-													className={fieldContainerClassName}
-												>
-													<SelectInput
-														value={redemptionTermLabels[editTerm]}
-														className={inputField}
-													/>
-													<SelectIcon />
-												</SelectTrigger>
-												<SelectPortal>
-													<SelectBackdrop />
-													<SelectContent>
-														<SelectDragIndicatorWrapper>
-															<SelectDragIndicator />
-														</SelectDragIndicatorWrapper>
-														{redemptionOptions.map((option) => (
-															<SelectItem
-																key={option.value}
-																label={option.label}
-																value={option.value}
-															/>
-														))}
-													</SelectContent>
-												</SelectPortal>
-											</Select>
+											<WebSelectField
+												options={redemptionOptions}
+												value={editTerm}
+												onChange={value => setEditTerm(value as RedemptionTerm)}
+												isDisabled
+												accessibilityLabel="Prazo de resgate"
+											/>
 										</VStack>
 										<VStack className="mb-4">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Banco
 											</Text>
-											<Select
-												selectedValue={editBankId ?? undefined}
-												onValueChange={(value) => setEditBankId(value)}
-												isDisabled={true}
-											>
-												<SelectTrigger
-													variant="outline"
-													size="md"
-													className={fieldContainerClassName}
-												>
-													<SelectInput
-														placeholder="Selecione o banco"
-														value={
-															editBankId
-																? (bankOptions.find(
-																		(bank) => bank.id === editBankId,
-																	)?.name ?? '')
-																: ''
-														}
-														className={inputField}
-													/>
-													<SelectIcon />
-												</SelectTrigger>
-												<SelectPortal>
-													<SelectBackdrop />
-													<SelectContent>
-														<SelectDragIndicatorWrapper>
-															<SelectDragIndicator />
-														</SelectDragIndicatorWrapper>
-														{bankOptions.length > 0 ? (
-															bankOptions.map((bank) => (
-																<SelectItem
-																	key={bank.id}
-																	label={bank.name}
-																	value={bank.id}
-																/>
-															))
-														) : (
-															<SelectItem
-																label="Nenhum banco disponível"
-																value="no-bank"
-																isDisabled
-															/>
-														)}
-													</SelectContent>
-												</SelectPortal>
-											</Select>
+											<WebSelectField
+												options={bankOptions.length > 0
+													? bankOptions.map(bank => ({ value: bank.id, label: bank.name }))
+													: [{ value: 'no-bank', label: 'Nenhum banco disponível', disabled: true }]}
+												value={editBankId ?? ''}
+												onChange={value => setEditBankId(value)}
+												placeholder="Selecione o banco"
+												isDisabled
+												accessibilityLabel="Banco"
+											/>
 										</VStack>
 										<VStack className="mb-1">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>

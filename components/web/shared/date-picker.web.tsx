@@ -17,7 +17,9 @@ import {
 	ModalTitle,
 } from '@/components/ui/modal';
 import { ArrowLeftIcon, ArrowRightIcon } from '@/components/ui/icon';
+import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
+import { cn } from '@/lib/utils';
 
 type DatePickerFieldProps = {
 	label?: string;
@@ -38,8 +40,16 @@ const CELL_PERCENT = '14.2857%';
 const WEEKDAY_CELL_HEIGHT = 40;
 const DAY_CELL_HEIGHT = 52;
 
-const getTriggerClassName = (baseClassName: string, isOpen: boolean, isDarkMode: boolean) =>
-	`${baseClassName} ${isOpen ? (isDarkMode ? 'border-yellow-300 web:border-lumus-accent-dark web:ring-lumus-accent-dark' : 'border-[#FFE000] web:ring-lumus-accent') + ' web:ring-2' : ''}`.trim();
+const getTriggerClassName = (baseClassName: string, isOpen: boolean, isDarkMode: boolean, isHovered = false) =>
+	cn(
+		baseClassName,
+		isOpen
+			? isDarkMode
+				? 'border-yellow-300 web:border-lumus-accent-dark web:ring-2 web:ring-lumus-accent-dark'
+				: 'border-[#FFE000] web:border-lumus-accent web:ring-2 web:ring-lumus-accent'
+			: '',
+		isHovered ? LUMUS_CLASS_NAMES.inputHoverState : '',
+	);
 
 const formatDateToBR = (date: Date) => {
 	const day = String(date.getDate()).padStart(2, '0');
@@ -245,6 +255,7 @@ export function DatePickerField({
 		submitButtonCancelClassName,
 	} = useScreenStyles();
 	const [isOpen, setIsOpen] = React.useState(false);
+	const [isHovered, setIsHovered] = React.useState(false);
 	const [visibleMonth, setVisibleMonth] = React.useState<Date>(() => parseBRDate(value) ?? new Date());
 
 	const selectedDate = React.useMemo(() => parseBRDate(value), [value]);
@@ -298,7 +309,7 @@ export function DatePickerField({
 		handleSelect(new Date());
 	}, [handleSelect]);
 
-	const resolvedTriggerClassName = getTriggerClassName(triggerClassName ?? fieldContainerClassName, isOpen, isDarkMode);
+	const resolvedTriggerClassName = getTriggerClassName(triggerClassName ?? fieldContainerClassName, isOpen, isDarkMode, isHovered && !isDisabled);
 	const resolvedInputClassName = inputClassName ?? defaultInputClassName;
 	const monthNavigationContainerClassName = isDarkMode
 		? 'w-full border-y border-slate-800'
@@ -320,6 +331,8 @@ export function DatePickerField({
 			) : null}
 			<Pressable
 				onPress={handleOpen}
+				onHoverIn={() => setIsHovered(true)}
+				onHoverOut={() => setIsHovered(false)}
 				disabled={isDisabled}
 				hitSlop={8}
 				accessibilityRole="button"
@@ -431,6 +444,7 @@ export function DateRangePickerField({
 		submitButtonCancelClassName,
 	} = useScreenStyles();
 	const [isOpen, setIsOpen] = React.useState(false);
+	const [isHovered, setIsHovered] = React.useState(false);
 	const [draftRange, setDraftRange] = React.useState<DateRangeValue>(value);
 	const [visibleMonth, setVisibleMonth] = React.useState<Date>(() =>
 		parseISODate(value[0]) ?? parseISODate(minDate) ?? new Date(),
@@ -492,7 +506,7 @@ export function DateRangePickerField({
 		setVisibleMonth(current => new Date(current.getFullYear(), current.getMonth() + 1, 1));
 	}, []);
 
-	const resolvedTriggerClassName = getTriggerClassName(fieldContainerClassName, isOpen, isDarkMode);
+	const resolvedTriggerClassName = getTriggerClassName(fieldContainerClassName, isOpen, isDarkMode, isHovered);
 
 	return (
 		<VStack className={containerClassName ? `w-full ${containerClassName}` : 'w-full'}>
@@ -507,6 +521,8 @@ export function DateRangePickerField({
 			</Text>
 			<Pressable
 				onPress={handleOpen}
+				onHoverIn={() => setIsHovered(true)}
+				onHoverOut={() => setIsHovered(false)}
 				hitSlop={8}
 				accessibilityRole="button"
 				accessibilityLabel={label}

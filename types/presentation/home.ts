@@ -12,7 +12,6 @@ export type HomeBankBalanceCard = {
 	balanceInCents: number | null;
 	colorHex: string | null;
 	creditOutstandingInCents?: number | null;
-	creditPurchaseCount?: number | null;
 	source?: 'new'|'legacy'|'group-legacy';
 	institutionKey?: string;
 };

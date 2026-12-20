@@ -2,7 +2,6 @@ import HomeActivityHeatmap from '@/components/uiverse/dashboard/home-activity-he
 import HomeExpenseLineChart from '@/components/uiverse/dashboard/home-expense-line-chart';
 import { formatCents } from '@/domain/money';
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
-import { LUMUS_CREDIT_MOVEMENT_TONE } from '@/design-system/tokens';
 import React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -984,14 +983,10 @@ export default function HomeScreen() {
 												{item.kind !== 'cash' ? (
 													<VStack className="flex-1 gap-1 items-center">
 														<Text className="text-xs uppercase tracking-wide" style={{ color: cardPalette.textSecondary }}>Fatura</Text>
-														<Text className="font-semibold" style={{ color: LUMUS_CREDIT_MOVEMENT_TONE.accentColor }}>
+										<Text className="font-semibold" style={{ color: cardPalette.textPrimary }}>
 															{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
 																? 'Indisponível' : formatCurrencyBRL(item.creditOutstandingInCents)}
 														</Text>
-										<Text className="text-xs" style={{ color: cardPalette.textSecondary }}>
-											{item.creditPurchaseCount === null || item.creditPurchaseCount === undefined
-												? 'Indisponível' : shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : `${item.creditPurchaseCount} ${item.creditPurchaseCount === 1 ? 'compra em aberto' : 'compras em aberto'}`}
-										</Text>
 													</VStack>
 												) : null}
 

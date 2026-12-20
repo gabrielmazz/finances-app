@@ -237,6 +237,8 @@ export const LUMUS_CLASS_NAMES = {
 	inputText: 'text-slate-900 placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-500',
 	inputInteraction:
 		'web:transition web:duration-fast web:hover:border-lumus-accent web:hover:ring-2 web:hover:ring-lumus-accent dark:web:hover:border-lumus-accent-dark dark:web:hover:ring-lumus-accent-dark disabled:web:hover:border-slate-200 disabled:web:hover:ring-0 dark:disabled:web:hover:border-slate-800',
+	inputHoverState:
+		'web:border-lumus-accent web:ring-2 web:ring-lumus-accent dark:web:border-lumus-accent-dark dark:web:ring-lumus-accent-dark',
 	focusRing:
 		'web:focus:border-lumus-accent web:focus:ring-2 web:focus:ring-lumus-accent web:focus-visible:border-lumus-accent web:focus-visible:ring-2 web:focus-visible:ring-lumus-accent data-[focus=true]:border-lumus-accent data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-accent',
 	control:
@@ -252,7 +254,7 @@ export const LUMUS_CLASS_NAMES = {
 	modal: 'rounded-modal border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	drawer: 'rounded-l-modal border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	primaryButton:
-		'min-h-touch rounded-control border border-transparent bg-lumus-accent text-white data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed focus-visible:ring-2 focus-visible:ring-lumus-focus focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
+		'min-h-touch rounded-control border-0 bg-lumus-accent text-white data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed focus-visible:ring-2 focus-visible:ring-lumus-focus focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
 	primaryButtonText: 'font-bold text-white',
 	secondaryButton:
 		'min-h-touch rounded-control border border-slate-300 bg-slate-200 text-slate-700 data-[hover=true]:bg-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:data-[hover=true]:bg-slate-700',
@@ -262,7 +264,7 @@ export const LUMUS_CLASS_NAMES = {
 	incomeText: 'text-lumus-income-light dark:text-lumus-income-dark',
 	expenseText: 'text-lumus-expense-light dark:text-lumus-expense-dark',
 	iconButton:
-		'h-touch w-touch items-center justify-center rounded-control focus-visible:ring-2 focus-visible:ring-lumus-focus',
+		'h-touch w-touch items-center justify-center rounded-control border-0 focus-visible:ring-2 focus-visible:ring-lumus-focus',
 	divider: 'border-slate-200 dark:border-slate-800',
 } as const;
 

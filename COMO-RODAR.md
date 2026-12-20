@@ -16,6 +16,14 @@ java -version
 
 O navegador aberto em `localhost` usa os emuladores por loopback; o Expo Go usa o IPv4 local do WSL. O Metro deste comando usa a porta `8082`.
 
+## Emular Android pelo VS Code no WSL2
+
+Este ambiente tem um AVD `medium_phone` com Android 36 x86_64 e Google Play, o Android SDK em `~/Android/Sdk` e Expo Go compatível com o SDK 58 do projeto. A janela do aparelho abre no desktop do WSLg; o VS Code controla o emulador e o servidor Expo pelos terminais.
+
+No VS Code, abra **Terminal → Executar Tarefa...** e inicie `Android: iniciar emulador (medium_phone)`. Depois, inicie `Expo: iniciar Firebase local`. Quando o Metro mostrar o menu de atalhos, pressione `a` nesse terminal para abrir o app no Android. O comando local inicia Auth/Firestore Emulator e as fixtures sintéticas; ele não usa o Firebase oficial.
+
+Se `npm run dev:local` já estiver ativo na porta `8082`, use o terminal Expo existente e pressione `a` nele. Não inicie uma segunda cópia do servidor na mesma porta. Para confirmar o aparelho conectado, execute `adb devices` no terminal do VS Code; deve aparecer `emulator-5554`.
+
 ### Contas sintéticas do emulador
 
 As cinco primeiras contas são criadas por `npm run dev:local` ou `npm run emulators:seed`. Todas usam a senha `Lumus-local-2026!`.

@@ -24,6 +24,8 @@ O titular pode conceder separadamente o cadastro, a edição e o arquivamento, o
 
 AddMandatoryExpensesScreen / MandatoryExpensesListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
 
+Nos formulários Web e Mobile, o controle de dia útil fica em um card separado logo abaixo do campo de vencimento, antes do parcelamento e do lembrete. O switch de dia útil só libera depois de preencher o nome da despesa e um valor mensal positivo. A opção de pagamento no crédito também tem card próprio e tooltip para explicar quando a fatura e o saldo são atualizados. Não há accordion de opções no fim do formulário; os ícones de informação ficam alinhados aos rótulos e têm área de toque ampliada.
+
 Despesas obrigatórias pendentes mantêm o acento laranja nos valores, cartões e calendário, em Web e Mobile. Após o pagamento confirmado, o estado usa rosa-avermelhado. Na Web, os pontos da timeline são preenchidos e sem contorno branco, no padrão da Home. O extrato mantém a identidade de cor quando consegue vincular uma movimentação ao ciclo confirmado. Gastos comuns preservam a cor normal de despesa. Ver [[Receitas Fixas]], [[Gerenciamento de Bancos]] e [[Dashboard Home]].
 
 Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.

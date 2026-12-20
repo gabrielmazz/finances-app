@@ -1,16 +1,5 @@
 import { Input, InputField } from '@/components/ui/input';
-import {
-	Select,
-	SelectBackdrop,
-	SelectContent,
-	SelectDragIndicator,
-	SelectDragIndicatorWrapper,
-	SelectIcon,
-	SelectInput,
-	SelectItem,
-	SelectPortal,
-	SelectTrigger,
-} from '@/components/ui/select';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import LegacyRecordLookup from '@/components/uiverse/shared/legacy-record-lookup';
 import { useConfigurationBanks } from '@/hooks/useConfigurationBanks';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
@@ -1311,7 +1300,7 @@ export default function ConfigurationsScreen() {
 							/>
 						) : (
 
-							<VStack className={`mt-4 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
+							<VStack className={`pt-7 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
 
 								{visibleAccordionItems.some(item => item.group === 'relations') ? (
 									<Heading className="text-lg uppercase tracking-widest" size="lg">
@@ -1528,26 +1517,18 @@ export default function ConfigurationsScreen() {
 																		</VStack>
 																		<VStack className="min-w-0 flex-1">
 																			<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Filtrar categorias por tipo</Text>
-																			<Select
-																				selectedValue={tagFilter}
-																				onValueChange={value => setTagFilter(value as CategoryFilterValue)}
-																			>
-																				<SelectTrigger variant="outline" size="md" className="w-full">
-																					<SelectInput accessibilityLabel="Filtrar categorias por tipo" value={tagFilterLabels[tagFilter]} />
-																					<SelectIcon as={ChevronDownIcon} />
-																				</SelectTrigger>
-																				<SelectPortal>
-																					<SelectBackdrop />
-																					<SelectContent>
-																						<SelectDragIndicatorWrapper><SelectDragIndicator /></SelectDragIndicatorWrapper>
-																						<SelectItem label="Todas" value="all" />
-																						<SelectItem label="Despesas do dia a dia" value="expense" />
-																						<SelectItem label="Despesas recorrentes" value="mandatory-expense" />
-																						<SelectItem label="Ganhos do dia a dia" value="gain" />
-																						<SelectItem label="Ganhos recorrentes" value="mandatory-gain" />
-																					</SelectContent>
-																				</SelectPortal>
-																			</Select>
+																			<WebSelectField
+																				options={[
+																					{ value: 'all', label: 'Todas' },
+																					{ value: 'expense', label: 'Despesas do dia a dia' },
+																					{ value: 'mandatory-expense', label: 'Despesas recorrentes' },
+																					{ value: 'gain', label: 'Ganhos do dia a dia' },
+																					{ value: 'mandatory-gain', label: 'Ganhos recorrentes' },
+																				]}
+																				value={tagFilter}
+																				onChange={value => setTagFilter(value as CategoryFilterValue)}
+																				accessibilityLabel="Filtrar categorias por tipo"
+																			/>
 																		</VStack>
 																	</HStack>
 																</VStack>

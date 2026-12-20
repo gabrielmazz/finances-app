@@ -68,7 +68,7 @@ import { Info } from 'lucide-react-native';
 
 import AddExpenseIllustration from '../../assets/UnDraw/addRegisterExpanseScreen.svg';
 
-import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { LUMUS_FORM_CLASS_NAMES, LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 
@@ -831,9 +831,9 @@ export default function AddRegisterExpensesScreen() {
 													accessibilityRole="button"
 													accessibilityLabel="Informações sobre a observação da despesa"
 												>
-													<Info
-														size={14}
-														color={isDarkMode ? '#94A3B8' : '#64748B'}
+										<Info
+											size={14}
+											color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted}
 														style={{ marginLeft: 4 }}
 													/>
 												</Pressable>
@@ -883,9 +883,9 @@ export default function AddRegisterExpensesScreen() {
 													accessibilityRole="button"
 													accessibilityLabel="Informações sobre o formato de pagamento"
 												>
-													<Info
-														size={14}
-														color={isDarkMode ? '#94A3B8' : '#64748B'}
+										<Info
+											size={14}
+											color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted}
 														style={{ marginLeft: 4 }}
 													/>
 												</Pressable>
@@ -914,8 +914,37 @@ export default function AddRegisterExpensesScreen() {
 										isDisabled={isMoneyFormatSelectionDisabled}
 									/>
 									{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
-										<VStack className="mt-3 gap-2">
-											<Text className={LUMUS_FORM_CLASS_NAMES.label}>Modalidade do pagamento</Text>
+						<VStack className="mt-3">
+							<HStack className="mb-2 ml-1 items-center gap-2">
+								<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Modalidade do pagamento</Text>
+								<Popover
+									placement="bottom"
+									size="md"
+									offset={0}
+									shouldFlip
+									focusScope={false}
+									trapFocus={false}
+									trigger={triggerProps => (
+										<Pressable
+											{...triggerProps}
+											hitSlop={8}
+											accessibilityRole="button"
+											accessibilityLabel="Informações sobre a modalidade do pagamento"
+										>
+										<Info size={14} color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted} />
+										</Pressable>
+									)}
+								>
+									<PopoverBackdrop className="bg-transparent" />
+									<PopoverContent className="max-w-[260px] rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+										<PopoverBody className="px-3 py-3">
+											<Text className={`${bodyText} text-xs leading-5`}>
+												Débito: o valor sai do saldo da conta ao registrar a despesa. Crédito: a compra entra na fatura e só reduz o saldo quando for quitada no Bank Movement.
+											</Text>
+										</PopoverBody>
+									</PopoverContent>
+								</Popover>
+							</HStack>
 											<PaymentChoiceCard
 												accessibilityLabel="Modalidade do pagamento"
 												value={paymentMethod ?? ''}
@@ -925,7 +954,6 @@ export default function AddRegisterExpensesScreen() {
 												iconClassName={switchRadioIconClassName}
 												isDisabled={isFormBusy}
 											/>
-											{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra na fatura em aberto. O saldo da conta só diminui quando você quitar esta compra no Bank Movement.</Text> : null}
 										</VStack>
 									) : isTemplateLocked && templateData?.paymentMethod === 'credit' ? (
 										<Text className={`${helperText} mt-3`}>Esta despesa será registrada no crédito da conta selecionada. O saldo só diminui quando você quitar a compra no Bank Movement.</Text>

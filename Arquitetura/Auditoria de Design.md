@@ -8,6 +8,34 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Campos de data e tooltips nos formulários obrigatórios — 2026-12-20
+
+- **Moderado — controles de recorrência dispersos:** dia útil, parcelamento e lembrete ficavam em seções inferiores; a ajuda do crédito ocupava espaço permanente e o ícone de informação não tinha tamanho e alinhamento uniformes.
+- **Correção:** ganhos e despesas mostram o dia útil em card separado abaixo do campo de recebimento/vencimento, antes dos cards de parcelamento e lembrete. O switch de dia útil libera depois de preencher nome e valor previsto positivo. A explicação do crédito virou tooltip; o accordion inferior foi removido. Web e Mobile usam rótulos compactos em caixa alta. O gatilho de 20×20 px alinha o centro do ícone ao texto e mantém área de toque de 44×44 px.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram. No Web local, o DOM confirmou os centros verticais iguais entre ícone e rótulo; o card de dia útil aparece depois do campo de data nos formulários de despesas e ganhos.
+- **Risco residual:** sem captura visual no navegador ou aparelho.
+
+## Espaçamento inicial dos formulários e Configurações Web — 2026-12-20
+
+- **Baixo — início do conteúdo desalinhado:** Transferência, Resgate e Configurações começavam com margem externa de 16 px, enquanto os formulários Web de despesas e ganhos usam 28 px de espaçamento interno antes do conteúdo.
+- **Correção:** os contêineres principais Web agora usam o mesmo `pt-7`; as variantes Mobile mantêm o `mt-4`, alinhado aos formulários Mobile.
+- **Validação:** `npm run lint:styles` e `git diff --check` passaram.
+- **Risco residual:** sem inspeção visual no navegador.
+
+## Dropdowns Web de filtros e formulários — 2026-12-20
+
+- **Moderado — apresentação inconsistente:** alguns `Select` Web abriam o menu nativo do navegador, com aparência cinza fora do design system, em filtros de categoria, tipo da conta e campos de investimento.
+- **Correção:** os dropdowns Web reutilizam `WebSelectField`, com gatilho de 48 px, texto de 16 px e espaçamento tipográfico normal; superfície, opções, foco, disabled e posicionamento vêm dos contratos Lumus. O Mobile conserva os `Select` Gluestack com Actionsheet; valores e regras dos campos não mudaram.
+- **Validação:** `npm run typecheck`, `EXPO_PUBLIC_FIREBASE_MODE=emulator npm run web:export` e `git diff --check` nos arquivos do ajuste passaram. `npm run lint:styles` segue bloqueado por um `style` inline sem registro em `components/uiverse/shared/form-info-popover.tsx`.
+- **Risco residual:** a sessão do navegador local chegou somente à tela de login; filtros autenticados não foram inspecionados visualmente. Conferir tema claro/escuro, teclado e estados desabilitados.
+
+## Hover em datas, bancos e categorias — 2026-12-20
+
+- **Moderado — ponteiro fora do campo visual:** os seletores de banco/categoria não recebiam o contrato compartilhado de hover; o calendário desenha o campo dentro de um `Pressable`, que era o elemento sob o ponteiro.
+- **Correção:** os gatilhos de banco e categoria agora usam `inputInteraction`. Os campos de data encaminham a entrada/saída do ponteiro ao contorno visual, incluindo o intervalo de datas na Home. Inputs, datas e seletores preservam foco e estado aberto; classes web mantêm o hover restrito ao Web.
+- **Validação:** `npm run lint:styles`, `npm run typecheck`, `EXPO_PUBLIC_FIREBASE_MODE=emulator npm run web:export` e `git diff --check` passaram.
+- **Risco residual:** sem inspeção visual no navegador; validar tema claro/escuro e comportamento com os controles desabilitados.
+
 ## Crédito e fatura — 2026-12-19
 
 - Saldo e fatura aberta ocupam cards pareados no Bank Movement; os cards de banco da Home também mostram a fatura da própria conta.

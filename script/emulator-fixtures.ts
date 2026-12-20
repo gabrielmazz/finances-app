@@ -47,7 +47,7 @@ export async function seedEmulatorFixtures() {
 		firestore: { host: '127.0.0.1', port: 8089 },
 	});
 	try {
-		for (const key of ['demo', 'legacy', 'incomplete', 'outsider', 'missing']) {
+		for (const key of ['demo', 'legacy', 'incomplete', 'outsider', 'missing', 'demo-mae']) {
 			const email = `${key}@lumus.test`;
 			const user = await createUserWithEmailAndPassword(auth, email, DEMO_PASSWORD).catch(async (error) => {
 				if (error.code !== 'auth/email-already-in-use') throw error;
@@ -58,6 +58,7 @@ export async function seedEmulatorFixtures() {
 		await setEmulatorClaims(users.incomplete, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
 		await setEmulatorClaims(users.legacy, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
 		await setEmulatorClaims(users.demo, { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
+		await setEmulatorClaims(users['demo-mae'], { lumusAccess: FIXTURE_AUTHORIZATION_GENERATION });
 		await environment.withSecurityRulesDisabled(async (context) => {
 			const db = context.firestore();
 			const create = async (collection: string, id: string, data: Record<string, unknown>) => {
@@ -79,6 +80,12 @@ export async function seedEmulatorFixtures() {
 				relatedIdUsers: [],
 				createdAt: Timestamp.fromDate(new Date('2026-01-01')),
 			});
+			await create('users', users['demo-mae'], {
+				name: 'Mãe da demonstração',
+				email: 'demo-mae@lumus.test',
+				adminUser: false,
+				createdAt: Timestamp.now(),
+			});
 			await create('users', users.incomplete, {
 				relatedIdUsers: [],
 				financialGroupId: 'fixture-group',
@@ -97,6 +104,27 @@ export async function seedEmulatorFixtures() {
 			await create('_authorizations', users.legacy, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: { 'fixture-group': 'admin' } });
 			await create('_authorizations', users.incomplete, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: { 'fixture-group': 'member' } });
 			await create('_authorizations', users.demo, { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: {} });
+			await create('_authorizations', users['demo-mae'], { generation: FIXTURE_AUTHORIZATION_GENERATION, enabled: true, readOwners: [], groups: {} });
+			const participants = [users.demo, users['demo-mae']].sort();
+			const relationshipId = participants.join(':');
+			const acceptedAt = Timestamp.now();
+			await create('financialUserLinks', relationshipId, {
+				schemaVersion: 1,
+				participants,
+				status: 'linked',
+				revision: 2,
+				senderId: users.demo,
+				senderName: 'Pessoa de demonstração',
+				recipientName: 'Mãe da demonstração',
+				inviteId: 'demo-mae-relationship',
+				createdAt: Timestamp.fromMillis(acceptedAt.toMillis() - 60_000),
+				updatedAt: acceptedAt,
+				acceptedAt,
+				lastActorId: users['demo-mae'],
+				lastOperationId: 'demo-mae-acceptance',
+				permissionsFromFirst: [],
+				permissionsFromSecond: [],
+			});
 			await create('banks', 'fixture-legacy-bank', {
 				personId: users.legacy, groupId: null, financialGroupId: null, ledgerGroupId: null,
 				name: 'Banco legado',
@@ -130,7 +158,7 @@ if (process.argv[1]?.endsWith('emulator-fixtures.ts')) {
 	seedEmulatorFixtures()
 		.then(() =>
 			console.log(
-				'Synthetic fixtures ready: demo@lumus.test has sample finances; legacy/incomplete/outsider/missing@lumus.test remain available for compatibility scenarios.',
+				'Synthetic fixtures ready: demo@lumus.test is linked to demo-mae@lumus.test; legacy/incomplete/outsider/missing@lumus.test remain available for compatibility scenarios.',
 			),
 		)
 		.catch((error) => {

@@ -8,7 +8,7 @@ versao: 3.0.0
 
 # Dashboard Home
 
-Cada card de banco também apresenta o total e a quantidade de compras de crédito ainda não quitadas daquela conta. A Home usa a leitura paginada do razão; se não conseguir calcular a fatura, mantém os campos indisponíveis em vez de exibir zero.
+Cada card de banco também apresenta o total das compras de crédito ainda não quitadas daquela conta. A Home usa a leitura paginada do razão; se não conseguir calcular a fatura, mantém o campo indisponível em vez de exibir zero.
 
 Cards de bancos e dinheiro, indicadores, gráficos, calendário de compromissos e timeline permanecem nas composições existentes. `useHomeScreenData` consome contas compartilhadas em `BankAccountsContext`; contas antigas têm saldo em conciliação, nunca zero presumido. A timeline usa o mesmo adaptador e componente do extrato para mostrar até seis movimentos recentes das contas carregadas, em páginas limitadas, sem alterar dados. Receitas, despesas, transferências, saques e aportes ou resgates legados com tipo verificável conservam suas identidades; um vínculo explícito com a última ocorrência de um lançamento obrigatório preserva sua identificação. As demais ocorrências históricas sem vínculo verificável não recebem classificação inventada. Movimentos incompatíveis são omitidos e dados parciais não são apresentados como totais definitivos. Operações de investimentos e demais módulos não reconstruídos permanecem indisponíveis. Abertura de conta não é ganho. Sem prompt automático para novo saldo mensal. Ver [[Gerenciamento de Bancos]] e [[Fundação Firebase Spark]].
 

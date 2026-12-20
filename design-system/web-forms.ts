@@ -17,15 +17,15 @@ export const WEB_EXPENSE_CLASS_NAMES = {
 } as const;
 
 export const WEB_SELECT_CLASS_NAMES = {
-	trigger: `${LUMUS_FORM_CLASS_NAMES.input} flex-row items-center justify-between overflow-hidden px-4`,
-	value: `${LUMUS_CLASS_NAMES.inputText} min-w-0 flex-1`,
-	placeholder: `${LUMUS_CLASS_NAMES.helper} min-w-0 flex-1`,
+	trigger: `${LUMUS_FORM_CLASS_NAMES.input} h-control flex-row items-center justify-between overflow-hidden px-4`,
+	value: `${LUMUS_CLASS_NAMES.inputText} min-w-0 flex-1 text-base tracking-normal`,
+	placeholder: `${LUMUS_CLASS_NAMES.helper} min-w-0 flex-1 text-base tracking-normal`,
 	icon: `${LUMUS_CLASS_NAMES.helper} ml-3 h-4 w-4 flex-none`,
 	menu: LUMUS_FORM_CLASS_NAMES.selectMenu,
 	option: LUMUS_FORM_CLASS_NAMES.selectOption,
 	optionSelected: LUMUS_FORM_CLASS_NAMES.selectOptionSelected,
 	optionDisabled: LUMUS_FORM_CLASS_NAMES.selectOptionDisabled,
-	optionText: LUMUS_CLASS_NAMES.inputText,
+	optionText: `${LUMUS_CLASS_NAMES.inputText} text-base tracking-normal`,
 } as const;
 
 export const WEB_TIME_PICKER_CLASS_NAMES = {

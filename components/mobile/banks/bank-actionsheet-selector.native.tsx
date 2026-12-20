@@ -18,6 +18,8 @@ import { HStack } from '@/components/ui/hstack';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 import { BankIcon } from '@/hooks/useBankIcons';
+import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
+import { cn } from '@/lib/utils';
 
 export type BankActionsheetOption = {
 	id: string;
@@ -149,7 +151,7 @@ export default function BankActionsheetSelector({
 				accessibilityRole="button"
 				accessibilityLabel={accessibilityLabel}
 				accessibilityState={{ disabled: isDisabled, expanded: isOpen }}
-				className={`w-full ${triggerClassName} ${triggerFocusClassName} px-4 py-3 ${isDisabled ? 'opacity-60' : ''}`}
+				className={cn('w-full', triggerClassName, triggerFocusClassName, LUMUS_CLASS_NAMES.inputInteraction, 'px-4 py-3', isDisabled && 'opacity-60')}
 			>
 				<HStack className="items-center justify-between gap-3">
 					<HStack className="min-w-0 flex-1 items-center gap-3">

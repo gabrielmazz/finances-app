@@ -16,18 +16,7 @@ import {
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
 import { Input, InputField } from '@/components/ui/input';
-import {
-	Select,
-	SelectBackdrop,
-	SelectContent,
-	SelectDragIndicator,
-	SelectDragIndicatorWrapper,
-	SelectIcon,
-	SelectInput,
-	SelectItem,
-	SelectPortal,
-	SelectTrigger,
-} from '@/components/ui/select';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
@@ -35,6 +24,8 @@ import { TagIcon } from '@/hooks/useTagIcons';
 import type { TagIconFamily, TagIconStyle } from '@/hooks/useTagIcons';
 import type { TagUsageType } from '@/utils/tagUsage';
 import { normalizeCategorySearch } from '@/utils/categorySearch';
+import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
+import { cn } from '@/lib/utils';
 
 type CategoryTypeFilter = TagUsageType | 'all' | 'unknown';
 const categoryTypeLabels: Record<CategoryTypeFilter, string> = {
@@ -205,7 +196,7 @@ export default function TagActionsheetSelector({
 						accessibilityRole="button"
 						accessibilityLabel={accessibilityLabel}
 						accessibilityState={{ disabled: !canOpenSheet, expanded: isOpen }}
-						className={`w-full ${triggerClassName} px-4 py-3 ${!canOpenSheet ? 'opacity-60' : ''}`}
+						className={cn('w-full', triggerClassName, LUMUS_CLASS_NAMES.inputInteraction, 'px-4 py-3', !canOpenSheet && 'opacity-60')}
 					>
 						<HStack className="items-center justify-between gap-3">
 							<HStack className="min-w-0 flex-1 items-center gap-3">
@@ -280,23 +271,18 @@ export default function TagActionsheetSelector({
 									</VStack>
 									<VStack className="min-w-0 flex-1 gap-1">
 										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Filtrar categorias por tipo</Text>
-										<Select selectedValue={categoryTypeFilter} onValueChange={value => setCategoryTypeFilter(value as CategoryTypeFilter)}>
-											<SelectTrigger variant="outline" size="md" className="w-full">
-												<SelectInput accessibilityLabel="Filtrar categorias por tipo" value={categoryTypeLabels[categoryTypeFilter]} />
-												<SelectIcon />
-											</SelectTrigger>
-											<SelectPortal>
-												<SelectBackdrop />
-												<SelectContent>
-													<SelectDragIndicatorWrapper><SelectDragIndicator /></SelectDragIndicatorWrapper>
-													<SelectItem label="Todas" value="all" />
-													<SelectItem label="Despesas" value="expense" />
-													<SelectItem label="Ganhos" value="gain" />
-													<SelectItem label="Despesas e ganhos" value="both" />
-													<SelectItem label="Sem tipo definido" value="unknown" />
-												</SelectContent>
-											</SelectPortal>
-										</Select>
+										<WebSelectField
+											options={[
+												{ value: 'all', label: 'Todas' },
+												{ value: 'expense', label: 'Despesas' },
+												{ value: 'gain', label: 'Ganhos' },
+												{ value: 'both', label: 'Despesas e ganhos' },
+												{ value: 'unknown', label: 'Sem tipo definido' },
+											]}
+											value={categoryTypeFilter}
+											onChange={value => setCategoryTypeFilter(value as CategoryTypeFilter)}
+											accessibilityLabel="Filtrar categorias por tipo"
+										/>
 									</VStack>
 								</HStack>
 							) : null}

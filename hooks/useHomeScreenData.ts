@@ -205,8 +205,6 @@ export function useHomeScreenData(_personId?: string | null, shouldLoadHistory =
 					colorHex: bank.colorHex,
 					creditOutstandingInCents: !creditOutstanding.available || creditOutstanding.loading || creditOutstanding.error
 						? null : creditOutstanding.invoices[bank.id]?.amountInCents ?? 0,
-					creditPurchaseCount: !creditOutstanding.available || creditOutstanding.loading || creditOutstanding.error
-						? null : creditOutstanding.invoices[bank.id]?.purchaseCount ?? 0,
 					source: bank.source,
 					institutionKey: bank.institutionKey,
 				})),

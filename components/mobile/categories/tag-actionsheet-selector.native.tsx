@@ -30,11 +30,12 @@ import {
 } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
-import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { LUMUS_CLASS_NAMES, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { TagIcon } from '@/hooks/useTagIcons';
 import type { TagIconFamily, TagIconStyle } from '@/hooks/useTagIcons';
 import type { TagUsageType } from '@/utils/tagUsage';
 import { normalizeCategorySearch } from '@/utils/categorySearch';
+import { cn } from '@/lib/utils';
 
 type CategoryTypeFilter = TagUsageType | 'all' | 'unknown';
 const categoryTypeLabels: Record<CategoryTypeFilter, string> = {
@@ -206,7 +207,7 @@ export default function TagActionsheetSelector({
 						accessibilityRole="button"
 						accessibilityLabel={accessibilityLabel}
 						accessibilityState={{ disabled: !canOpenSheet, expanded: isOpen }}
-						className={`w-full ${triggerClassName} ${triggerFocusClassName} px-4 py-3 ${!canOpenSheet ? 'opacity-60' : ''}`}
+						className={cn('w-full', triggerClassName, triggerFocusClassName, LUMUS_CLASS_NAMES.inputInteraction, 'px-4 py-3', !canOpenSheet && 'opacity-60')}
 					>
 						<HStack className="items-center justify-between gap-3">
 							<HStack className="min-w-0 flex-1 items-center gap-3">
