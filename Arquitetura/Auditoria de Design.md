@@ -8,6 +8,13 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Permissões de valor efetivo em ciclos obrigatórios — 2026-12-21
+
+- **Moderado — alteração de um valor previsto precisava de autorização própria:** o titular agora habilita ajuste de pagamentos e recebimentos obrigatórios na seção Conta principal; titulares vinculados controlam as mesmas concessões para cada pessoa.
+- **Comportamento:** ajustar exige também permissão de confirmar o ciclo. A diferença vale para uma única parcela, mantém o previsto do modelo e aplica ao saldo o valor efetivo. Web, Mobile, listas e Home só expõem o campo quando há concessão.
+- **Disponibilidade técnica:** `paymentExtensionsEnabled` continua desativado no recibo oficial e as Rules oficiais ainda não aceitam as novas concessões. O mapa completo fica em [[Processo de Release]].
+- **Risco residual:** esta execução não publicou Rules, não alterou o recibo e não fez inspeção visual em navegador ou aparelho.
+
 ## Permissão e registro de ajuste de saldo — 2026-12-21
 
 - **Moderado — correção de saldo altera o valor mostrado no Lumus:** o formulário agora avisa que o valor informado muda o saldo registrado. Em Meu perfil, o titular pode conceder ou retirar uma permissão independente para ajustes nas contas pessoais ativas com saldo confirmado.

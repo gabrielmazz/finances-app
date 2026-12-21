@@ -1,4 +1,5 @@
 import type { ExpensePaymentMethod } from '@/domain/movements';
+import { canUseRecordPermission } from '@/domain/banks';
 import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
@@ -274,7 +275,8 @@ export default function AddRegisterExpensesScreen() {
 		templateTagIconStyle?: string | string[];
 		templateMandatoryExpenseId?: string | string[];
 		templateMandatoryExpensePaymentMethod?: string | string[];
-		templateMandatoryExpenseSettlement?: string | string[];
+		templateMandatoryExpenseAdvanceAfterPaid?: string | string[];
+		templateMandatoryExpenseRevision?: string | string[];
 		templateMandatoryExpenseInstallmentsCount?: string | string[];
 		templateLockTag?: string | string[];
 		investmentIdForAdjustment?: string | string[];
@@ -322,8 +324,9 @@ export default function AddRegisterExpensesScreen() {
 		const usesBusinessDaysParam = decodeParam(params.templateUsesBusinessDays);
 		const mandatoryExpenseId = decodeParam(params.templateMandatoryExpenseId);
 		const mandatoryExpensePaymentMethod = decodeParam(params.templateMandatoryExpensePaymentMethod);
-		const mandatoryExpenseSettlement = decodeParam(params.templateMandatoryExpenseSettlement);
-		const installmentsToSettle = parseNumberParam(params.templateMandatoryExpenseInstallmentsCount);
+		const advanceAfterPaid = decodeParam(params.templateMandatoryExpenseAdvanceAfterPaid) === '1';
+		const expectedRevision = parseNumberParam(params.templateMandatoryExpenseRevision);
+		const installmentsToAdvance = parseNumberParam(params.templateMandatoryExpenseInstallmentsCount);
 		const lockTagParam = decodeParam(params.templateLockTag);
 		const investmentAdjustmentId = decodeParam(params.investmentIdForAdjustment);
 		const investmentDelta = parseNumberParam(params.investmentDeltaInCents);
@@ -361,8 +364,9 @@ export default function AddRegisterExpensesScreen() {
 			usesBusinessDays: usesBusinessDaysParam === '1',
 			mandatoryExpenseId,
 			paymentMethod: mandatoryExpensePaymentMethod === 'credit' ? 'credit' as const : undefined,
-			isMandatoryExpenseSettlement: mandatoryExpenseSettlement === '1',
-			installmentsToSettle,
+			advanceAfterPaid,
+			expectedRevision,
+			installmentsToAdvance,
 			lockTag: lockTagParam === '1',
 			investmentAdjustmentId,
 			investmentDeltaInCents: typeof investmentDelta === 'number' ? investmentDelta : undefined,
@@ -380,7 +384,8 @@ export default function AddRegisterExpensesScreen() {
 		params.templateLockTag,
 		params.templateMandatoryExpenseId,
 		params.templateMandatoryExpensePaymentMethod,
-		params.templateMandatoryExpenseSettlement,
+		params.templateMandatoryExpenseAdvanceAfterPaid,
+		params.templateMandatoryExpenseRevision,
 		params.templateMandatoryExpenseInstallmentsCount,
 		params.templateName,
 		params.templateTagId,
@@ -400,7 +405,9 @@ export default function AddRegisterExpensesScreen() {
 	}, [templateData]);
 	const templateTagDisplayName = templateData?.tagName ?? null;
 	const isTemplateLocked = Boolean(linkedMandatoryExpenseId && !isEditing);
-	const canAdjustInstallment = isTemplateLocked && supportsNewPaymentFields &&
+	const canAdjustInstallment = isTemplateLocked && supportsNewPaymentFields && Boolean(linkedMandatoryExpenseId && movementScope &&
+		canUseRecordPermission(movementScope, linkedMandatoryExpenseId, 'expense-cycle-confirm') &&
+		canUseRecordPermission(movementScope, linkedMandatoryExpenseId, 'expense-cycle-adjust')) &&
 		(Array.isArray(params.templateAdjustableInstallment) ? params.templateAdjustableInstallment[0] : params.templateAdjustableInstallment) === '1';
 	const plannedAmount = isTemplateLocked ? templateData?.valueInCents : undefined;
 	const adjustment = canAdjustInstallment && plannedAmount && expenseValueCents ? expenseValueCents - plannedAmount : 0;
@@ -419,7 +426,7 @@ export default function AddRegisterExpensesScreen() {
 		(isBankSelectionRequired && !selectedBankId) ||
 		!parsedExpenseDate;
 	const isExpenseValueDisabled = !hasExpenseName || isFormBusy;
-	const isExpenseDateDisabled = !hasExpenseName || !hasExpenseValue || isFormBusy;
+	const isExpenseDateDisabled = !hasExpenseName || !hasExpenseValue || isFormBusy || templateData?.advanceAfterPaid === true;
 	const isExplanationDisabled = !hasExpenseName || !hasExpenseValue || isFormBusy;
 	const isMoneyFormatSelectionDisabled = !hasExpenseName || !hasExpenseValue || !parsedExpenseDate || isFormBusy;
 	const isBankFieldPrerequisitesIncomplete = !hasExpenseName || !hasExpenseValue || !parsedExpenseDate;
@@ -563,11 +570,11 @@ export default function AddRegisterExpensesScreen() {
 		if (!category) return;
 		const [day, month, year] = expenseDate.split('/');
 		try {
-			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && (isTemplateLocked ? templateData?.paymentMethod === 'credit' : (supportsNewPaymentFields || editableMovement?.paymentMethod) && !!paymentMethod) ? { paymentMethod: isTemplateLocked ? 'credit' : paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToSettle ?? 1, expectedCents: plannedAmount } : undefined))) return;
+			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && (isTemplateLocked ? templateData?.paymentMethod === 'credit' : (supportsNewPaymentFields || editableMovement?.paymentMethod) && !!paymentMethod) ? { paymentMethod: isTemplateLocked ? 'credit' : paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToAdvance ?? 1, expectedCents: plannedAmount, advanceAfterPaid: templateData?.advanceAfterPaid, expectedRevision: templateData?.expectedRevision } : undefined))) return;
 			showNotifierAlert({ type: 'success', description: isEditing ? 'Despesa atualizada.' : 'Despesa cadastrada.' });
 			navigateToHomeDashboard();
 		} catch (error) { showNotifierAlert({ type: 'error', description: errorMessage(error) }); }
-	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToSettle, templateData?.paymentMethod, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
+	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToAdvance, templateData?.advanceAfterPaid, templateData?.expectedRevision, templateData?.paymentMethod, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
 
 	const handleCloseMandatoryExpenseSuggestionModal = React.useCallback(() => {
 		setMandatoryExpenseSuggestion(null);

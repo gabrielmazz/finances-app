@@ -25,4 +25,8 @@ Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 Na 1.7.1, o cadastro e a edição usam a data civil de São Paulo. O Firestore registra criação e atualização automaticamente. O extrato mostra a hora histórica quando existe um instante registrado. As contas de referência seguem a conciliação de [[Gerenciamento de Bancos]].
 
+Cada parcela adiantada por um modelo obrigatório fica como movimento bancário próprio, ligado ao ID do modelo, ao ciclo e ao movimento obrigatório anterior. O saldo considera cada movimento. IDs com sufixo de revisão identificam esses movimentos adicionais. A ação para desfazer fica oculta quando há um adiantamento separado no ciclo, pois a Rule de cancelamento excede o limite de avaliação do Firestore.
+
 Na revisão de 25/11, o emulador e a candidata canônica permitem receitas em dinheiro com accountId nulo. Esses lançamentos aparecem no extrato e nos totais sem alterar saldo bancário. Ver [[Transações de Despesas]] e [[Receitas Fixas]].
+
+Na candidata local, o recebimento de um ciclo obrigatório pode registrar um valor efetivo diferente do previsto em `plannedInstallmentCents`. `amountCents` permanece como valor da receita, dos totais e do crédito bancário; a diferença não altera a estimativa do modelo nem os ciclos futuros. O titular ou a pessoa vinculada precisa da concessão **Ajustar valor de recebimentos obrigatórios** e da permissão para confirmar o ciclo. A disponibilidade oficial também depende das Rules compatíveis e de `paymentExtensionsEnabled` no recibo.

@@ -5,6 +5,7 @@ export const LINKED_PERMISSION_GROUPS = [
     ['expense-template-create', 'Cadastrar gastos obrigatórios'],
     ['expense-template-manage', 'Editar e arquivar gastos obrigatórios'],
     ['expense-cycle-confirm', 'Registrar pagamentos de gastos obrigatórios'],
+    ['expense-cycle-adjust', 'Ajustar valor de pagamentos obrigatórios'],
     ['expense-cycle-reverse', 'Estornar pagamentos de gastos obrigatórios'],
   ] },
   { title: 'Ganhos', options: [
@@ -13,6 +14,7 @@ export const LINKED_PERMISSION_GROUPS = [
     ['gain-template-create', 'Cadastrar ganhos obrigatórios'],
     ['gain-template-manage', 'Editar e arquivar ganhos obrigatórios'],
     ['gain-cycle-confirm', 'Registrar recebimentos de ganhos obrigatórios'],
+    ['gain-cycle-adjust', 'Ajustar valor de recebimentos obrigatórios'],
     ['gain-cycle-reverse', 'Estornar recebimentos de ganhos obrigatórios'],
   ] },
   { title: 'Contas e categorias', options: [
@@ -26,8 +28,26 @@ export const LINKED_PERMISSION_GROUPS = [
 
 export type LinkedPermission = (typeof LINKED_PERMISSION_GROUPS)[number]['options'][number][0];
 export const LINKED_PERMISSIONS = LINKED_PERMISSION_GROUPS.flatMap(group => [...group.options]).map(([key]) => key);
+export const SELF_ACCOUNT_PERMISSION_KEYS = ['balance-adjustment', 'expense-cycle-adjust', 'gain-cycle-adjust'] as const;
+export type SelfAccountPermission = (typeof SELF_ACCOUNT_PERMISSION_KEYS)[number];
+export const SELF_ACCOUNT_PERMISSION_OPTIONS = [
+  ['balance-adjustment', 'Registrar e reverter ajustes de saldo'],
+  ['expense-cycle-adjust', 'Ajustar valor de pagamentos obrigatórios'],
+  ['gain-cycle-adjust', 'Ajustar valor de recebimentos obrigatórios'],
+] as const satisfies readonly (readonly [SelfAccountPermission, string])[];
 export const BALANCE_ADJUSTMENT_PERMISSION_HELP = 'Permite que esta pessoa ajuste o saldo das suas contas pessoais ativas com saldo confirmado. O ajuste muda o saldo no Lumus e fica registrado no extrato. Conceda somente a alguém de confiança; você pode revogar esta permissão.';
 export const SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP = 'Permite ajustar e reverter o saldo das suas contas pessoais ativas com saldo confirmado. O ajuste altera o saldo no Lumus e fica registrado no extrato. Você pode desativar esta permissão a qualquer momento.';
+export const MANDATORY_AMOUNT_ADJUSTMENT_PERMISSION_HELP = 'Permite alterar o valor efetivo deste pagamento ou recebimento obrigatório sem mudar a previsão dos próximos ciclos. Também exige a permissão para registrar o ciclo. O recurso depende do suporte técnico na versão do app, no recibo e nas Rules publicadas.';
+export const LINKED_PERMISSION_HELP: Partial<Record<LinkedPermission, string>> = {
+  'balance-adjustment': BALANCE_ADJUSTMENT_PERMISSION_HELP,
+  'expense-cycle-adjust': MANDATORY_AMOUNT_ADJUSTMENT_PERMISSION_HELP,
+  'gain-cycle-adjust': MANDATORY_AMOUNT_ADJUSTMENT_PERMISSION_HELP,
+};
+export const SELF_ACCOUNT_PERMISSION_HELP: Record<SelfAccountPermission, string> = {
+  'balance-adjustment': SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP,
+  'expense-cycle-adjust': MANDATORY_AMOUNT_ADJUSTMENT_PERMISSION_HELP,
+  'gain-cycle-adjust': MANDATORY_AMOUNT_ADJUSTMENT_PERMISSION_HELP,
+};
 
 export function parseLinkedPermissions(value: unknown): LinkedPermission[] {
   return Array.isArray(value) ? LINKED_PERMISSIONS.filter(permission => value.includes(permission)) : [];

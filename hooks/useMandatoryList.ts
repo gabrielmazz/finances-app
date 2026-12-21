@@ -1,5 +1,5 @@
 import type { LinkedPermission } from '@/domain/linkedPermissions';
-import { canUseRecordPermission, resolveScopedRecord } from '@/domain/banks';
+import { canUseRecordPermission, resolveScopedRecord, scopedRecordId } from '@/domain/banks';
 import { useCategoryRevision } from './useCategoryRevision';
 import { useIsFocused } from 'expo-router';
 import React from 'react';
@@ -68,24 +68,39 @@ export function useMandatoryList(type: MovementType) {
       const remaining = template.installmentTotal === null ? null : template.installmentTotal - template.installmentsCompleted;
       const isInstallmentComplete = remaining === 0;
       const date = template.lastMovementDate ? civilDate(template.lastMovementDate) : null;
-      const lastId = date ? `${template.id}-${template.lastCycle}` : null;
+      const lastId = date ? (() => {
+        const target = resolveScopedRecord(scope!, template.id);
+        return scopedRecordId(target.scope.id, template.lastMovementId ?? `${target.id}-${template.lastCycle}`);
+      })() : null;
       return { ...template, tagId, resolvedDueDate: due.date, holidayName: due.holiday?.name ?? null,
         installmentStartDate: startDate, installmentEndDate: getMandatoryInstallmentEndDateFromTotal(startDate, template.installmentTotal),
         installmentLabel: remaining === null ? null : `${template.installmentsCompleted} de ${template.installmentTotal} parcelas`,
         remainingInstallments: remaining ?? undefined, isInstallmentComplete, remainingValueInCents: remaining ? mandatoryAmount(template, remaining) : 0,
-        displayValueInCents: complete ? template.lastAmountCents ?? template.valueInCents : isInstallmentComplete ? template.valueInCents : mandatoryAmount(template, 1),
+        displayValueInCents: complete ? template.lastCycleAmountCents ?? template.lastAmountCents ?? template.valueInCents : isInstallmentComplete ? template.valueInCents : mandatoryAmount(template, 1),
         isPaidForCurrentCycle: complete, lastPaymentCycle: date ? template.lastCycle : null, lastPaymentDate: date, lastPaymentExpenseId: lastId,
         lastPaymentValueInCents: template.lastAmountCents,
         isReceivedForCurrentCycle: complete, lastReceiptCycle: date ? template.lastCycle : null, lastReceiptDate: date, lastReceiptGainId: lastId,
         lastReceiptValueInCents: template.lastAmountCents };
     });
-  }, [items]);
-  const canAct = React.useCallback((action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => {
+  }, [items, scope]);
+  const canAct = React.useCallback((action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', id: string) => {
     if (!scope || !accounts.canWrite) return false;
+    if (action === 'reclaim') {
+      const item = items?.find(value => value.id === id);
+      if (item && (item.lastCycleInstallments ?? item.lastInstallments) > item.lastInstallments) return false;
+    }
     const permission: LinkedPermission = action === 'edit' || action === 'delete' ? `${type}-template-manage`
       : action === 'reclaim' ? `${type}-cycle-reverse` : `${type}-cycle-confirm`;
     return canUseRecordPermission(scope, id, permission);
-  }, [scope, accounts.canWrite, type]);
+  }, [scope, accounts.canWrite, type, items]);
+  const canAdjustAmount = React.useCallback((id: string) => {
+    if (!scope || !accounts.canWrite) return false;
+    return canAct('register', id) && canUseRecordPermission(scope, id, `${type}-cycle-adjust`);
+  }, [scope, accounts.canWrite, type, canAct]);
+  const canUndoLatest = React.useCallback((id: string) => {
+    const item = items?.find(value => value.id === id);
+    return !!item && (item.lastCycleInstallments ?? item.lastInstallments) <= item.lastInstallments;
+  }, [items]);
 
   async function change(id: string, action: 'delete' | 'reclaim') {
     const item = items?.find(value => value.id === id);
@@ -99,7 +114,8 @@ export function useMandatoryList(type: MovementType) {
     }
     else {
       if (!item.lastCycle || !item.lastMovementDate) throw Error('mandatory/cycle-unavailable');
-      await cancelMandatoryCycle(client, target.scope, target.id, item.lastCycle, item.revision);
+      await cancelMandatoryCycle(client, target.scope, target.id, item.lastCycle, item.revision,
+        item.lastMovementId ?? `${target.id}-${item.lastCycle}`);
       await accounts.refreshAfterMovement(scope);
     }
   }
@@ -110,5 +126,5 @@ export function useMandatoryList(type: MovementType) {
   const visible = state.identity === identity ? state : null;
   return { rows, canAct, canWrite: accounts.canWrite, tags: visible?.tags ?? {}, isLoading: !!scope && (!visible || visible.loading && !visible.items),
     isRefreshing: !!visible?.items && visible.loading, hasLoadedData: !!visible?.items, loadError: visible?.error ?? null,
-    load, change, amount };
+    load, change, amount, canAdjustAmount, canUndoLatest };
 }

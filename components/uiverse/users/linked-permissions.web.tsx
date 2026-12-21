@@ -2,7 +2,7 @@ import { Checkbox, Drawer, MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
-import { BALANCE_ADJUSTMENT_PERMISSION_HELP, LINKED_PERMISSION_GROUPS } from '@/domain/linkedPermissions';
+import { LINKED_PERMISSION_GROUPS, LINKED_PERMISSION_HELP } from '@/domain/linkedPermissions';
 import type { LinkedRelationship } from '@/firebase/relationships';
 import { useLinkedPermissionsEditor } from '@/hooks/useLinkedPermissionsEditor';
 import { cn } from '@/lib/utils';
@@ -28,14 +28,14 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
             {LINKED_PERMISSION_GROUPS.map(group => (
               <fieldset key={group.title} className="min-w-0">
                 <legend className={cn(ui.body, 'font-bold')}>{group.title}</legend>
-                {group.options.map(([key, label]) => key === 'balance-adjustment' ? (
+                {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
                   <div key={key} className="inline-flex max-w-full items-center gap-1">
                     <Checkbox color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}
                       onChange={event => editor.toggle(key, event.currentTarget.checked)}
                       className="w-fit max-w-full"
                       classNames={{ body: 'min-h-12 min-w-0 items-center', label: cn(ui.body, 'max-w-[280px] py-2'), input: ui.focusRing }} />
-                    <FormInfoPopover accessibilityLabel="Informações sobre ajuste de saldo"
-                      content={BALANCE_ADJUSTMENT_PERMISSION_HELP} textClassName={ui.body} />
+                    <FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
+                      content={LINKED_PERMISSION_HELP[key]!} textClassName={ui.body} />
                   </div>
                 ) : (
                   <Checkbox key={key} color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}

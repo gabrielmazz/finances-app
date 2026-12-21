@@ -8,6 +8,7 @@ export type HomeMandatoryItem = {
 	installmentLabel: string | null;
 	status: 'pending' | 'paid' | 'received';
 	canRegister: boolean;
+	canAdjustAmount: boolean;
 	registration?: {
 		tagId: string;
 		description: string;

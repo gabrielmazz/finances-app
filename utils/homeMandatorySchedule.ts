@@ -16,7 +16,7 @@ export function getHomeMandatoryRegistrationDestination(
 	const templateParams = {
 		templateName: encodeURIComponent(item.name),
 		templateValueInCents: String(item.valueInCents),
-		templateAdjustableInstallment: '1',
+		templateAdjustableInstallment: item.canAdjustAmount ? '1' : undefined,
 		templateTagId: item.registration.tagId,
 		templateDueDay: String(item.registration.dueDay),
 		templateUsesBusinessDays: item.registration.usesBusinessDays ? '1' : undefined,

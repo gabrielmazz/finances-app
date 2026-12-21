@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { errorMessage } from '@/application/errors';
+import { SELF_ACCOUNT_PERMISSION_KEYS, type SelfAccountPermission } from '@/domain/linkedPermissions';
 import { getFirebaseClient } from '@/firebase/client';
 import { setSelfAccountPermissions, type SelfAccountPermissions } from '@/firebase/selfAccountPermissions';
 
@@ -28,8 +29,13 @@ export function useSelfAccountPermissionsEditor(
 		if (!locked.current) setBaseline(null);
 	}
 
-	function toggle(enabled: boolean) {
-		setDraft(enabled ? ['balance-adjustment'] : []);
+	function toggle(permission: SelfAccountPermission, enabled: boolean) {
+		setDraft(current => {
+			const next = enabled
+				? current.includes(permission) ? current : [...current, permission]
+				: current.filter(item => item !== permission);
+			return SELF_ACCOUNT_PERMISSION_KEYS.filter(item => next.includes(item));
+		});
 	}
 
 	async function save() {

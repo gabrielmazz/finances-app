@@ -38,7 +38,9 @@ export function useMovementSubmit() {
   const running = React.useRef(false);
   const completed = React.useRef<{ key: string; draft: string | null } | null>(null);
   const resetBankOperation = React.useCallback(() => { completed.current = null; }, []);
-  const save = React.useCallback(async (value: MovementSubmission, original: MovementSubmission, existing: Movement | null, mandatory?: { id: string; installments: number; expectedCents?: number }) => {
+  const save = React.useCallback(async (value: MovementSubmission, original: MovementSubmission, existing: Movement | null, mandatory?: {
+    id: string; installments: number; expectedCents?: number; advanceAfterPaid?: boolean; expectedRevision?: number;
+  }) => {
     if (!workspace) throw Error('movements/invalid-context');
     if (!canWrite) throw Error('read-only/operation');
     const targetId = existing?.id ?? mandatory?.id ?? ('creditPurchaseId' in value ? value.creditPurchaseId : null) ?? value.accountId ?? ('categoryId' in value ? value.categoryId : null);
@@ -54,7 +56,8 @@ export function useMovementSubmit() {
       const id = scopedId(mandatory.id);
       const fields = movementFields(value);
       const template = workspace.owners ? await readMandatoryTemplate(client, scope, id) : null;
-      return await confirmMandatoryCycle(client, scope, id, template ? { ...fields, name: template.name } : fields, mandatory.installments, mandatory.expectedCents);
+      return await confirmMandatoryCycle(client, scope, id, template ? { ...fields, name: template.name } : fields,
+        mandatory.installments, mandatory.expectedCents, { advanceAfterPaid: mandatory.advanceAfterPaid, expectedRevision: mandatory.expectedRevision });
     }
     if (existing) {
       if ('operation' in value) throw Error('movements/unsupported-edit');
@@ -99,7 +102,9 @@ export function useMovementSubmit() {
     await releaseIntent();
     return saved;
   }, [workspace, canWrite]);
-  const submit = React.useCallback(async (value: MovementSubmission, existing: Movement | null = null, mandatory?: { id: string; installments: number; expectedCents?: number }) => {
+  const submit = React.useCallback(async (value: MovementSubmission, existing: Movement | null = null, mandatory?: {
+    id: string; installments: number; expectedCents?: number; advanceAfterPaid?: boolean; expectedRevision?: number;
+  }) => {
     if (running.current) throw Error('movements/in-progress');
     running.current = true;
     setIsSubmitting(true);

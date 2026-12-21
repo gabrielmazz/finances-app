@@ -29,6 +29,7 @@ export type Movement = MovementInput & {
   status: 'posted' | 'cancelled';
   revision: number;
   creditPaymentMovementId?: string;
+  installmentCount?: number;
 };
 export type BankOperationInput = Pick<MovementInput, 'amountCents' | 'date' | 'time' | 'referenceTreatment' | 'explanation'> & { accountId: string };
 export type BankTransferInput = BankOperationInput & { destinationAccountId: string; destinationReferenceTreatment?: ReferenceChoice };

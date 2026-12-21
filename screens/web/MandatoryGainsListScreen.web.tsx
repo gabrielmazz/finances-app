@@ -15,7 +15,7 @@ import { Box } from '@/components/ui/box';
 import { Button,ButtonIcon,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
-import { AddIcon,DownloadIcon,EditIcon,Icon,RepeatIcon,TrashIcon } from '@/components/ui/icon';
+import { AddIcon,CheckCircleIcon,DownloadIcon,EditIcon,Icon,RepeatIcon,TrashIcon } from '@/components/ui/icon';
 import { Image } from '@/components/ui/image';
 import {
 Modal,
@@ -67,6 +67,7 @@ import { exportHtmlReport } from '@/utils/reportExport';
 import MandatoryGainListIllustration from '../../assets/UnDraw/mandatoryGainsListScreen.svg';
 
 type MandatoryGainItem = DateCalendarItem & {
+	revision?: number;
 
 	usesBusinessDays?: boolean;
 	resolvedDueDate?: Date | null;
@@ -88,6 +89,7 @@ type MandatoryGainItem = DateCalendarItem & {
 
 type PendingGainAction =
 	| { type: 'register'; gain: MandatoryGainItem }
+	| { type: 'advance'; gain: MandatoryGainItem }
 	| { type: 'edit'; gain: MandatoryGainItem }
 	| { type: 'delete'; gain: MandatoryGainItem }
 	| { type: 'reclaim'; gain: MandatoryGainItem };
@@ -274,8 +276,6 @@ export default function MandatoryGainsListScreen() {
 		() =>
 			gains.map(gain => ({
 				...gain,
-				// A quitação antecipada é exclusiva de despesas; ganhos não expõem essa ação.
-				installmentTotal: null,
 				isCompletedForCurrentCycle: gain.isReceivedForCurrentCycle || gain.isInstallmentComplete,
 				canReclaimCurrentCycle: gain.isReceivedForCurrentCycle,
 				lastStatusDate: gain.lastReceiptDate ?? null,
@@ -419,7 +419,7 @@ setPendingAction(null);
 }, []);
 
 	const selectedReceiptInstallments = React.useMemo(() => {
-		if (pendingAction?.type !== 'register' || typeof pendingAction.gain.installmentTotal !== 'number') {
+		if ((pendingAction?.type !== 'register' && pendingAction?.type !== 'advance') || typeof pendingAction.gain.installmentTotal !== 'number') {
 			return 1;
 		}
 
@@ -430,7 +430,7 @@ setPendingAction(null);
 			: 0;
 	}, [pendingAction, receiptInstallmentCount]);
 
-	const selectedReceiptValueInCents = pendingAction?.type === 'register' && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
+	const selectedReceiptValueInCents = pendingAction && (pendingAction.type === 'register' || pendingAction.type === 'advance') && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
 
 	const handleConfirmAction = async () => {
 		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || actionLock.current) return;
@@ -440,7 +440,7 @@ setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addMandatoryGains, { gainTemplateId: item.id });
 			return;
 		}
-		if (type === 'register') {
+		if (type === 'register' || type === 'advance') {
 			const installments = selectedReceiptInstallments;
 			const cents = installments ? list.amount(item.id, installments) : null;
 			if (!cents) return;
@@ -448,12 +448,14 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterGain, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 && list.canAdjustAmount(item.id) ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
 				templateMandatoryGainId: item.id,
 				templateMandatoryGainInstallmentsCount: String(installments),
+				templateMandatoryGainAdvanceAfterPaid: type === 'advance' && item.isReceivedForCurrentCycle ? '1' : undefined,
+				templateMandatoryGainRevision: type === 'advance' && item.isReceivedForCurrentCycle ? String(item.revision) : undefined,
 
 				templateTagName: tag?.name ? encodeURIComponent(tag.name) : undefined,
 				templateTagIconFamily: tag?.iconFamily ? encodeURIComponent(tag.iconFamily) : undefined,
@@ -630,11 +632,8 @@ setPendingAction(null);
 	]);
 
 	const handleCalendarAction = React.useCallback(
-		(action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', gain: DateCalendarItem) => {
-			if (action === 'settle') {
-				return;
-			}
-			if (action === 'register') {
+		(action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', gain: DateCalendarItem) => {
+			if (action === 'register' || action === 'advance') {
 				setReceiptInstallmentCount('1');
 			}
 			setPendingAction({ type: action, gain: gain as MandatoryGainItem });
@@ -675,6 +674,17 @@ setPendingAction(null);
 						: `Informe de 1 a ${pendingAction.gain.remainingInstallments ?? 0} parcela(s) para receber.`
 					: `Deseja registrar “${gainName}” como um novo ganho?`,
 				confirmLabel: 'Registrar',
+				action: 'primary' as const,
+			};
+		}
+
+		if (pendingAction.type === 'advance') {
+			return {
+				title: 'Adiantar parcelas',
+				message: selectedReceiptInstallments > 0 && selectedReceiptValueInCents
+					? `${pendingAction.gain.isReceivedForCurrentCycle ? 'Registrar em um lançamento separado' : 'Registrar'} ${selectedReceiptInstallments} parcela(s) de “${gainName}” no valor de ${formatCurrencyBRL(selectedReceiptValueInCents)}?${pendingAction.gain.isReceivedForCurrentCycle ? ' O ganho recebido neste mês será preservado.' : ''}`
+					: `Informe de 1 a ${pendingAction.gain.remainingInstallments ?? 0} parcela(s) para adiantar.`,
+				confirmLabel: 'Continuar',
 				action: 'primary' as const,
 			};
 		}
@@ -1092,6 +1102,15 @@ setPendingAction(null);
 																							<RNText className="text-xs font-semibold text-white">Registrar</RNText>
 																						</Pressable>
 
+										{typeof gain.installmentTotal === 'number' && !gain.isInstallmentComplete && list.canAct('advance', gain.id) ? (
+											<Pressable onPress={() => handleCalendarAction('advance', gain)} accessibilityRole="button"
+												accessibilityLabel={`Adiantar parcelas de ${gain.name}`}
+												className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300">
+												<Icon as={CheckCircleIcon} size="sm" className="text-white" />
+												<RNText className="text-xs font-semibold text-white">Adiantar parcelas</RNText>
+											</Pressable>
+										) : null}
+
 																						<Pressable
 																							disabled={!list.canAct('edit', gain.id)}
 																							onPress={() => setPendingAction({ type: 'edit', gain })}
@@ -1103,7 +1122,7 @@ setPendingAction(null);
 																							<RNText className="text-xs font-semibold text-white">Editar</RNText>
 																						</Pressable>
 
-																						{gain.isReceivedForCurrentCycle ? (
+																{gain.isReceivedForCurrentCycle && list.canUndoLatest(gain.id) ? (
 																							<Pressable
 																								disabled={!list.canAct('reclaim', gain.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', gain })}
@@ -1160,7 +1179,7 @@ setPendingAction(null);
 							<Text className={bodyText}>{actionModalCopy.message}</Text>
 							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
 							{null}
-							{pendingAction?.type === 'register' && typeof pendingAction.gain.installmentTotal === 'number' ? (
+							{(pendingAction?.type === 'register' || pendingAction?.type === 'advance') && typeof pendingAction.gain.installmentTotal === 'number' ? (
 								<VStack className="mt-4 gap-2">
 									<Text className="text-sm font-semibold text-slate-900 dark:text-slate-100">Quantidade de parcelas</Text>
 									<TextInput
@@ -1191,7 +1210,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || (pendingAction.type === 'register' && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || ((pendingAction.type === 'register' || pendingAction.type === 'advance') && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (
