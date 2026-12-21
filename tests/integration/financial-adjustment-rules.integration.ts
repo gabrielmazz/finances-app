@@ -18,6 +18,7 @@ import { initializeTestEnvironment, assertFails, type RulesTestEnvironment } fro
 import { register } from '../../application/account';
 import { createBank, readBank } from '../../firebase/banks';
 import { cancelBankOperation, createBankBalanceAdjustment, newMovementId } from '../../firebase/movements';
+import { setSelfAccountPermissions } from '../../firebase/selfAccountPermissions';
 import type { BankScope } from '../../domain/banks';
 import { DEMO_PASSWORD, LOCAL_PROJECT } from '../../script/emulator-fixtures';
 
@@ -94,7 +95,7 @@ before(async () => {
 		firestore: {
 			host: '127.0.0.1',
 			port: 8089,
-			rules: readFileSync('security/financial-links-published.rules', 'utf8'),
+			rules: readFileSync('security/financial-canonical.rules', 'utf8'),
 		},
 	});
 	client = createClient();
@@ -119,9 +120,19 @@ after(async () => {
 	await environment.cleanup();
 });
 
-test('published financial rules support only owner-authored, balance-consistent personal adjustments', async () => {
+test('canonical rules require explicit self permission for balance-consistent personal adjustments', async () => {
 	const bank = await readBank(client, scope, { id: bankId, source: 'new' });
 	const firstId = newMovementId(client, scope);
+	await assert.rejects(createBankBalanceAdjustment(client, scope, firstId, {
+		accountId: bankId,
+		date: '2025-02-01',
+		previousBalanceCents: bank.balanceInCents!,
+		targetBalanceCents: 200000,
+		expectedBalanceRevision: await bankRevision(),
+		explanation: '',
+	}), /relationships\/operation-denied/);
+	await setSelfAccountPermissions(client, scope.uid, [], ['balance-adjustment']);
+	scope = { ...scope, linkedPermissions: ['balance-adjustment'] };
 	await createBankBalanceAdjustment(client, scope, firstId, {
 		accountId: bankId,
 		date: '2025-02-01',
@@ -154,4 +165,14 @@ test('published financial rules support only owner-authored, balance-consistent 
 	const outsiderBank = outsider.doc(`financialContexts/personal:${scope.id}/bankAccounts/${bankId}`);
 	await assertFails(outsiderBank.get());
 	assert.equal((await readBank(client, scope, { id: bankId, source: 'new' })).balanceInCents, -5000);
+	await setSelfAccountPermissions(client, scope.uid, ['balance-adjustment'], []);
+	scope = { ...scope, linkedPermissions: [] };
+	await assert.rejects(createBankBalanceAdjustment(client, scope, newMovementId(client, scope), {
+		accountId: bankId,
+		date: '2025-02-01',
+		previousBalanceCents: -5000,
+		targetBalanceCents: 5000,
+		expectedBalanceRevision: await bankRevision(),
+		explanation: '',
+	}), /relationships\/operation-denied/);
 });

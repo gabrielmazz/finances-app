@@ -8,6 +8,7 @@ import { archiveCategory, createCategory, readCategory, readCategorySlice } from
 import { archiveMandatoryTemplate, readMandatoryPage, readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/mandatory';
 import { cancelBankOperation, cancelMandatoryCycle, confirmMandatoryCycle, createBankBalanceAdjustment, createBankTransfer, createCashWithdrawal, createMovement, readBankBalanceAtDate, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '../../firebase/movements';
 import type { AccountClient } from '../../firebase/profiles';
+import { setSelfAccountPermissions } from '../../firebase/selfAccountPermissions';
 import { commitRelationship, relationshipRef, reviewRelationship, setLinkedPermissions, setRelationshipDisplayName, watchRelationships, type RelationshipAction, type RelationshipOverview } from '../../firebase/relationships';
 import { investmentPortfolio, readInvestmentHoldings } from '../../firebase/investments';
 import { LINKED_PERMISSIONS, type LinkedPermission } from '../../domain/linkedPermissions';
@@ -362,7 +363,8 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       await grant(b, uid.a, withoutBalanceAdjustment);
       await assertFails(cancelBankOperation(a, delegatedBalance, secondAdjustmentId));
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4100);
-      await cancelBankOperation(b, scope(uid.b, uid.b), secondAdjustmentId);
+      await setSelfAccountPermissions(b, uid.b, [], ['balance-adjustment']);
+      await cancelBankOperation(b, { ...scope(uid.b, uid.b), linkedPermissions: ['balance-adjustment'] }, secondAdjustmentId);
       assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
       const revokedPreview = await readBankBalanceAtDate(a, delegatedBalance, bankId, '2026-01-09');
       await assertFails(createBankBalanceAdjustment(a, delegatedBalance, 'managedAdjust0000003', {
