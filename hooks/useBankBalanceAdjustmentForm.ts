@@ -4,7 +4,7 @@ import type { BankActionsheetOption } from '@/components/uiverse/banks/bank-acti
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { useSession } from '@/hooks/useSession';
-import { ownBankScope } from '@/domain/banks';
+import { canUseLinkedPermission, ownerBankScope, resolveScopedRecord, scopedRecordId } from '@/domain/banks';
 import { movementDate } from '@/domain/movements';
 import { MAX_ACCOUNT_CENTS, validCents } from '@/domain/money';
 import { getFirebaseClient } from '@/firebase/client';
@@ -40,13 +40,23 @@ export function useBankBalanceAdjustmentForm() {
 	const params = useLocalSearchParams<{ bankId?: string }>();
 	const { scope: workspace, canWrite, reload, refreshAfterMovement } = useBankAccounts();
 	const session = useSession();
-	const scope = React.useMemo(() => workspace ? ownBankScope(workspace) : null,
-		[workspace?.uid, workspace?.kind, workspace?.id, workspace?.owners]);
-	const scopeKey = scope ? `${scope.uid}:${scope.kind}:${scope.id}` : '';
+	const scopeKey = workspace ? JSON.stringify([workspace.uid, workspace.kind, workspace.id, workspace.linkedPermissions ?? [],
+		workspace.owners?.map(owner => [owner.id, owner.permissions ?? []]) ?? null]) : '';
 	const currentScopeKey = React.useRef(scopeKey);
 	currentScopeKey.current = scopeKey;
-	const personalScope = Boolean(scope && scope.kind === 'personal' && scope.id === scope.uid);
+	const personalScope = workspace?.kind === 'personal';
 	const [bankId, updateBankId] = React.useState<string | null>(typeof params.bankId === 'string' ? params.bankId : null);
+	const selectedRecord = React.useMemo(() => {
+		if (!workspace || !bankId) return null;
+		try { return resolveScopedRecord(workspace, bankId); } catch { return null; }
+	}, [workspace, bankId]);
+	const scope = selectedRecord?.scope ?? null;
+	const accountId = selectedRecord?.id ?? null;
+	const selectedPermission = Boolean(scope && scope.kind === 'personal' && canUseLinkedPermission(scope, 'balance-adjustment'));
+	const permissionRequired = Boolean(workspace && !(workspace.owners
+		? workspace.owners.some(owner => canUseLinkedPermission(ownerBankScope(workspace, owner.id), 'balance-adjustment'))
+		: workspace.kind === 'personal' && canUseLinkedPermission(workspace, 'balance-adjustment')));
+	const openPermissions = React.useCallback(() => navigateToRoute(APP_ROUTE_PATHS.profile), []);
 	const [date, updateDate] = React.useState(currentDate);
 	const [value, setValue] = React.useState('');
 	const [target, setTarget] = React.useState<number | null>(null);
@@ -66,7 +76,8 @@ export function useBankBalanceAdjustmentForm() {
 	const [entry, setEntry] = React.useState<{ key: string; loading: boolean; banks: BankActionsheetOption[]; error: string | null }>({
 		key: '', loading: false, banks: [], error: null,
 	});
-	const loading = entry.key !== loadKey || entry.loading;
+	const waitingForPermissions = Boolean(personalScope && session.selfPermissionsLoading);
+	const loading = entry.key !== loadKey || entry.loading || waitingForPermissions;
 	const error = entry.key === loadKey ? entry.error : null;
 	const banks = entry.key === loadKey ? entry.banks : [];
 	const parsedDate = parseAdjustmentDate(date);
@@ -87,37 +98,48 @@ export function useBankBalanceAdjustmentForm() {
 
 	React.useEffect(() => {
 		let active = true;
-		const currentScope = scope;
 		setEntry({ key: loadKey, loading: true, banks: [], error: null });
-		if (!currentScope || !personalScope || !canWrite) {
-			setEntry({ key: loadKey, loading: false, banks: [], error: !currentScope
+		if (!workspace || !personalScope || !canWrite) {
+			setEntry({ key: loadKey, loading: false, banks: [], error: !workspace
 				? 'Não foi possível identificar a conta pessoal.'
 				: !personalScope
 					? 'O ajuste de saldo está disponível na sua conta pessoal.'
 					: 'Esta versão não permite gravar ajustes de saldo.' });
 			return () => { active = false; };
 		}
+		if (session.selfPermissionsLoading) return () => { active = false; };
 		void (async () => {
 			try {
 				const client = getFirebaseClient();
 				const options: BankActionsheetOption[] = [];
-				let cursor: string | null = null;
-				do {
-					const page = await readBankPage(client, currentScope, 'new', 'active', cursor);
-					for (const item of page.banks) {
-						if (item.blocked || item.balanceInCents === null || item.openingDate === null) continue;
-						try {
-							const verified = await readBank(client, currentScope, { id: item.id, source: 'new' });
-							if (verified.status === 'active' && verified.balanceInCents !== null && verified.openingDate) {
-								options.push({ id: verified.id, name: verified.name, iconKey: verified.institutionKey, colorHex: verified.colorHex });
+				const owners = workspace.owners
+					? workspace.owners.map(owner => ({ scope: ownerBankScope(workspace, owner.id), name: owner.name }))
+					: [{ scope: workspace, name: null }];
+				for (const owner of owners) {
+					if (!canUseLinkedPermission(owner.scope, 'balance-adjustment')) continue;
+					let cursor: string | null = null;
+					do {
+						const page = await readBankPage(client, owner.scope, 'new', 'active', cursor);
+						for (const item of page.banks) {
+							if (item.blocked || item.balanceInCents === null || item.openingDate === null) continue;
+							try {
+								const verified = await readBank(client, owner.scope, { id: item.id, source: 'new' });
+								if (verified.status === 'active' && verified.balanceInCents !== null && verified.openingDate) {
+									options.push({
+										id: owner.scope.id === workspace.uid ? verified.id : scopedRecordId(owner.scope.id, verified.id),
+										name: owner.name ? `${verified.name} · ${owner.name}` : verified.name,
+										iconKey: verified.institutionKey,
+										colorHex: verified.colorHex,
+									});
+								}
+							} catch (reason) {
+								const code = reason && typeof reason === 'object' && 'code' in reason ? String(reason.code) : '';
+								if (!['banks/incompatible', 'banks/not-found', 'permission-denied'].includes(code)) throw reason;
 							}
-						} catch (reason) {
-							const code = reason && typeof reason === 'object' && 'code' in reason ? String(reason.code) : '';
-							if (!['banks/incompatible', 'banks/not-found', 'permission-denied'].includes(code)) throw reason;
 						}
-					}
-					cursor = page.nextCursor;
-				} while (cursor);
+						cursor = page.nextCursor;
+					} while (cursor);
+				}
 				if (!active) return;
 				updateBankId(current => current && options.some(item => item.id === current) ? current : null);
 				setEntry({ key: loadKey, loading: false, banks: options, error: null });
@@ -126,7 +148,7 @@ export function useBankBalanceAdjustmentForm() {
 			}
 		})();
 		return () => { active = false; };
-	}, [loadKey, scope, personalScope, canWrite]);
+	}, [loadKey, workspace, personalScope, canWrite, session.selfPermissionsLoading]);
 
 	const previewKey = JSON.stringify([scopeKey, loadKey, bankId, parsedDate, previewReloadKey]);
 	const [preview, setPreview] = React.useState<{ key: string; loading: boolean; base: number | null; revision: number | null; error: string | null }>({
@@ -137,23 +159,23 @@ export function useBankBalanceAdjustmentForm() {
 		const currentScope = scope;
 		const initial = { key: previewKey, loading: false, base: null, revision: null, error: null };
 		setPreview(initial);
-		if (!currentScope || !bankId || !parsedDate || loading || error) return () => { active = false; };
+		if (!currentScope || !accountId || !selectedPermission || !bankId || !parsedDate || loading || error) return () => { active = false; };
 		if (!banks.some(item => item.id === bankId)) {
 			setPreview({ ...initial, error: 'Selecione uma conta ativa com saldo confirmado.' });
 			return () => { active = false; };
 		}
 		setPreview({ ...initial, loading: true });
-		void readBankBalanceAtDate(getFirebaseClient(), currentScope, bankId, parsedDate).then(result => {
+		void readBankBalanceAtDate(getFirebaseClient(), currentScope, accountId, parsedDate).then(result => {
 			if (active) setPreview({ ...initial, base: result.balanceCents, revision: result.balanceRevision });
 		}).catch(reason => {
 			if (active) setPreview({ ...initial, error: errorMessage(reason) });
 		});
 		return () => { active = false; };
-	}, [previewKey, scope, bankId, parsedDate, loading, error, banks]);
+	}, [previewKey, scope, accountId, selectedPermission, bankId, parsedDate, loading, error, banks]);
 
 	const currentPreview = preview.key === previewKey && !loading
 		? preview
-		: { base: null, revision: null, loading: Boolean(bankId && parsedDate), error: null };
+		: { base: null, revision: null, loading: Boolean(bankId && parsedDate && selectedPermission), error: null };
 	const base = currentPreview.base;
 	const difference = base !== null && target !== null && validCents(target - base) ? target - base : null;
 	const valueError = invalidValue || (target !== null && (!validCents(target) || (base !== null && difference === null)))
@@ -166,7 +188,7 @@ export function useBankBalanceAdjustmentForm() {
 	const signature = JSON.stringify([scopeKey, bankId, parsedDate, target, description.trim()]);
 	const retrySameInput = retryPending && pendingCommand.current?.signature === signature;
 	const noDifference = difference === 0;
-	const submitDisabled = loading || submitting || completed || !personalScope || !canWrite || !bankId || !parsedDate || target === null ||
+	const submitDisabled = loading || submitting || completed || !personalScope || !canWrite || !selectedPermission || !scope || !accountId || !bankId || !parsedDate || target === null ||
 		!!valueError || !!dateError || !!descriptionError || (retryPending && !retrySameInput) ||
 		(!retrySameInput && (currentPreview.loading || !!currentPreview.error || base === null || difference === null || noDifference));
 	const fieldsLocked = loading || submitting || retryPending || completed;
@@ -199,7 +221,7 @@ export function useBankBalanceAdjustmentForm() {
 
 	const submit = React.useCallback(async () => {
 		const existingCommand = retrySameInput ? pendingCommand.current : null;
-		if (running.current || submitDisabled || !scope || !bankId || !parsedDate || target === null ||
+		if (running.current || submitDisabled || !scope || !accountId || !bankId || !parsedDate || target === null ||
 			(!existingCommand && (base === null || currentPreview.revision === null))) return;
 		running.current = true;
 		const requestScopeKey = scopeKey;
@@ -217,7 +239,7 @@ export function useBankBalanceAdjustmentForm() {
 					return nextId;
 				});
 				if (base === null || currentPreview.revision === null) throw Error('movements/stale-balance');
-				command = { storageKey, signature, id, input: { accountId: bankId, date: parsedDate, targetBalanceCents: target,
+				command = { storageKey, signature, id, input: { accountId, date: parsedDate, targetBalanceCents: target,
 					previousBalanceCents: base, expectedBalanceRevision: currentPreview.revision, explanation: description.trim() } };
 				pendingCommand.current = command;
 			}
@@ -279,5 +301,6 @@ export function useBankBalanceAdjustmentForm() {
 		noDifference, submitDisabled, submit, back, adjustmentId: undefined as string | undefined,
 		retry, retryPending, fieldsLocked, completed, preparationProgress: null as string | null, pausePreparation: () => {},
 		canSwitchToPersonal: session.context?.kind === 'group', activatePersonalContext, switchingContext, contextSwitchError,
+		permissionRequired, openPermissions,
 	};
 }

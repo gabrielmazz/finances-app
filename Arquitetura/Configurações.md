@@ -24,4 +24,4 @@ O contêiner principal da tela Web usa o mesmo espaçamento superior interno dos
 
 Os títulos dos grupos “Relações dentro do Aplicativo” e “Configurações avançadas” mantêm 16 px até o primeiro item do acordeão nas telas Web e Mobile.
 
-“Ajuste de saldo” aparece em “Relações dentro do Aplicativo” no emulador, somente em contexto pessoal. O fluxo exige uma conta ativa com saldo canônico confirmado. Ver [[Ajuste de Saldo]] e [[Visibilidade de Rotas]].
+“Ajuste de saldo” aparece em “Relações dentro do Aplicativo” quando o ambiente permite gravações financeiras, somente em contexto pessoal. O seletor só mostra contas ativas com saldo confirmado e autorização vigente. A conta principal precisa habilitar a permissão para uso próprio; contas vinculadas aparecem para quem recebeu a concessão do titular. Sem concessões, a tela orienta a abrir Permissões no Perfil. Ver [[Ajuste de Saldo]] e [[Visibilidade de Rotas]].

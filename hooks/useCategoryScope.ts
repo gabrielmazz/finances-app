@@ -12,6 +12,8 @@ export function useCategoryScope(): BankScope | null {
   return React.useMemo<BankScope | null>(() => {
     if (!uid || !kind || error) return null;
     if (owners) return { uid, kind: 'personal', id: owners.map(owner => owner.id).join(':'), owners };
-    return groupId === null ? { uid, kind: 'personal', id: uid } : { uid, kind: 'group', id: groupId };
-  }, [uid, kind, groupId, owners, error]);
+    return groupId === null
+      ? { uid, kind: 'personal', id: uid, linkedPermissions: session.selfPermissions }
+      : { uid, kind: 'group', id: groupId };
+  }, [uid, kind, groupId, owners, error, session.selfPermissions]);
 }

@@ -20,7 +20,7 @@ import type { LinkedPerson } from './relationships';
 import { parseAuthorization } from '../domain/authorization';
 
 export type FinancialContext =
-	{ kind: 'personal'; sharedReadStatus?: 'authorized' | 'group-listed' | 'unverified' } | { kind: 'group'; groupId: string; role: 'admin' | 'member' }
+	{ kind: 'personal'; sharedReadStatus?: 'authorized' | 'group-listed' | 'unverified'; permissions?: readonly LinkedPermission[] } | { kind: 'group'; groupId: string; role: 'admin' | 'member' }
 	| { kind: 'linked'; owners: (LinkedPerson & { permissions?: readonly LinkedPermission[] })[] };
 
 export type FinancialGroup = Extract<FinancialContext, { kind: 'group' }> & {

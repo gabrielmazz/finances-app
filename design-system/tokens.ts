@@ -112,8 +112,7 @@ export function getLumusMandatoryMovementTone(
 	};
 }
 
-// [[Ajuste de Saldo]]: magenta distingue correções de todos os movimentos existentes.
-export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
+const LUMUS_INVESTMENT_BASE_TONE = {
 	accentColor: '#EC4899',
 	amountColor: '#EC4899',
 	lineColor: 'rgba(236, 72, 153, 0.3)',
@@ -121,12 +120,21 @@ export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
 	cardGradient: ['#831843', '#DB2777'] as [string, string],
 };
 
+// [[Ajuste de Saldo]]: marrom e vermelho identificam correções do saldo bancário.
+export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
+	accentColor: LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[0],
+	amountColor: LUMUS_FINANCIAL_GRADIENTS.negative[1],
+	lineColor: 'rgba(143, 45, 34, 0.32)',
+	iconGradient: [LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[0], LUMUS_FINANCIAL_GRADIENTS.negative[1]] as [string, string],
+	cardGradient: [LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[0], LUMUS_FINANCIAL_GRADIENTS.negative[0]] as [string, string],
+};
+
 export const LUMUS_CREDIT_MOVEMENT_TONE = {
-	accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1],
-	amountColor: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1],
-	lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
-	iconGradient: LUMUS_BALANCE_ADJUSTMENT_TONE.iconGradient,
-	cardGradient: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient,
+	accentColor: LUMUS_INVESTMENT_BASE_TONE.cardGradient[1],
+	amountColor: LUMUS_INVESTMENT_BASE_TONE.cardGradient[1],
+	lineColor: LUMUS_INVESTMENT_BASE_TONE.lineColor,
+	iconGradient: LUMUS_INVESTMENT_BASE_TONE.iconGradient,
+	cardGradient: LUMUS_INVESTMENT_BASE_TONE.cardGradient,
 };
 
 export const LUMUS_LAYOUT_TOKENS = {
@@ -202,32 +210,32 @@ export const LUMUS_BANK_COLOR_PRESETS = [
 
 export const LUMUS_INVESTMENT_MOVEMENT_TONES = {
 	deposit: {
-		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		accentColor: LUMUS_INVESTMENT_BASE_TONE.accentColor,
 		amountColor: LUMUS_FINANCIAL_GRADIENTS.negative[1],
-		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
-		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.negative[1]] as [string, string],
-		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.expense] as [string, string],
+		lineColor: LUMUS_INVESTMENT_BASE_TONE.lineColor,
+		iconGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.negative[1]] as [string, string],
+		cardGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.expense] as [string, string],
 	},
 	redemption: {
-		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		accentColor: LUMUS_INVESTMENT_BASE_TONE.accentColor,
 		amountColor: LUMUS_FINANCIAL_GRADIENTS.positive[1],
-		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
-		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.positive[1]] as [string, string],
-		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.income] as [string, string],
+		lineColor: LUMUS_INVESTMENT_BASE_TONE.lineColor,
+		iconGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.positive[1]] as [string, string],
+		cardGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.income] as [string, string],
 	},
 	balanceUpdate: {
-		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		accentColor: LUMUS_INVESTMENT_BASE_TONE.accentColor,
 		amountColor: LUMUS_PURPLE_BANK_COLOR,
-		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
-		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_PURPLE_BANK_COLOR] as [string, string],
-		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_PURPLE_BANK_COLOR] as [string, string],
+		lineColor: LUMUS_INVESTMENT_BASE_TONE.lineColor,
+		iconGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[1], LUMUS_PURPLE_BANK_COLOR] as [string, string],
+		cardGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[0], LUMUS_PURPLE_BANK_COLOR] as [string, string],
 	},
 	distribution: {
-		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		accentColor: LUMUS_INVESTMENT_BASE_TONE.accentColor,
 		amountColor: LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[1],
-		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
-		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_MANDATORY_PENDING_COLORS.expense.dark.accent] as [string, string],
-		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[1]] as [string, string],
+		lineColor: LUMUS_INVESTMENT_BASE_TONE.lineColor,
+		iconGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[1], LUMUS_MANDATORY_PENDING_COLORS.expense.dark.accent] as [string, string],
+		cardGradient: [LUMUS_INVESTMENT_BASE_TONE.cardGradient[0], LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[1]] as [string, string],
 	},
 } as const;
 

@@ -794,7 +794,7 @@ const resolveTimelineMovementToneKey = (movement: MovementRecord): TimelineMovem
 };
 
 export default function BankMovementsScreen({ recentMovements }: { recentMovements?: RecentMovementsProps } = {}) {
-	const { user } = useSession();
+	const { user, relationships } = useSession();
 	const {
 		isDarkMode,
 		surfaceBackground,
@@ -2088,6 +2088,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 							const detailItems = [
 								...(movement.personId && movementList.accounts.scope?.kind === 'group'
 									? [{ label: 'Registrado por', value: movement.personId === user?.uid ? 'Você' : movement.personId }] : []),
+								...(movement.isBalanceAdjustment && movement.createdBy
+									? [{ label: 'Registrado por', value: movement.createdBy === user?.uid ? 'Você' : relationships?.linked.find(person => person.id === movement.createdBy)?.name ?? 'Pessoa vinculada autorizada' }]
+									: []),
 								{
 									label: 'Tipo',
 									value: resolveMovementTypeLabel(movement),
@@ -2167,7 +2170,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 								...syncMetadataItems,
 							];
 							const canChangeMovement = movementList.canChange(movement) && !recentMovements && !movement.historical && movement.storageSource === 'new';
-							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId && movement.personId === user?.uid);
+							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId);
 							const canChangeAdjustmentRecord = canChangeMovement && canChangeAdjustment && movement.isBalanceAdjustment === true;
 							const canSettleCredit = !recentMovements && creditPaymentSubmission.supportsNewPaymentFields && movementList.canPayCredit(movement);
 							const canReverseCreditPayment = canChangeMovement && movement.isCreditCardPayment === true;

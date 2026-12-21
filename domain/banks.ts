@@ -22,7 +22,9 @@ export function ownerBankScope(scope: BankScope, id: string): BankScope {
 }
 
 export function canUseLinkedPermission(scope: BankScope, permission: LinkedPermission) {
-	return scope.kind !== 'personal' || scope.id === scope.uid || scope.linkedPermissions?.includes(permission) === true;
+	if (scope.kind !== 'personal') return true;
+	if (scope.id === scope.uid && permission !== 'balance-adjustment') return true;
+	return scope.linkedPermissions?.includes(permission) === true;
 }
 
 export function requireLinkedPermission(scope: BankScope, permission: LinkedPermission) {

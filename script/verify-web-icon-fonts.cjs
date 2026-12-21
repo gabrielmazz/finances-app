@@ -1,9 +1,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const outputDirectory = path.resolve(process.argv[2] ?? 'dist');
-const webBundleDirectory = path.join(outputDirectory, '_expo/static/js/web');
 const hostingConfigPath = path.resolve('firebase.web.production.json');
+const hostingConfig = JSON.parse(fs.readFileSync(hostingConfigPath, 'utf8'));
+const configuredOutputDirectory = path.resolve(hostingConfig.hosting?.public ?? '');
+const outputDirectory = path.resolve(process.argv[2] ?? configuredOutputDirectory);
+const webBundleDirectory = path.join(outputDirectory, '_expo/static/js/web');
 
 function collectFiles(directory) {
 	if (!fs.existsSync(directory)) return [];
@@ -51,9 +53,10 @@ function assertExportedFontsExist() {
 }
 
 function assertHostingConfigIncludesExpoAssets() {
-	const config = JSON.parse(fs.readFileSync(hostingConfigPath, 'utf8'));
-	const hosting = config.hosting;
-	if (hosting?.public !== 'dist') throw new Error('A configuração de Hosting deve publicar a pasta dist.');
+	const hosting = hostingConfig.hosting;
+	if (!hosting?.public || configuredOutputDirectory !== outputDirectory) {
+		throw new Error('A pasta exportada deve coincidir com o diretório public da configuração de Hosting.');
+	}
 	if (!Array.isArray(hosting.ignore) || hosting.ignore.some(pattern => pattern.includes('node_modules'))) {
 		throw new Error('A configuração de Hosting está ignorando assets Expo dentro de node_modules.');
 	}

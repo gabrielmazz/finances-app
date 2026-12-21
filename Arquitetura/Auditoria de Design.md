@@ -8,6 +8,16 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Permissão e registro de ajuste de saldo — 2026-12-21
+
+- **Moderado — correção de saldo altera o valor mostrado no Lumus:** o formulário agora avisa que o valor informado muda o saldo registrado. Em Meu perfil, o titular pode conceder ou retirar uma permissão independente para ajustes nas contas pessoais ativas com saldo confirmado.
+- **Conta principal:** o titular agora tem um botão próprio de Permissões. A permissão de ajuste começa desligada, é salva separada dos grants de vínculo e precisa estar ativa para registrar ou reverter um ajuste próprio.
+- **Apresentação da ajuda:** a explicação extensa saiu debaixo da caixa e foi para o `FormInfoPopover` ao lado do rótulo nas telas Web e Mobile, incluindo a opção da conta principal.
+- **Correção:** Web e Mobile mostram a mesma explicação da permissão. BankMovements e Últimas movimentações identificam o ajuste em marrom/vermelho e detalham titular/autor, saldo anterior e saldo informado; o registro não entra nos totais de receitas/despesas.
+- **Rules:** as candidatas locais permitem ao titular manter `financialUserSelfPermissions/{uid}` e verificam essa escolha no registro e na reversão. `security/financial-links-published.rules` não foi alterada; a nova autorização depende do próximo [[Processo de Release]].
+- **Validação:** `npm run lint:styles`, `git diff --check`, exportação Web e a integração de relacionamentos (Rules locais, canônicas e canary) passaram. `npm run typecheck` esgotou a pilha do TypeScript 6; com pilha maior, o processo chegou ao limite de heap de 4 GB.
+- **Risco residual:** sem inspeção visual em navegador/aparelho. A suíte geral também reportou um teste de recuperação que não iniciou por falta do Chromium. A concessão nova depende de publicar as Rules candidatas.
+
 ## Camadas do banco vinculado — 2026-12-21
 
 - **Baixo — contorno do seletor encoberto pelo painel de saldo:** o painel conectado podia se sobrepor ao gatilho do banco.

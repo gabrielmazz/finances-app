@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "public": "dist",
+    "public": "dist/mvp-2.0.0/web",
     "ignore": [
       "**/.*"
     ],
