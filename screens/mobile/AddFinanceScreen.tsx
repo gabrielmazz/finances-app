@@ -1,9 +1,13 @@
-import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
+import { usePostSubmitBehavior } from '@/hooks/usePostSubmitBehavior';
+import { reaisToCents } from '@/domain/money';
+import { MovementReferenceDialog } from '@/components/uiverse/banks/movement-reference-dialog';
+import { useInvestmentBankOptions } from '@/hooks/useInvestmentBankOptions';
+import { useInvestmentSubmit } from '@/hooks/useInvestmentSubmit';
+import { investmentAssetOptions, investmentAssetTypeLabels, investmentDateFromInput, investmentMoneyInput, type InvestmentAssetType } from '@/utils/investmentPortfolio';
+import { financialDateKey, toFinancialCivilDate } from '@/utils/financialCivilDate';
+import { validCents } from '@/domain/money';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
-import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
-import { useTransferFormData } from '@/hooks/useTransferFormData';
 
-import { useFocusEffect } from 'expo-router';
 import React from 'react';
 import {
 KeyboardAvoidingView,
@@ -38,6 +42,7 @@ SelectIcon,
 SelectInput,
 SelectItem,
 SelectPortal,
+SelectScrollView,
 SelectTrigger,
 } from '@/components/ui/select';
 import { Text } from '@/components/ui/text';
@@ -56,7 +61,7 @@ import DatePickerField from '@/components/uiverse/shared/date-picker';
 import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
-import { APP_ROUTE_PATHS,navigateToHomeDashboard,navigateToRoute } from '@/utils/navigation';
+import { APP_ROUTE_PATHS,navigateBackOrRoute,navigateToRoute } from '@/utils/navigation';
 import { Info } from 'lucide-react-native';
 
 // Lista fixa com todas as opções de prazo descritas na solicitação.
@@ -77,41 +82,6 @@ const formatDateToBR = (date: Date) => {
 	const month = String(date.getMonth() + 1).padStart(2, '0');
 	const day = String(date.getDate()).padStart(2, '0');
 	return `${day}/${month}/${year}`;
-};
-
-const parseDateFromBR = (value: string) => {
-	const [day, month, year] = value.split('/');
-	if (!day || !month || !year) {
-		return null;
-	}
-
-	const dayNumber = Number(day);
-	const monthNumber = Number(month);
-	const yearNumber = Number(year);
-
-	if (
-		Number.isNaN(dayNumber) ||
-		Number.isNaN(monthNumber) ||
-		Number.isNaN(yearNumber) ||
-		dayNumber <= 0 ||
-		monthNumber <= 0 ||
-		monthNumber > 12 ||
-		yearNumber < 1900
-	) {
-		return null;
-	}
-
-	const dateInstance = new Date(yearNumber, monthNumber - 1, dayNumber);
-
-	if (
-		dateInstance.getDate() !== dayNumber ||
-		dateInstance.getMonth() + 1 !== monthNumber ||
-		dateInstance.getFullYear() !== yearNumber
-	) {
-		return null;
-	}
-
-	return dateInstance;
 };
 
 type FocusableInputKey = 'investment-name' | 'initial-value' | 'cdi';
@@ -149,20 +119,21 @@ export default function AddFinanceScreen() {
 	// Guardamos o percentual do CDI informado pelo usuário.
 	const [cdiInput, setCdiInput] = React.useState('');
 	// Data informada para o investimento, sempre no formato brasileiro.
-	const [investmentDate, setInvestmentDate] = React.useState(formatDateToBR(new Date()));
+	const [investmentDate, setInvestmentDate] = React.useState(formatDateToBR(toFinancialCivilDate(new Date())));
 	// Estado que guarda o prazo selecionado dentre as opções fixas.
 	const [selectedRedemptionTerm, setSelectedRedemptionTerm] = React.useState<RedemptionTerm>('anytime');
 	// Flag simples para saber se estamos salvando e evitar envio duplicado.
-	const [isSaving, setIsSaving] = React.useState(false);
+	const submission = useInvestmentSubmit();
+	const applyPostSubmit = usePostSubmitBehavior('addFinance');
+	const { pending: isSaving, error: submitError } = submission;
+	const [assetType, setAssetType] = React.useState<InvestmentAssetType>('fixed_income');
+	const [recordOpening, setRecordOpening] = React.useState(false);
+	const [openingValue, setOpeningValue] = React.useState('');
 	// Flag que exibimos depois de um salvamento bem sucedido para mostrar o texto de confirmação.
 	const [hasSavedOnce, setHasSavedOnce] = React.useState(false);
-	const submitLockRef = React.useRef<object | null>(null);
-	React.useEffect(() => () => { submitLockRef.current = null; }, []);
 	const [selectedBankId, setSelectedBankId] = React.useState<string | null>(null);
-	const bankData = useTransferFormData(selectedBankId, null);
-	const { banks: bankOptions, isLoadingBanks, originBalanceInCents: currentBankBalanceInCents, isLoadingBalance: isLoadingBankBalance, reload: loadBanks } = bankData;
-	const { personId, cancelRequest: cancelSubmit } = useBankMovementsRequest('investment-create');
-	const [submitError, setSubmitError] = React.useState<string | null>(null);
+	const bankData = useInvestmentBankOptions(selectedBankId);
+	const { banks: bankOptions, isLoadingBanks, originBalanceInCents: currentBankBalanceInCents, isLoadingBankBalance, reload: loadBanks } = bankData;
 
 	const investmentNameInputRef = React.useRef<import('react').ComponentRef<typeof TextInput> | null>(null);
 	const initialValueInputRef = React.useRef<import('react').ComponentRef<typeof TextInput> | null>(null);
@@ -215,100 +186,40 @@ export default function AddFinanceScreen() {
 		getInputRef,
 		keyboardScrollOffset,
 	});
-	const parsedInvestmentDate = React.useMemo(() => parseDateFromBR(investmentDate), [investmentDate]);
-	const parsedCdiInBasisPoints = React.useMemo(
-		() => parsePercentageToBasisPoints(cdiInput),
-		[cdiInput],
-	);
-	const hasInvestmentName = investmentName.trim().length > 0;
-	const hasInitialValue = typeof initialValueInCents === 'number' && Number.isSafeInteger(initialValueInCents) && initialValueInCents > 0;
-	const hasValidInvestmentDate = Boolean(parsedInvestmentDate);
-	const hasValidCdi =
-		typeof parsedCdiInBasisPoints === 'number' && parsedCdiInBasisPoints > 0;
-	const isFormBusy = isSaving || isLoadingBanks;
+	const investmentDateISO = investmentDateFromInput(investmentDate);
+	const parsedCdiInBasisPoints = cdiInput.trim() ? parsePercentageToBasisPoints(cdiInput) : 0;
+	const hasInvestmentName = Boolean(investmentName.trim());
+	const hasInitialValue = validCents(initialValueInCents) && initialValueInCents > 0;
+	const hasValidInvestmentDate = Boolean(investmentDateISO) &&
+		investmentDateISO <= new Date(financialDateKey(new Date())).toISOString().slice(0, 10);
+	const hasValidCdi = assetType !== 'fixed_income' || (parsedCdiInBasisPoints !== null && parsedCdiInBasisPoints <= 100_000);
+	const isFormBusy = isSaving || isLoadingBanks || !submission.canWrite;
 	const isInitialValueDisabled = !hasInvestmentName || isFormBusy;
-	const isInvestmentDateDisabled = !hasInvestmentName || !hasInitialValue || isFormBusy;
-	const isCdiDisabled = !hasInvestmentName || !hasInitialValue || !hasValidInvestmentDate || isFormBusy;
-	const isRedemptionTermDisabled =
-		!hasInvestmentName || !hasInitialValue || !hasValidInvestmentDate || !hasValidCdi || isFormBusy;
-	const isBankSelectionDisabled =
-		isLoadingBanks ||
-		bankOptions.length === 0 ||
-		!hasInvestmentName ||
-		!hasInitialValue ||
-		!hasValidInvestmentDate ||
-		!hasValidCdi ||
-		isFormBusy;
-	const hasValidBalance = React.useMemo(() => {
-		const initialCents = typeof initialValueInCents === 'number' ? initialValueInCents : 0;
-		if (initialCents <= 0) {
-			return false;
-		}
+	const isInvestmentDateDisabled = !hasInitialValue || isFormBusy;
+	const isCdiDisabled = isFormBusy;
+	const isRedemptionTermDisabled = isFormBusy;
+	const isBankSelectionDisabled = bankOptions.length === 0 || isFormBusy;
+	const isFormValid = hasInvestmentName && hasInitialValue && hasValidInvestmentDate &&
+		hasValidCdi && Boolean(selectedBankId) && (!recordOpening || Boolean(openingValue));
 
-		if (selectedBankId && isLoadingBankBalance) {
-			return false;
-		}
-
-		if (typeof currentBankBalanceInCents === 'number') {
-			return currentBankBalanceInCents >= 0 && initialCents <= currentBankBalanceInCents;
-		}
-
-		return false;
-	}, [currentBankBalanceInCents, initialValueInCents, isLoadingBankBalance, selectedBankId]);
-
-	// Segue [[Investimentos]]: a tela libera cada etapa do cadastro apenas quando a anterior estiver válida.
-
-	const bankSelectionHelperMessage = React.useMemo(() => {
- if (bankData.banksError) return bankData.banksError;
-		if (isFormBusy) {
-			return 'Aguarde a conclusao da operacao atual.';
-		}
-
-		if (isLoadingBanks) {
-			return 'Carregando bancos disponiveis...';
-		}
-
-		if (bankOptions.length === 0) {
-			return 'Cadastre um banco para vincular o investimento.';
-		}
-
-		if (isBankSelectionDisabled) {
-			return 'Preencha nome, valor, data e CDI para liberar a escolha do banco.';
-		}
-
-		return 'Escolha o banco de onde saira o aporte inicial.';
-	}, [bankOptions.length, isBankSelectionDisabled, bankData.banksError, isFormBusy, isLoadingBanks]);
-
-	// Verificamos se todos os campos obrigatorios foram preenchidos e se o saldo do banco ja foi validado.
-	const isFormValid = React.useMemo(() => {
-		const initialCents = typeof initialValueInCents === 'number' ? initialValueInCents : 0;
-		return (
-			hasInvestmentName &&
-			initialCents > 0 &&
-			hasValidCdi &&
-			Boolean(selectedBankId) &&
-			hasValidInvestmentDate &&
-			hasValidBalance
-		);
-	}, [hasInvestmentName, initialValueInCents, hasValidCdi, selectedBankId, hasValidInvestmentDate, hasValidBalance]);
-
+	const bankSelectionHelperMessage = 'Escolha a conta vinculada à posição.';
 	// Função utilitária para limpar o formulário após o salvamento.
 	const resetForm = React.useCallback(() => {
 setInvestmentName('');
 setInitialValueInput('');
 setInitialValueInCents(null);
 setCdiInput('');
-setInvestmentDate(formatDateToBR(new Date()));
+setInvestmentDate(formatDateToBR(toFinancialCivilDate(new Date())));
 setSelectedRedemptionTerm('anytime');
 setSelectedBankId(null);
-setSubmitError(null);
+setRecordOpening(false);
+setOpeningValue('');
+setAssetType('fixed_income');
 }, []);
 
-	useFocusEffect(React.useCallback(() => { loadBanks(); return cancelSubmit; }, [loadBanks, cancelSubmit]));
-	React.useEffect(() => { submitLockRef.current = null; setIsSaving(false); resetForm(); setHasSavedOnce(false); setSubmitError(null); }, [personId, resetForm]);
 
-	const handleBackToHome = React.useCallback(() => {
-		navigateToHomeDashboard();
+	const handleBackToPortfolio = React.useCallback(() => {
+		navigateBackOrRoute(APP_ROUTE_PATHS.financialList);
 		return true;
 	}, []);
 
@@ -317,7 +228,24 @@ setSubmitError(null);
 		setHasSavedOnce(false);
 	}, []);
 
-	const handleSaveInvestment = React.useCallback(async () => { showFeatureUnavailable(); }, []);
+	React.useEffect(() => { resetForm(); setHasSavedOnce(false); }, [submission.key, resetForm]);
+
+	const handleSaveInvestment = async () => {
+		if (!isFormValid || initialValueInCents === null || !selectedBankId) return;
+		try {
+			const position = {
+				bankId: selectedBankId, amount: initialValueInCents, date: investmentDateISO,
+				details: { name: investmentName, assetType, redemptionTerm: selectedRedemptionTerm, description: '',
+					cdiPercentageInBasisPoints: assetType === 'fixed_income' ? parsedCdiInBasisPoints ?? 0 : 0 },
+			};
+			const saved = await submission.save(recordOpening
+				? { ...position, kind: 'opening', currentValue: reaisToCents(openingValue) }
+				: { ...position, kind: 'initial-deposit' });
+			if (saved) { setHasSavedOnce(true); applyPostSubmit({ resetForm }); }
+		} catch {
+			submission.setError('Informe um saldo atual válido em reais.');
+		}
+	};
 
 	const selectedBankLabel = selectedBankId ? bankOptions.find(bank => bank.id === selectedBankId)?.name ?? '' : '';
 	const selectedBankOption = selectedBankId
@@ -410,7 +338,7 @@ setSubmitError(null);
 							<VStack className={`justify-between ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
 								<VStack className="mt-4 gap-4">
 									<VStack className="gap-2">
-										<MovementFormStatus loading={isLoadingBanks || isLoadingBankBalance} error={bankData.error} onRetry={loadBanks} />
+										<MovementFormStatus loading={isLoadingBanks || isLoadingBankBalance} error={submission.canWrite ? bankData.error : 'A carteira deste contexto está disponível para consulta.'} onRetry={loadBanks} />
 										{!isLoadingBanks && !bankData.banksError && bankOptions.length === 0 ? <Text className={helperText}>Cadastre um banco para registrar investimentos.</Text> : null}
 										{submitError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{submitError}</Text> : null}
 										{null}
@@ -422,6 +350,7 @@ setSubmitError(null);
 										<Input className={fieldContainerClassName} isDisabled={isFormBusy}>
 											<InputField
 												ref={investmentNameInputRef}
+												maxLength={100}
 												value={investmentName}
 												onChangeText={text => {
 													setInvestmentName(text);
@@ -458,13 +387,49 @@ setSubmitError(null);
 									</VStack>
 
 									<VStack className="gap-2">
+										<Text className={bodyText}>Tipo de investimento</Text>
+										<Select selectedValue={assetType} onValueChange={value => setAssetType(value as InvestmentAssetType)} isDisabled={isFormBusy}>
+											<SelectTrigger variant="outline" size="md" className={fieldContainerClassName}>
+												<SelectInput accessibilityLabel="Tipo de investimento" value={investmentAssetTypeLabels[assetType]} className={inputField} />
+												<SelectIcon />
+											</SelectTrigger>
+											<SelectPortal><SelectBackdrop /><SelectContent>
+												<SelectDragIndicatorWrapper><SelectDragIndicator /></SelectDragIndicatorWrapper>
+												<SelectScrollView className="max-h-80 w-full">
+												{investmentAssetOptions.map(option => <SelectItem key={option.value} {...option} />)}
+											</SelectScrollView>
+											</SelectContent></SelectPortal>
+										</Select>
+									</VStack>
+									<VStack className="gap-2">
+										<Text className={bodyText}>Como registrar</Text>
+										<Select selectedValue={recordOpening ? 'existing' : 'new'} onValueChange={value => setRecordOpening(value === 'existing')} isDisabled={isFormBusy}>
+											<SelectTrigger variant="outline" size="md" className={fieldContainerClassName}>
+												<SelectInput accessibilityLabel="Como registrar" value={recordOpening ? 'Posição já existente' : 'Novo aporte bancário'} className={inputField} />
+												<SelectIcon />
+											</SelectTrigger>
+											<SelectPortal><SelectBackdrop /><SelectContent>
+												<SelectDragIndicatorWrapper><SelectDragIndicator /></SelectDragIndicatorWrapper>
+												<SelectItem value="new" label="Novo aporte bancário" />
+												<SelectItem value="existing" label="Posição já existente" />
+											</SelectContent></SelectPortal>
+										</Select>
+									</VStack>
+									{recordOpening && <VStack className="gap-2">
+										<Text className={bodyText}>Saldo bruto atual</Text>
+										<Input isDisabled={isFormBusy} className={fieldContainerClassName}>
+											<InputField accessibilityLabel="Saldo bruto atual" keyboardType="numeric" className={inputField}
+												value={openingValue} onChangeText={value => setOpeningValue(investmentMoneyInput(value))} placeholder="R$ 0,00" />
+										</Input>
+									</VStack>}
+									<VStack className="gap-2">
 										{renderFieldLabelWithPopover(
-											'Dia do investimento',
+											recordOpening ? 'Data do saldo informado' : 'Dia do investimento',
 											'Informações sobre a data do investimento',
 											'Essa data marca o início do investimento e serve de referência para o acompanhamento e para os cálculos do período.',
 										)}
 										<DatePickerField
-											accessibilityLabel="Selecionar dia do investimento"
+											accessibilityLabel={recordOpening ? 'Selecionar data do saldo informado' : 'Selecionar dia do investimento'}
 											value={investmentDate}
 											onChange={formatted => handleDateSelect(formatted)}
 											triggerClassName={fieldContainerClassName}
@@ -473,9 +438,9 @@ setSubmitError(null);
 										/>
 									</VStack>
 
-									<VStack className="gap-2">
+									{assetType === 'fixed_income' ? <VStack className="gap-2">
 										{renderFieldLabelWithPopover(
-											'CDI (%)',
+											'CDI contratado (%) · opcional',
 											'Informações sobre o CDI do investimento',
 											'Informe o percentual contratado em relação ao CDI. Exemplo: 100 equivale a 100% do CDI e 110 equivale a 110% do CDI.',
 										)}
@@ -494,7 +459,7 @@ setSubmitError(null);
 												returnKeyType="done"
 											/>
 										</Input>
-									</VStack>
+									</VStack> : null}
 
 									<VStack className="gap-2">
 										{renderFieldLabelWithPopover(
@@ -536,7 +501,7 @@ setSubmitError(null);
 										{renderFieldLabelWithPopover(
 											'Banco vinculado',
 											'Informações sobre o banco vinculado ao investimento',
-											'Selecione o banco de origem do aporte inicial. O sistema consulta o saldo atual dessa conta antes de liberar o salvamento.',
+											'A conta recebe os resgates e fornece o saldo para novos aportes.',
 										)}
 										<BankActionsheetSelector
 											options={bankOptions}
@@ -559,6 +524,7 @@ setSubmitError(null);
 											disabledHint={bankSelectionHelperMessage}
 											accessibilityLabel="Selecionar banco do investimento"
 										/>
+									{bankData.hasMore && <Button variant="link" onPress={() => void bankData.loadMore()}><ButtonText>Carregar mais bancos</ButtonText></Button>}
 									</VStack>
 
 									<Box className={`${notTintedCardClassName} px-4 py-4`}>
@@ -566,7 +532,7 @@ setSubmitError(null);
 											{renderFieldLabelWithPopover(
 												'Saldo disponível do banco',
 												'Informações sobre o saldo disponível do banco',
-												'Esse saldo é usado para validar se existe valor suficiente para o aporte inicial. Se ele estiver indisponível ou negativo, o envio fica bloqueado.',
+												'Um novo aporte debita esta conta. Uma posição já existente começa a ser acompanhada sem repetir o débito.',
 											)}
 											<Input className={fieldContainerClassName} isDisabled>
 												<InputField value={bankBalanceDisplayValue} className={inputField} />
@@ -574,7 +540,7 @@ setSubmitError(null);
 										</VStack>
 									</Box>
 
-									<Button className={submitButtonClassName} onPress={handleSaveInvestment} isDisabled={isSaving || ((!isFormValid || Boolean(bankData.error) || isLoadingBanks))}>
+									<Button className={submitButtonClassName} onPress={handleSaveInvestment} isDisabled={isFormBusy || !isFormValid || Boolean(bankData.error)}>
 										{isSaving ? (
 											<>
 												<ButtonSpinner />
@@ -604,9 +570,11 @@ setSubmitError(null);
 				</KeyboardAvoidingView>
 
 				<View style={{ marginHorizontal: -18, paddingBottom: 0, flexShrink: 0 }}>
-					<Navigator defaultValue={1} onHardwareBack={handleBackToHome} />
+					<Navigator defaultValue={1} onHardwareBack={handleBackToPortfolio} />
 				</View>
 			</View>
+			{submission.reference && <MovementReferenceDialog accountName={submission.reference.accountName}
+				referenceAt={submission.reference.referenceAt} onChoice={submission.chooseReference} />}
 		</SafeAreaView>
 	);
 }

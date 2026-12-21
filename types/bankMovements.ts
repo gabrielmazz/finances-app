@@ -61,6 +61,7 @@ export type MovementRecord = {
 	investmentId?: string | null;
 	investmentBankNameSnapshot?: string | null;
 	isInvestmentRedemption?: boolean;
+	isInvestmentDistribution?: boolean;
 	isInvestmentDeposit?: boolean;
 	investmentNameSnapshot?: string | null;
 	isFinanceInvestmentSync?: boolean;

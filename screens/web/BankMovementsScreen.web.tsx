@@ -26,7 +26,7 @@ MANTINE_TAGS_INPUT_CLEAR_BUTTON_STYLE,
 getMantineTabsStyles,
 getMantineTagsInputStyles,
 } from '@/design-system/mantine';
-import { getLumusMandatoryMovementTone,LUMUS_BALANCE_ADJUSTMENT_TONE,LUMUS_CREDIT_MOVEMENT_TONE,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone,LUMUS_BALANCE_ADJUSTMENT_TONE,LUMUS_CREDIT_MOVEMENT_TONE,LUMUS_INVESTMENT_MOVEMENT_TONES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { MantineProvider,Tabs as MantineTabs,Pill,TagsInput,type OptionsFilter } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { useLocalSearchParams } from 'expo-router';
@@ -135,6 +135,7 @@ type TimelineMovementToneKey =
 	| 'mandatoryExpense'
 	| 'bankTransfer'
 	| 'investmentRedemption'
+	| 'investmentDistribution'
 	| 'investmentDeposit'
 	| 'cashRescue'
 	| 'investmentSync';
@@ -745,20 +746,9 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 		iconGradient: ['#92400E', '#F59E0B'],
 		cardGradient: ['#78350F', '#F59E0B'],
 	},
-	investmentRedemption: {
-		accentColor: '#38BDF8',
-		amountColor: '#38BDF8',
-		lineColor: 'rgba(56, 189, 248, 0.3)',
-		iconGradient: ['#0C4A6E', '#38BDF8'],
-		cardGradient: ['#075985', '#67E8F9'],
-	},
-	investmentDeposit: {
-		accentColor: '#7C3AED',
-		amountColor: '#7C3AED',
-		lineColor: 'rgba(124, 58, 237, 0.3)',
-		iconGradient: ['#312E81', '#7C3AED'],
-		cardGradient: ['#312E81', '#7C3AED'],
-	},
+	investmentRedemption: LUMUS_INVESTMENT_MOVEMENT_TONES.redemption,
+	investmentDistribution: LUMUS_INVESTMENT_MOVEMENT_TONES.distribution,
+	investmentDeposit: LUMUS_INVESTMENT_MOVEMENT_TONES.deposit,
 	cashRescue: {
 		accentColor: '#06B6D4',
 		amountColor: '#06B6D4',
@@ -766,13 +756,7 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 		iconGradient: ['#0E7490', '#22D3EE'],
 		cardGradient: ['#0E7490', '#22D3EE'],
 	},
-	investmentSync: {
-		accentColor: '#14B8A6',
-		amountColor: '#14B8A6',
-		lineColor: 'rgba(20, 184, 166, 0.28)',
-		iconGradient: ['#0F766E', '#2DD4BF'],
-		cardGradient: ['#115E59', '#14B8A6'],
-	},
+	investmentSync: LUMUS_INVESTMENT_MOVEMENT_TONES.balanceUpdate,
 };
 
 const resolveTimelineMovementToneKey = (movement: MovementRecord): TimelineMovementToneKey => {
@@ -788,6 +772,10 @@ const resolveTimelineMovementToneKey = (movement: MovementRecord): TimelineMovem
 
 	if (movement.isBankTransfer) {
 		return 'bankTransfer';
+	}
+
+	if (movement.isInvestmentDistribution) {
+		return 'investmentDistribution';
 	}
 
 	if (movement.isInvestmentRedemption) {
@@ -1032,7 +1020,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (!movement) {
 			return '';
 		}
-		if (movement.isBalanceAdjustment) return movement.reversesAdjustmentId ? 'Estorno de ajuste de saldo' : 'Ajuste de saldo';
+		if (movement.isBalanceAdjustment) return movement.adjustmentStatus === 'reversed' ? 'Ajuste de saldo estornado' : 'Ajuste de saldo';
 		if (movement.isCreditCardPayment) return 'Pagamento de compra no crédito';
 		if (movement.isCashRescue) return 'Saque em dinheiro';
 		if (movement.isBankTransfer) {
@@ -1054,7 +1042,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			return 'Aporte de investimento';
 		}
 		if (movement.isInvestmentRedemption) {
-			return 'Resgate de investimento';
+			return movement.isInvestmentDistribution ? 'Proventos de investimento' : 'Resgate de investimento';
 		}
 		if (movement.isFromMandatory) return movement.type === 'gain' ? 'Receita obrigatória' : 'Despesa obrigatória';
 		return movement.type === 'gain' ? 'Ganho' : 'Despesa';
@@ -1160,12 +1148,13 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			}
 
 			if (movement.isCreditCardPayment) return 'Liquidação da compra no crédito';
+			if (movement.isBalanceAdjustment) return movement.adjustmentStatus === 'reversed' ? 'Ajuste revertido' : 'Saldo conferido';
 			if (movement.paymentMethod === 'credit') return `Compra no crédito · ${movement.creditPaymentStatus === 'paid' ? 'paga' : 'fatura em aberto'}`;
 
 			if (movement.isInvestmentRedemption) {
 				return movement.investmentNameSnapshot
-					? `Resgate de ${movement.investmentNameSnapshot}`
-					: 'Resgate de investimento';
+					? `${movement.isInvestmentDistribution ? 'Proventos de' : 'Resgate de'} ${movement.investmentNameSnapshot}`
+					: movement.isInvestmentDistribution ? 'Proventos de investimento' : 'Resgate de investimento';
 			}
 
 			if (movement.isInvestmentDeposit) {
@@ -1203,7 +1192,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 	const getMovementDetailMessage = React.useCallback(
 		(movement: MovementRecord) => {
-			if (movement.isBalanceAdjustment) return movement.reversesAdjustmentId ? 'Este estorno cancela a diferença do ajuste original e preserva seu histórico.' : 'Diferença registrada para alinhar o saldo real do banco ao Lumus. Este valor não entra nos totais de ganhos ou gastos.';
+			if (movement.isBalanceAdjustment) return movement.adjustmentStatus === 'reversed'
+				? 'Este ajuste foi revertido. A diferença foi compensada e o registro permanece no histórico.'
+				: 'Diferença registrada para alinhar o saldo real do banco ao Lumus. Este valor não entra nos totais de ganhos ou gastos.';
 			if (movement.isCreditCardPayment) return 'Esta operação quita a compra no crédito e debita o valor da conta bancária. O lançamento original continua contando como despesa.';
 			if (movement.paymentMethod === 'credit') return movement.creditPaymentStatus === 'paid'
 				? 'Compra no crédito quitada. O valor já foi debitado da conta bancária.'
@@ -1241,13 +1232,13 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			}
 
 			if (movement.isFinanceInvestment) {
-				return 'Este valor representa o cadastro inicial do investimento. Você pode editar os dados ou excluir o investimento por aqui.';
+				return 'O valor saiu da conta bancária e entrou na posição. Veja o histórico na carteira de investimentos.';
 			}
 
 			if (movement.isInvestmentRedemption) {
 				return movement.investmentNameSnapshot
-					? `Resgate automático do investimento "${movement.investmentNameSnapshot}".`
-					: 'Resgate automático registrado para este investimento.';
+					? `Crédito registrado na conta pelo investimento "${movement.investmentNameSnapshot}".`
+					: 'Crédito registrado na conta pelo investimento.';
 			}
 
 			if (movement.isInvestmentDeposit) {
@@ -1801,7 +1792,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	const handleRequestMovementAction = React.useCallback(
 		async (action: 'edit' | 'delete' | 'revert-cash-rescue', movement: MovementRecord) => {
 			if (movement.type === 'sync') { showFeatureUnavailable(); return; }
-			if (action === 'revert-cash-rescue') setPendingAction({ type: 'revert-cash-rescue', movement });
+		if (movement.isBalanceAdjustment && action === 'delete') setPendingAction({ type: 'reverse-adjustment', movement });
+		else if (action === 'revert-cash-rescue') setPendingAction({ type: 'revert-cash-rescue', movement });
 			else if (movement.isCreditCardPayment && action === 'delete') setPendingAction({ type: 'reverse-credit-payment', movement });
 			else if (movement.isBankTransfer && action === 'delete') setPendingAction({ type: 'reverse-pair', movement });
 			else setPendingAction({ type: action === 'edit' ? 'edit-standard-movement' : 'delete-standard-movement', movement });
@@ -1830,7 +1822,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			finally { setIsProcessingAction(false); }
 			return;
 		}
-		const reversingBankOperation = pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue' || pendingAction.type === 'reverse-credit-payment';
+		const reversingBankOperation = pendingAction.type === 'reverse-adjustment' || pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue' || pendingAction.type === 'reverse-credit-payment';
 		if (pendingAction.type !== 'delete-standard-movement' && !reversingBankOperation) { showFeatureUnavailable(); return; }
 		setIsProcessingAction(true);
 		try {
@@ -1851,7 +1843,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			};
 		}
 
-		if (pendingAction.type === 'reverse-adjustment') return { title: 'Estornar ajuste de saldo', message: 'A diferença será compensada na data efetiva do ajuste. Uma abertura posterior continua prevalecendo. O histórico será preservado.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
+		if (pendingAction.type === 'reverse-adjustment') return { title: 'Reverter ajuste de saldo', message: 'A diferença será desfeita e o saldo voltará ao valor calculado antes do ajuste. O registro original será mantido no histórico.', confirmLabel: 'Reverter ajuste', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-pair') return { title: 'Estornar movimentação entre contas', message: 'As duas contas serão compensadas no momento da confirmação. O histórico original será preservado.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'settle-credit') return { title: 'Efetivar pagamento da compra?', message: `O valor de ${shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatCurrencyBRL(pendingAction.movement.valueInCents)} será debitado da conta bancária e a compra sairá da fatura em aberto.`, confirmLabel: 'Efetivar pagamento', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-credit-payment') return { title: 'Estornar pagamento do crédito?', message: 'O valor volta para o saldo da conta e a compra retorna à fatura em aberto.', confirmLabel: 'Estornar pagamento', confirmAction: 'primary' as const };
@@ -2174,19 +2166,19 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 								...investmentMetadataItems,
 								...syncMetadataItems,
 							];
-							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId && movement.personId === user?.uid);
-							const canChangeAdjustmentRecord = false;
 							const canChangeMovement = movementList.canChange(movement) && !recentMovements && !movement.historical && movement.storageSource === 'new';
+							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId && movement.personId === user?.uid);
+							const canChangeAdjustmentRecord = canChangeMovement && canChangeAdjustment && movement.isBalanceAdjustment === true;
 							const canSettleCredit = !recentMovements && creditPaymentSubmission.supportsNewPaymentFields && movementList.canPayCredit(movement);
 							const canReverseCreditPayment = canChangeMovement && movement.isCreditCardPayment === true;
 							const canChangeMovementRecord = canChangeMovement && (movement.isCashRescue === true || canReverseCreditPayment);
 							const canReverseAccountPair = canChangeMovement && movement.isBankTransfer === true;
-							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.isCreditCardPayment && !movement.recurringTemplateId && movement.creditPaymentStatus !== 'paid';
+							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.isCreditCardPayment && !movement.isBalanceAdjustment && !movement.recurringTemplateId && movement.creditPaymentStatus !== 'paid';
 							const usesUndoAction = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment || movement.isBalanceAdjustment ||
 								movement.isInvestmentDeposit ||
 								movement.isInvestmentRedemption ||
 								movement.isFinanceInvestmentSync;
-							const canDeleteMovement = canEditMovement || canReverseAccountPair || canReverseCreditPayment;
+							const canDeleteMovement = canEditMovement || canReverseAccountPair || canReverseCreditPayment || canChangeAdjustmentRecord;
 							const secondaryActionLabel = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment ? 'Estornar' : movement.isBalanceAdjustment ? 'Reverter ajuste' : movement.isInvestmentDeposit
 								? 'Desfazer aporte'
 								: movement.isInvestmentRedemption

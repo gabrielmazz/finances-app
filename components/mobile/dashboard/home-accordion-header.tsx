@@ -18,7 +18,7 @@ export default function HomeAccordionHeader({ title, expanded, onPress, infoTip 
 	return (
 		<HStack className="min-h-touch w-full flex-row items-center gap-1.25">
 			<Pressable
-				className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 lumus-focus"
+				className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-lumus-focus"
 				accessibilityRole="button"
 				accessibilityLabel={title}
 				accessibilityState={{ expanded }}

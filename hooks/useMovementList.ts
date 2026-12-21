@@ -70,6 +70,7 @@ export function useMovementList(accountId: string | null, start: string, end: st
   React.useEffect(() => { setTransferDetails({ identity, names: {} }); }, [identity]);
   const canChange = React.useCallback((record: MovementRecord) => {
     if (!scope || !canWrite || record.type === 'sync') return false;
+    if (record.isInvestmentDeposit || record.isInvestmentRedemption) return false;
     if (record.isCreditCardPayment) return canUseRecordPermission(scope, record.id, 'withdrawals');
     if (record.recurringTemplateId) return false;
     return canUseRecordPermission(scope, record.id, record.isBankTransfer ? 'transfers' : record.isCashRescue ? 'withdrawals' : `${record.type}-manage`);
@@ -82,7 +83,7 @@ export function useMovementList(accountId: string | null, start: string, end: st
     if (!canChange(record)) throw Error('relationships/operation-denied');
     const client = getFirebaseClient();
     const target = resolveScopedRecord(scope, record.id);
-    if (record.isBankTransfer || record.isCashRescue || record.isCreditCardPayment) await cancelBankOperation(client, scope, record.id);
+    if (record.isBankTransfer || record.isCashRescue || record.isCreditCardPayment || record.isBalanceAdjustment) await cancelBankOperation(client, scope, record.id);
     else await updateMovement(client, target.scope, await readMovement(client, target.scope, target.id), null);
     if (identityRef.current !== identity) return;
     await accounts.refreshAfterMovement(scope);

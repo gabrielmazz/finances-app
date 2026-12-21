@@ -252,7 +252,7 @@ async function verifiedRelease(project: Project, manifest: Manifest, view: Relea
     status: 'published-verified', projectId: project.id, appId: inspection.sdk.appId, authDomain: inspection.sdk.authDomain,
     financialSchemaVersion: 2, migrationManifestSHA256: manifest.sha256, rulesSHA256: expectedRules,
     canonicalRulesSHA256: expectedRules, verifiedAt: inspection.checkedAt, financialWritesEnabled: view !== 'canary',
-    published: true, releaseView: view,
+    published: true, releaseView: view, investmentExtensionsEnabled: view === 'canonical',
   };
 }
 

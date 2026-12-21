@@ -26,7 +26,7 @@ export default function FormInfoPopover({
 			trigger={triggerProps => (
 				<Pressable
 					{...triggerProps}
-					className="h-5 w-5 items-center justify-center"
+					className="h-5 w-5 items-center justify-center web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-lumus-focus"
 					hitSlop={12}
 					accessibilityRole="button"
 					accessibilityLabel={accessibilityLabel}

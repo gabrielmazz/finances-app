@@ -114,7 +114,7 @@ type AccordionItem = {
 const accordionItems: AccordionItem[] = [
 	{
 		id: 'bank-balance-adjustment', group: 'relations', title: 'Ajuste de saldo',
-		content: 'Corrija uma diferença entre o saldo real do banco e o Lumus quando não conseguir identificar sua origem. O ajuste pode ser editado ou revertido nas movimentações.',
+		content: 'Corrija uma diferença entre o saldo real do banco e o Lumus quando não conseguir identificar sua origem. O ajuste pode ser revertido nas movimentações.',
 		cardTitle: 'Conferir o saldo do banco', Illustration: BankBalanceAdjustmentIllustration,
 		showActionShortcut: true,
 		action: { route: APP_ROUTE_PATHS.bankBalanceAdjustment, label: 'Ajustar saldo do banco' },
@@ -1325,7 +1325,7 @@ export default function ConfigurationsScreen() {
 											return (
 												<React.Fragment key={item.id}>
 													{startsAdvancedGroup ? (
-														<Heading className="mt-6 text-lg uppercase tracking-widest" size="lg">
+														<Heading className="mt-6 mb-4 text-lg uppercase tracking-widest" size="lg">
 															Configurações avançadas
 														</Heading>
 													) : null}

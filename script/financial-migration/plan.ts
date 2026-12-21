@@ -300,6 +300,14 @@ export function planMigration(documents: MigrationDocument[], identities: Identi
         status: s(state(doc, 'archived') ? 'archived' : 'active'),
       };
       const path = target(association.scope, 'investments', canonicalId(doc));
+      const currentPosition = records.get(path);
+      if (currentPosition?.fields.schemaVersion?.integerValue === '2') {
+        verifyCanonical(currentPosition, records, identities);
+        if (text(currentPosition, 'historicalSourcePath') !== doc.path || cents(currentPosition, 'initialValueInCents') !== initial)
+          throw new Review('investment-source-differs');
+        entry(doc, 'ALREADY_MIGRATED', 'tracked-investment-preserved', [path], association);
+        continue;
+      }
       const openingPath = target(personal, 'accountOpenings', accountId);
       const prerequisites = [legacyBank.path, bank.path, ...(records.has(openingPath) ? [openingPath] : [])];
       accept([doc], [namedDestination(doc, association, path, fields)], association, undefined, prerequisites);

@@ -9,6 +9,7 @@ type FinanceReadiness = ProductionReadiness & {
 	financialSchemaVersion?: number;
 	financialWritesEnabled: boolean;
 	paymentExtensionsEnabled?: boolean;
+	investmentExtensionsEnabled?: boolean;
 	migrationManifestSHA256?: string;
 	canonicalRulesSHA256?: string;
 	releaseView?: string;
@@ -36,6 +37,11 @@ export function financialMovementExtensionsEnabled(projectId: string | undefined
 
 export function creditInvoiceReadsEnabled(projectId: string | undefined, readiness: FinanceReadiness = productionReadiness) {
 	return financialProjectAllowsWrites(projectId) || usesCanonicalFinance(projectId, readiness);
+}
+
+export function investmentWritesEnabled(projectId: string | undefined, readiness: FinanceReadiness = productionReadiness) {
+	return projectId === LOCAL_PROJECT_ID || (projectId === OFFICIAL_PROJECT_ID &&
+		readiness.investmentExtensionsEnabled === true && financialLedgerAllowsWrites(projectId, readiness));
 }
 
 export function selectedFinancialProject() {

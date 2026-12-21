@@ -177,12 +177,14 @@ export const LUMUS_HERO_COLORS = {
 	text: '#FFFFFF',
 } as const;
 
+const LUMUS_PURPLE_BANK_COLOR = '#9333EA';
+
 export const LUMUS_BANK_COLOR_PRESETS = [
 	{ label: 'Azul', value: '#2563EB' },
 	{ label: 'Verde', value: '#10B981' },
 	{ label: 'Vermelho', value: '#EF4444' },
 	{ label: 'Amarelo', value: '#FACC15' },
-	{ label: 'Roxo', value: '#9333EA' },
+	{ label: 'Roxo', value: LUMUS_PURPLE_BANK_COLOR },
 	{ label: 'Cinza', value: '#6B7280' },
 	{ label: 'Laranja', value: '#F97316' },
 	{ label: 'Rosa', value: '#EC4899' },
@@ -197,6 +199,37 @@ export const LUMUS_BANK_COLOR_PRESETS = [
 	{ label: 'Cinza Escuro', value: '#374151' },
 	{ label: 'Azul Marinho', value: '#000080' },
 ] as const;
+
+export const LUMUS_INVESTMENT_MOVEMENT_TONES = {
+	deposit: {
+		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		amountColor: LUMUS_FINANCIAL_GRADIENTS.negative[1],
+		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
+		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.negative[1]] as [string, string],
+		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.expense] as [string, string],
+	},
+	redemption: {
+		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		amountColor: LUMUS_FINANCIAL_GRADIENTS.positive[1],
+		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
+		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_FINANCIAL_GRADIENTS.positive[1]] as [string, string],
+		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_RUNTIME_COLORS.light.income] as [string, string],
+	},
+	balanceUpdate: {
+		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		amountColor: LUMUS_PURPLE_BANK_COLOR,
+		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
+		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_PURPLE_BANK_COLOR] as [string, string],
+		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_PURPLE_BANK_COLOR] as [string, string],
+	},
+	distribution: {
+		accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.accentColor,
+		amountColor: LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[1],
+		lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
+		iconGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1], LUMUS_MANDATORY_PENDING_COLORS.expense.dark.accent] as [string, string],
+		cardGradient: [LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[0], LUMUS_MANDATORY_PENDING_COLORS.expense.gradient[1]] as [string, string],
+	},
+} as const;
 
 export const LUMUS_FONT_STACKS = {
 	sans: 'Arimo, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -254,7 +287,7 @@ export const LUMUS_CLASS_NAMES = {
 	modal: 'rounded-modal border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	drawer: 'rounded-l-modal border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	primaryButton:
-		'min-h-touch rounded-control border-0 bg-lumus-accent text-white data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed focus-visible:ring-2 focus-visible:ring-lumus-focus focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
+		'min-h-touch rounded-control border-0 bg-lumus-accent text-white data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-lumus-focus web:focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
 	primaryButtonText: 'font-bold text-white',
 	secondaryButton:
 		'min-h-touch rounded-control border border-slate-300 bg-slate-200 text-slate-700 data-[hover=true]:bg-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:data-[hover=true]:bg-slate-700',
@@ -264,7 +297,7 @@ export const LUMUS_CLASS_NAMES = {
 	incomeText: 'text-lumus-income-light dark:text-lumus-income-dark',
 	expenseText: 'text-lumus-expense-light dark:text-lumus-expense-dark',
 	iconButton:
-		'h-touch w-touch items-center justify-center rounded-control border-0 focus-visible:ring-2 focus-visible:ring-lumus-focus',
+		'h-touch w-touch items-center justify-center rounded-control border-0 web:outline-none web:focus-visible:ring-2 web:focus-visible:ring-lumus-focus',
 	divider: 'border-slate-200 dark:border-slate-800',
 } as const;
 

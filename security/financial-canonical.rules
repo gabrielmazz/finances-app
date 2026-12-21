@@ -97,7 +97,8 @@ service cloud.firestore {
     }
     function movementPermission(data, action) {
       let operation = data.get('operation', '');
-      return operation != '' ? (operation in ['cash-withdrawal','credit-card-payment'] ? 'withdrawals' : 'transfers')
+      return operation != '' ? (operation in ['cash-withdrawal','credit-card-payment'] ? 'withdrawals'
+        : operation == 'balance-adjustment' ? data.type + '-manage' : 'transfers')
         : data.type + '-' + action;
     }
     function maySettleCredit(key) {
@@ -333,7 +334,8 @@ service cloud.firestore {
     function validBankOperationMovement(data,key) {
       return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId',
           'date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision',
-          'createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId','creditPurchaseId'])
+          'createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId','creditPurchaseId','investmentId',
+          'adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents'])
         && data.schemaVersion == 1 && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.accountId is string && data.accountId.matches('^[A-Za-z0-9]{20}$')
         && validAmount(data.amountCents) && data.amountCents > 0
@@ -342,9 +344,24 @@ service cloud.firestore {
         && (!data.keys().hasAny(['referenceTreatment']) || data.referenceTreatment in ['historical','included','after'])
         && data.paymentFormats == [] && data.explanation is string && data.explanation.size() <= 500
         && data.explanation.matches('[^\\x00-\\x1F\\x7F]*')
+        && (data.get('operation','') == 'balance-adjustment'
+          ? data.keys().hasAll(['adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents'])
+          : !data.keys().hasAny(['adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents']))
+        && (('investmentId' in data) == (data.operation in ['investment-deposit','investment-redemption','investment-distribution']))
         && (!('counterpartyOwnerId' in data) ||
           (data.scopeKind == 'personal' && validRelationshipUid(data.counterpartyOwnerId) && data.counterpartyOwnerId != data.scopeId
             && data.operation in ['transfer-in','transfer-out']));
+    }
+    function validBalanceAdjustment(data,key,id) {
+      let previous = data.adjustmentPreviousBalanceCents;
+      let target = data.adjustmentTargetBalanceCents;
+      return data.scopeKind == 'personal' && data.scopeId == request.auth.uid
+        && id.matches('^[A-Za-z0-9]{20}$') && data.operation == 'balance-adjustment'
+        && previous is int && target is int && validAmount(previous) && validAmount(target)
+        && previous != target && !data.keys().hasAny(['transferId','counterpartyOwnerId','creditPurchaseId','investmentId'])
+        && (target > previous ? data.type == 'gain' && data.amountCents == target - previous
+          : data.type == 'expense' && data.amountCents == previous - target)
+        && (target >= 0 || data.explanation.size() >= 3);
     }
     function validTransferPair(data,key,id,outgoing,creating) {
       let counterpartId = outgoing ? data.transferId + '-credit' : data.transferId;
@@ -402,7 +419,9 @@ service cloud.firestore {
         ? (data.keys().hasAny(['recurringTemplateId','installmentCount'])
           ? linkedMandatoryMovement(data,key,id) : id.matches('^[A-Za-z0-9]{20}$') && movementCategory(data,key))
         : data.operation == 'cash-withdrawal' ? id.matches('^[A-Za-z0-9]{20}$') && data.type == 'expense' && !data.keys().hasAny(['transferId'])
+        : data.operation == 'balance-adjustment' ? validBalanceAdjustment(data,key,id)
         : data.operation == 'credit-card-payment' ? id.matches('^[A-Za-z0-9]{20}$') && validCreditPaymentPair(data,key,id,true)
+        : data.operation in ['investment-deposit','investment-redemption','investment-distribution'] ? validInvestmentMovement(data,key,id)
         : data.operation in ['transfer-in','transfer-out'] && validTransferPair(data,key,id,data.operation == 'transfer-out',true);
     }
     function categoryMatchesMovement(category,data) {
@@ -473,7 +492,7 @@ service cloud.firestore {
       return preparedAccount(resource.data) && (!existing || !before.keys().hasAny(['historicalSourcePath']))
         && (existing ? after.revision == before.revision + 1 : after.revision == 0)
         && (postsEffect || removesEffect)
-        && (after.get('operation','') == '' ||
+        && (after.get('operation','') == '' || after.get('operation','') == 'balance-adjustment' ||
           (after.status == 'posted' ? newEffect >= 0 : oldEffect <= 0) ||
           request.resource.data.balanceCents >= 0)
         && request.resource.data.balanceRevision == resource.data.get('balanceRevision',0) + 1
@@ -526,6 +545,7 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
         && (resource.data.operation == 'cash-withdrawal' ||
+          (resource.data.operation == 'balance-adjustment' && resource.data.scopeKind == 'personal' && resource.data.scopeId == request.auth.uid) ||
           (resource.data.operation == 'credit-card-payment' && validCreditPaymentPair(request.resource.data,key,id,false)) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
@@ -581,11 +601,123 @@ service cloud.firestore {
         && request.resource.data.lastMovementId is string && request.resource.data.lastMovementId.matches('^[A-Za-z0-9]{20}(-credit|-[0-9]{4}-(0[1-9]|1[0-2]))?$')
         && validMovementBalanceUpdate(key,id);
     }
-    // Investimentos são projeções sanitizadas do acervo sob titularidade comprovada.
+    function ownsInvestments(key) {
+      return isAuthenticated() && key == 'personal:' + request.auth.uid && mayWriteOwnContext(key);
+    }
+    function investmentId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && !id.matches('.*/.*') && !(id in ['.','..']);
+    }
+    function investmentMoney(value) {
+      return validAmount(value) && value >= 0;
+    }
+    function investmentDay(date) {
+      return date is timestamp && date == date.date() && date >= timestamp.date(1900,1,1)
+        && date <= (request.time - duration.value(3,'h')).date();
+    }
+    function validInvestmentPosition(data,key) {
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','historicalSourcePath','name','bankId','initialValueInCents',
+          'currentValueInCents','valuationAt','status','contributionsCents','redemptionsCents','assetType','redemptionTerm',
+          'description','cdiPercentageInBasisPoints','revision','lastEventId'])
+        && data.schemaVersion == 2 && data.scopeKind == 'personal' && key == 'personal:' + data.scopeId
+        && isValidName(data) && data.bankId is string && data.bankId.matches('^[A-Za-z0-9]{20}$')
+        && data.assetType in ['fixed_income','treasury','stock','fund','savings','real_estate_fund','etf','bdr',
+          'crypto','pension','international','other']
+        && data.redemptionTerm in ['anytime','1m','3m','6m','1y','2y','3y']
+        && data.description is string && data.description.size() <= 500 && data.description.matches('[^\\x00-\\x1F\\x7F]*')
+        && data.cdiPercentageInBasisPoints is int && data.cdiPercentageInBasisPoints >= 0 && data.cdiPercentageInBasisPoints <= 100000
+        && data.revision is int && data.revision >= 0 && data.revision <= 1000000000
+        && data.lastEventId is string && data.lastEventId.matches('^[A-Za-z0-9]{20}$')
+        && investmentMoney(data.currentValueInCents) && investmentMoney(data.initialValueInCents)
+        && investmentMoney(data.contributionsCents) && investmentMoney(data.redemptionsCents)
+        && data.contributionsCents >= data.initialValueInCents && investmentDay(data.valuationAt)
+        && data.status in ['active','archived'];
+    }
+    function investmentHasNewEvent(data,key,id) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/investmentEvents/$(data.lastEventId);
+      return !exists(path) && getAfter(path).data.investmentId == id;
+    }
+    function investmentCash(kind) { return kind in ['initial-deposit','deposit','redemption','distribution']; }
+    function validInvestmentMovement(data,key,id) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/investmentEvents/$(id);
+      let after = getAfter(path).data;
+      return ownsInvestments(key) && !data.keys().hasAny(['transferId','creditPurchaseId'])
+        && !exists(path) && after.investmentId == data.investmentId
+        && after.amount == data.amountCents && after.date == data.date && after.bankId == data.accountId
+        && (after.kind == 'redemption' ? data.operation == 'investment-redemption' && data.type == 'gain'
+          : after.kind == 'distribution' ? data.operation == 'investment-distribution' && data.type == 'gain'
+          : after.kind in ['initial-deposit','deposit'] && data.operation == 'investment-deposit' && data.type == 'expense');
+    }
+    function investmentEventHasCash(data,key,id,position) {
+      let movement = /databases/$(database)/documents/financialContexts/$(key)/movements/$(id);
+      return !exists(movement) && getAfter(movement).data.investmentId == data.investmentId
+        && getAfter(movement).data.name == position.name;
+    }
+    function validInvestmentOpening(data,key,id,position) {
+      let bank = get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.bankId)).data;
+      return id == data.investmentId && data.kind in ['opening','initial-deposit']
+        && data.sequence == 0 && data.previousDate == null && data.previousValue == 0
+        && data.previousContributions == 0 && data.previousRedemptions == 0 && data.redemptions == 0
+        && (data.kind == 'opening' || data.value == data.amount) && data.contributions == data.amount && data.amount > 0
+        && position.initialValueInCents == data.amount && position.status == 'active'
+        && bank.status == 'active' && bank.scopeKind == 'personal' && bank.scopeId == contextId(key);
+    }
+    function validInvestmentBankChange(data,key,position,before) {
+      let bank = get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.bankId)).data;
+      return data.kind == 'edit' && bank.status == 'active' && bank.scopeKind == 'personal' && bank.scopeId == contextId(key);
+    }
+    function validInvestmentChange(data,key,position,before) {
+      let capital = before.get('contributionsCents',before.initialValueInCents);
+      let redeemed = before.get('redemptionsCents',0);
+      let changes = position.diff(before).affectedKeys();
+      return (data.kind == 'restore' ? before.status == 'archived' : before.status == 'active')
+        && (position.bankId == before.bankId || validInvestmentBankChange(data,key,position,before)) && data.sequence == before.get('revision',-1) + 1
+        && (before.schemaVersion == 1
+          ? data.previousDate == (before.valuationAt - duration.value(3,'h')).date()
+            || (before.valuationAt < timestamp.date(2020,1,1) && data.previousDate == (before.valuationAt - duration.value(2,'h')).date())
+          : data.previousDate == before.valuationAt)
+        && data.date >= data.previousDate
+        && data.previousValue == before.currentValueInCents && data.previousContributions == capital && data.previousRedemptions == redeemed
+        && (data.kind == 'edit' || !changes.hasAny(['name','assetType','redemptionTerm','description','cdiPercentageInBasisPoints'])
+          || before.schemaVersion == 1 && position.name == before.name && position.assetType == 'other'
+            && position.redemptionTerm == 'anytime' && position.description == '' && position.cdiPercentageInBasisPoints == 0)
+        && (data.kind == 'archive' ? position.status == 'archived' && data.value == 0 : position.status == 'active')
+        && (data.kind == 'deposit' ? data.amount > 0 && data.contributions == capital + data.amount
+              && data.redemptions == redeemed && data.value == data.previousValue + data.amount
+          : data.kind in ['redemption','distribution'] ? data.amount > 0 && data.contributions == capital
+              && data.redemptions == redeemed + data.amount && data.value == (data.kind == 'redemption' ? data.previousValue - data.amount - data.fees : data.previousValue)
+          : data.contributions == capital && data.redemptions == redeemed &&
+            (data.kind == 'valuation' ? data.value == data.amount
+              : data.kind in ['edit','archive','restore'] && data.amount == 0 && data.value == data.previousValue && data.date == data.previousDate));
+    }
+    function validInvestmentEvent(data,key,id) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/investments/$(data.investmentId);
+      let before = get(path);
+      let after = getAfter(path).data;
+      return data.keys().hasOnly(['investmentId','kind','sequence','date','bankId','amount','fees','value','contributions',
+          'redemptions','previousDate','previousValue','previousContributions','previousRedemptions','createdAt'])
+        && investmentId(data.investmentId) && data.createdAt == request.time && investmentMoney(data.amount)
+        && investmentMoney(data.fees) && (data.kind in ['redemption','distribution'] || data.fees == 0)
+        && after.lastEventId == id && after.revision == data.sequence && after.valuationAt == data.date
+        && after.bankId == data.bankId && after.currentValueInCents == data.value
+        && after.contributionsCents == data.contributions && after.redemptionsCents == data.redemptions
+        && (before == null ? validInvestmentOpening(data,key,id,after) : validInvestmentChange(data,key,after,before.data))
+        && (!investmentCash(data.kind) || investmentEventHasCash(data,key,id,after));
+    }
     match /financialContexts/{key}/investments/{id} {
       allow get: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key));
       allow list: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key))
         && request.query.limit <= 20;
+      allow create: if ownsInvestments(key) && id.matches('^[A-Za-z0-9]{20}$') && validInvestmentPosition(request.resource.data,key)
+        && !('historicalSourcePath' in request.resource.data) && investmentHasNewEvent(request.resource.data,key,id);
+      allow update: if ownsInvestments(key) && validInvestmentPosition(request.resource.data,key)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schemaVersion','name','bankId','currentValueInCents','valuationAt',
+          'status','contributionsCents','redemptionsCents','assetType','redemptionTerm','description','cdiPercentageInBasisPoints','revision','lastEventId'])
+        && investmentHasNewEvent(request.resource.data,key,id);
+    }
+    match /financialContexts/{key}/investmentEvents/{id} {
+      allow get: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20;
+      allow create: if ownsInvestments(key) && id.matches('^[A-Za-z0-9]{20}$') && validInvestmentEvent(request.resource.data,key,id);
     }
     match /financialContexts/{key}/accountOpenings/{id} {
       allow get: if (mayReadContext(key) || mayReadLinkedContext(key));

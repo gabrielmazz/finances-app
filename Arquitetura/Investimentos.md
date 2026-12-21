@@ -1,19 +1,26 @@
 ---
 tags: [frontend, arquitetura]
-relacionado: [[MOC - Lumus Finanças]], [[Remoção do Backend]]
+relacionado: [[MOC - Lumus Finanças]], [[Migração Financeira Definitiva]], [[Monitoramento de Investimentos]]
 status: ativo
 tipo: arquitetura
-versao: 3.0.0
+versao: 4.0.0
 ---
 
 # Investimentos
 
-A Home consulta valores confirmados por investimento. O saldo bruto da carteira ativa soma centavos dos itens verificados. A lista mantém itens arquivados identificados e os exclui do total ativo. Os contextos vinculados identificam cada titular. A projeção CDI, o histórico de avaliações, o aporte, o resgate, a sincronização e o cadastro de novos investimentos seguem indisponíveis. O atalho de investimentos na navegação fica oculto e a rota é bloqueada pelo guard, inclusive por link direto e com preferências locais antigas.
+A carteira e o cadastro originais voltam ao menu de Controle na Web e no Mobile. Ambos respeitam a preferência de visibilidade e a sessão. O titular opera a própria carteira e pode consultar posições dos vínculos diretos aceitos. Gravações estão habilitadas no Firebase Emulator. O cliente oficial consulta a carteira canônica e libera gravações quando o recibo da release canônica verificada identifica a extensão de investimentos.
 
-A migração prepara `financialContexts/personal:{uid}/investments/{id}` a partir de `financeInvestments`. Exige UID conhecido e banco já associado ao mesmo contexto canônico, preserva a origem e projeta apenas nome, banco, estado, valores em centavos e data da avaliação. As Rules permitem consulta pelo titular e pelos vínculos diretos aceitos. O cliente não grava nessa coleção. A inspeção oficial de 27/11 encontrou dois registros legados com associação bancária canônica compatível. A carteira oficial depende da aplicação revisada da projeção. Ver [[Migração Financeira Definitiva]] e [[Gerenciamento de Usuários]].
+## Cadastro e movimentações
 
-## Arquivos de apresentação
+- Cadastre renda fixa, Tesouro Direto, ações, fundos, poupança, FIIs, ETFs, BDRs, criptoativos, previdência, investimentos no exterior e Outros. Para ativos em moeda estrangeira, informe os equivalentes em reais do extrato.
+- **Novo aporte bancário** cadastra a posição e debita o banco. **Posição já existente** abre com capital inicial e saldo bruto informado, preservando os débitos já registrados no extrato.
+- **Aportar** debita a conta e adiciona o valor à posição. **Resgatar** credita o líquido recebido e reduz o saldo investido pelo líquido mais os descontos informados. **Proventos** creditam o líquido e entram no resultado, mantendo a posição. Para informar uma marcação a mercado ou rendimentos incorporados à posição, use **Atualizar saldo** com a data e o saldo bruto do extrato da instituição.
+- É possível editar nome, tipo, anotação de CDI, liquidez, descrição e banco vinculado. Uma posição de saldo zero pode ser arquivada e restaurada; as duas ações preservam os lançamentos. O prazo registrado é informativo. O Lumus registra as operações já realizadas na instituição.
+- No cadastro Web, o saldo disponível aparece conectado ao seletor do banco vinculado após a escolha da conta, com estados de carregamento e falha. O gatilho do banco fica sobreposto ao topo do painel para manter a hierarquia visual do controle.
+- Datas são civis em São Paulo. Registros devem seguir a ordem por posição, com várias operações no mesmo dia em ordem de gravação. Nas contas com referência, aplica-se o mesmo tratamento do extrato para lançamentos históricos e a mesma confirmação para operações da data da referência.
 
-AddFinanceScreen / FinancialListScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
+## Dados e consistência
 
-Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
+`financialContexts/personal:{uid}/investments/{id}` mantém a projeção legada v1 e o modelo v2. `investmentEvents` mantém a revisão e o saldo antes e depois de cada alteração. Novas operações são atômicas com a posição, evento e, quando houver caixa, a movimentação e saldo do banco. Identificadores de operação permitem repetir o envio; revisões rejeitam alterações concorrentes sobre a mesma posição. A origem da projeção antiga permanece vinculada após a primeira alteração. Posições com origem legada sinalizam histórico parcial e os indicadores de resultado e capital derivado ficam indisponíveis quando dependem de fluxos anteriores desconhecidos.
+
+Aportes, resgates e proventos aparecem no extrato, fora dos totais normais de despesa e receita. As Rules de `firestore.rules` e `security/financial-canonical.rules` exigem titularidade, vínculo entre as gravações e consistência dos valores. As versões publicadas continuam regidas pelo recibo verificado da release. Ver [[Gerenciamento de Usuários]], [[Gerenciamento de Bancos]] e [[Processo de Release]].

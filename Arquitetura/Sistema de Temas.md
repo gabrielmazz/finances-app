@@ -15,3 +15,5 @@ versao: 3.0.0
 `inputInteraction` define a animação Web de hover dos campos, com a mesma borda e anel do filtro de categorias; os contratos de foco e erro continuam nas primitivas e nos campos Mantine.
 
 Nas ações primárias preenchidas, `primaryButton` e `primaryButtonText` mantêm label e ícones brancos nas duas plataformas. Botões neutros, `outline` e `link` mantêm as cores de foreground previstas para seus fundos.
+
+Botões preenchidos, botões de ícone e cabeçalhos interativos da Home não exibem borda padrão em light ou dark mode. A Web suprime o outline padrão do navegador e mantém o anel `lumus-focus` somente no foco de teclado. A variante `outline` mantém seu contorno intencional.
