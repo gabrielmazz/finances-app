@@ -158,7 +158,7 @@ A exportação Web 1.8.2 foi publicada no Hosting oficial do projeto `finances-a
 
 A consulta somente leitura ao Hosting oficial encontrou cinco fontes de ícones retornando HTTP 404. Os bundles publicados as referenciam em `/assets/node_modules/@expo/vector-icons/...`; a exportação local contém esses TTFs. O `useFonts` da inicialização apenas registra a falha e continua a renderizar as telas, por isso os ícones aparecem como quadrados. O caminho de assets coincide com o padrão `**/node_modules/**` ignorado pelo Firebase Hosting ([configuração oficial](https://firebase.google.com/docs/hosting/full-config)).
 
-Na Web 1.8.2, `firebase.web.production.json` publicava a saída Expo `dist`, ignorando apenas arquivos ocultos para preservar os assets sob `assets/node_modules`. Desde a Web 2.0.0, o campo `public` aponta para `dist/mvp-2.0.0/web`, uma pasta dedicada que não inclui APKs nem relatórios. Antes de futuras publicações, gerar a exportação Web configurada e executar `npm run web:verify-icon-fonts`; após o deploy autorizado, conferir as fontes e os assets no Hosting.
+Na Web 1.8.2, `firebase.web.production.json` publicava a saída Expo `dist`, ignorando apenas arquivos ocultos para preservar os assets sob `assets/node_modules`. Desde a Web 2.0.0, `npm run web:export` grava em `dist/mvp-2.0.0/web`, o mesmo diretório `public` do Hosting; a pasta dedicada não inclui APKs nem relatórios. Execute a exportação com o Firebase oficial configurado e rode `npm run web:verify-icon-fonts`; após o deploy autorizado, confira as fontes e os assets no Hosting.
 
 ## Lançamentos em dinheiro — 14/12/2026
 

@@ -10,7 +10,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "web:export": "expo export --platform web",
+    "web:export": "expo export --platform web --output-dir dist/mvp-2.0.0/web",
     "web:verify-icon-fonts": "node script/verify-web-icon-fonts.cjs",
     "web:serve": "node script/serve_web.cjs",
     "version:set": "node script/update_app_version.js",
