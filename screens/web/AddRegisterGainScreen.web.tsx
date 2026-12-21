@@ -1,3 +1,4 @@
+import { canUseRecordPermission } from '@/domain/banks';
 import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
@@ -266,6 +267,8 @@ export default function AddRegisterGainScreen() {
 		templateTagIconStyle?: string | string[];
 		templateMandatoryGainId?: string | string[];
 		templateMandatoryGainInstallmentsCount?: string | string[];
+		templateMandatoryGainAdvanceAfterPaid?: string | string[];
+		templateMandatoryGainRevision?: string | string[];
 		templateLockTag?: string | string[];
 		investmentIdForAdjustment?: string | string[];
 		investmentDeltaInCents?: string | string[];
@@ -315,6 +318,8 @@ export default function AddRegisterGainScreen() {
 		const usesBusinessDaysParam = decodeParam(params.templateUsesBusinessDays);
 		const mandatoryGainId = decodeParam(params.templateMandatoryGainId);
 		const installmentsToAdvance = parseNumberParam(params.templateMandatoryGainInstallmentsCount);
+		const advanceAfterPaid = decodeParam(params.templateMandatoryGainAdvanceAfterPaid) === '1';
+		const expectedRevision = parseNumberParam(params.templateMandatoryGainRevision);
 		const lockTagParam = decodeParam(params.templateLockTag);
 		const investmentAdjustmentId = decodeParam(params.investmentIdForAdjustment);
 		const investmentDelta = parseNumberParam(params.investmentDeltaInCents);
@@ -356,6 +361,8 @@ export default function AddRegisterGainScreen() {
 			usesBusinessDays: usesBusinessDaysParam === '1',
 			mandatoryGainId,
 			installmentsToAdvance,
+			advanceAfterPaid,
+			expectedRevision,
 			lockTag: lockTagParam === '1',
 			investmentAdjustmentId,
 			investmentDeltaInCents: typeof investmentDelta === 'number' ? investmentDelta : undefined,
@@ -375,6 +382,8 @@ export default function AddRegisterGainScreen() {
 		params.templateTagName,
 		params.templateMandatoryGainId,
 		params.templateMandatoryGainInstallmentsCount,
+		params.templateMandatoryGainAdvanceAfterPaid,
+		params.templateMandatoryGainRevision,
 		params.templateName,
 		params.templateTagId,
 		params.templateValueInCents,
@@ -394,7 +403,9 @@ export default function AddRegisterGainScreen() {
 	);
 	const templateTagDisplayName = templateData?.tagName ?? null;
 	const isTemplateLocked = Boolean(linkedMandatoryGainId && !isEditing);
-	const canAdjustInstallment = isTemplateLocked && supportsNewPaymentFields &&
+	const canAdjustInstallment = isTemplateLocked && supportsNewPaymentFields && Boolean(linkedMandatoryGainId && movementScope &&
+		canUseRecordPermission(movementScope, linkedMandatoryGainId, 'gain-cycle-confirm') &&
+		canUseRecordPermission(movementScope, linkedMandatoryGainId, 'gain-cycle-adjust')) &&
 		(Array.isArray(params.templateAdjustableInstallment) ? params.templateAdjustableInstallment[0] : params.templateAdjustableInstallment) === '1';
 	const plannedAmount = isTemplateLocked ? templateData?.valueInCents : undefined;
 	const adjustment = canAdjustInstallment && plannedAmount && gainValueCents ? gainValueCents - plannedAmount : 0;
@@ -579,11 +590,11 @@ export default function AddRegisterGainScreen() {
 		if (!category) return;
 		const [day, month, year] = gainDate.split('/');
 		try {
-			if (!(await submit({ name: gainName, type: 'gain', amountCents: gainValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationGain ?? '', paymentFormats: paymentFormat.filter((value): value is 'Variable' | 'External' => value === 'Variable' || value === 'External') }, editableMovement, linkedMandatoryGainId ? { id: linkedMandatoryGainId, installments: templateData?.installmentsToAdvance ?? 1, expectedCents: plannedAmount } : undefined))) return;
+			if (!(await submit({ name: gainName, type: 'gain', amountCents: gainValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationGain ?? '', paymentFormats: paymentFormat.filter((value): value is 'Variable' | 'External' => value === 'Variable' || value === 'External') }, editableMovement, linkedMandatoryGainId ? { id: linkedMandatoryGainId, installments: templateData?.installmentsToAdvance ?? 1, expectedCents: plannedAmount, advanceAfterPaid: templateData?.advanceAfterPaid, expectedRevision: templateData?.expectedRevision } : undefined))) return;
 			showNotifierAlert({ type: 'success', description: isEditing ? 'Receita atualizada.' : 'Receita cadastrada.' });
 			navigateToHomeDashboard();
 		} catch (error) { showNotifierAlert({ type: 'error', description: errorMessage(error) }); }
-	}, [moneyFormat, supportsNewPaymentFields, plannedAmount, linkedMandatoryGainId, templateData?.installmentsToAdvance, params.investmentIdForAdjustment, selectedBankId, selectedTagId, gainValueCents, gainDate, gainName, explanationGain, paymentFormat, editableMovement, submit, isEditing]);
+	}, [moneyFormat, supportsNewPaymentFields, plannedAmount, linkedMandatoryGainId, templateData?.installmentsToAdvance, templateData?.advanceAfterPaid, templateData?.expectedRevision, params.investmentIdForAdjustment, selectedBankId, selectedTagId, gainValueCents, gainDate, gainName, explanationGain, paymentFormat, editableMovement, submit, isEditing]);
 
 	React.useEffect(() => {
 		if (!existingMovement) return;
@@ -898,7 +909,8 @@ export default function AddRegisterGainScreen() {
 															isFormBusy ||
 															gainValueCents === null ||
 															gainValueCents === 0 ||
-															gainName.trim().length === 0
+										gainName.trim().length === 0 ||
+										templateData?.advanceAfterPaid === true
 														}
 													/>
 

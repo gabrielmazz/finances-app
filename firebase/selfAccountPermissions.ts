@@ -2,9 +2,8 @@ import { doc, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'fir
 import type { AccountClient } from './profiles';
 import { financialLedgerAllowsWrites } from './config';
 import { validId } from '../domain/banks';
-import type { LinkedPermission } from '../domain/linkedPermissions';
+import { SELF_ACCOUNT_PERMISSION_KEYS, type SelfAccountPermission } from '../domain/linkedPermissions';
 
-export type SelfAccountPermission = Extract<LinkedPermission, 'balance-adjustment'>;
 export type SelfAccountPermissions = readonly SelfAccountPermission[];
 
 const permissionRef = (client: AccountClient, uid: string) => doc(client.db, 'financialUserSelfPermissions', uid);
@@ -14,10 +13,10 @@ function assertOwner(client: AccountClient, uid: string) {
 }
 
 function parsePermissions(value: unknown): SelfAccountPermissions {
-	if (!Array.isArray(value) || value.some(permission => permission !== 'balance-adjustment'))
+	if (!Array.isArray(value) || value.some(permission => !SELF_ACCOUNT_PERMISSION_KEYS.includes(permission as SelfAccountPermission)))
 		throw Error('permissions/incompatible');
-	if (value.length > 1) throw Error('permissions/incompatible');
-	return value.length ? ['balance-adjustment'] : [];
+	if (new Set(value).size !== value.length) throw Error('permissions/incompatible');
+	return SELF_ACCOUNT_PERMISSION_KEYS.filter(permission => value.includes(permission));
 }
 
 function parsePermissionDocument(data: Record<string, unknown> | undefined): SelfAccountPermissions {

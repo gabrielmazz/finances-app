@@ -26,8 +26,11 @@ export type MandatoryTemplate = MandatoryInput & {
   installmentsCompleted: number;
   lastCycle: string | null;
   lastMovementDate: string | null;
+  lastMovementId?: string | null;
   lastAmountCents: number | null;
   lastInstallments: number;
+  lastCycleAmountCents?: number | null;
+  lastCycleInstallments?: number;
 };
 
 export function civilDay(date: Date): string {

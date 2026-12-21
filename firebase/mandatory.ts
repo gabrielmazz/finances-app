@@ -32,7 +32,10 @@ export function parseMandatory(id: string, data: DocumentData): MandatoryTemplat
     }),
     id, revision: data.revision, isActive: data.isActive, installmentsCompleted: data.installmentsCompleted,
     lastCycle: data.lastCycle, lastMovementDate: last ? last.toISOString().slice(0, 10) : null,
+    lastMovementId: typeof data.lastMovementId === 'string' ? data.lastMovementId : null,
     lastAmountCents: data.lastAmountCents, lastInstallments: data.lastInstallments,
+    lastCycleAmountCents: typeof data.lastCycleAmountCents === 'number' ? data.lastCycleAmountCents : data.lastAmountCents,
+    lastCycleInstallments: typeof data.lastCycleInstallments === 'number' ? data.lastCycleInstallments : data.lastInstallments,
   };
 }
 
@@ -98,7 +101,8 @@ export async function saveMandatoryTemplate(client: AccountClient, scope: BankSc
     }
     if (!previous && expectedRevision === null) {
       tx.set(ref, { ...fields, revision: 0, isActive: true, installmentsCompleted: 0, lastCycle: null, lastMovementDate: null,
-        lastAmountCents: null, lastInstallments: 0, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+        lastMovementId: null, lastAmountCents: null, lastInstallments: 0, lastCycleAmountCents: null, lastCycleInstallments: 0,
+        updatedBy: scope.uid, updatedAt: serverTimestamp() });
       return;
     }
     if (!previous) throw Error('mandatory/not-found');

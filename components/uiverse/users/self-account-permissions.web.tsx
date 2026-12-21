@@ -3,7 +3,7 @@ import '@mantine/core/styles.css';
 import FormInfoPopover from '@/components/uiverse/shared/form-info-popover';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
-import { SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP } from '@/domain/linkedPermissions';
+import { SELF_ACCOUNT_PERMISSION_HELP, SELF_ACCOUNT_PERMISSION_OPTIONS } from '@/domain/linkedPermissions';
 import { useSelfAccountPermissionsEditor } from '@/hooks/useSelfAccountPermissionsEditor';
 import { useSession } from '@/hooks/useSession';
 import { cn } from '@/lib/utils';
@@ -13,15 +13,14 @@ export default function SelfAccountPermissions() {
 	const uid = session.user?.uid ?? '';
 	const editor = useSelfAccountPermissionsEditor(uid, session.selfPermissions, session.selfPermissionsLoading);
 	const { themeMode } = useAppTheme();
-	const enabled = editor.draft.includes('balance-adjustment');
-
 	return <div className="grid gap-2">
 		<div className="flex min-w-0 items-center justify-between gap-3">
 			<div className="min-w-0 flex-1">
 				<p className={ui.body}>Conta principal</p>
 				<p aria-live="polite" className={ui.helper}>
 					{session.selfPermissionsLoading ? 'Carregando permissões…' : session.selfPermissionsError ? 'Permissões indisponíveis.'
-						: session.selfPermissions.includes('balance-adjustment') ? 'Ajuste de saldo habilitado.' : 'Ajuste de saldo desativado.'}
+						: session.selfPermissions.length === 1 ? '1 permissão especial habilitada.'
+							: session.selfPermissions.length ? `${session.selfPermissions.length} permissões especiais habilitadas.` : 'Nenhuma permissão especial habilitada.'}
 				</p>
 			</div>
 			<button type="button" onClick={editor.open} disabled={!uid || session.selfPermissionsLoading || Boolean(session.selfPermissionsError)}
@@ -40,16 +39,15 @@ export default function SelfAccountPermissions() {
 				title="Permissões da conta principal" classNames={{ title: cn(ui.body, 'font-bold'), content: ui.surfaceFill, header: ui.surfaceFill }}>
 				<div className="grid gap-4">
 					<p className={ui.helper}>Ative os recursos especiais que você quer usar na sua conta.</p>
-					<fieldset className="min-w-0">
-						<legend className={cn(ui.body, 'font-bold')}>Contas e categorias</legend>
-						<div className="inline-flex max-w-full items-center gap-1">
-							<Checkbox color="yellow" label="Registrar e reverter ajustes de saldo" checked={enabled} disabled={editor.saving}
-								onChange={event => editor.toggle(event.currentTarget.checked)}
-								className="w-fit max-w-full"
+					<fieldset className="grid min-w-0 gap-1">
+						<legend className={cn(ui.body, 'font-bold')}>Permissões especiais</legend>
+						{SELF_ACCOUNT_PERMISSION_OPTIONS.map(([key, label]) => <div key={key} className="inline-flex max-w-full items-center gap-1">
+							<Checkbox color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}
+								onChange={event => editor.toggle(key, event.currentTarget.checked)} className="w-fit max-w-full"
 								classNames={{ body: 'min-h-12 min-w-0 items-center', label: cn(ui.body, 'max-w-[280px] py-2'), input: ui.focusRing }} />
-							<FormInfoPopover accessibilityLabel="Informações sobre ajuste de saldo da conta principal"
-								content={SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP} textClassName={ui.body} />
-						</div>
+							<FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
+								content={SELF_ACCOUNT_PERMISSION_HELP[key]} textClassName={ui.body} />
+						</div>)}
 					</fieldset>
 					{editor.error && <p role="alert" className={ui.errorText}>{editor.error}</p>}
 					<div className={cn(ui.surfaceFill, 'sticky bottom-0 flex flex-wrap justify-end gap-2 py-2')}>

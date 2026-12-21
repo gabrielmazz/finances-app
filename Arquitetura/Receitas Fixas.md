@@ -8,7 +8,7 @@ versao: 3.0.0
 
 # Receitas Fixas
 
-No emulador, os formulários e a lista originais cadastram, editam e arquivam modelos. Registrar um recebimento abre o formulário de ganho com a categoria e o valor do modelo e solicita a conta. O lançamento, o crédito e a quantidade de parcelas recebidas são gravados juntos. Um reenvio idêntico devolve o mesmo lançamento para o ciclo `YYYY-MM`. O último recebimento pode ser desfeito, com o saldo e o progresso revertidos juntos.
+No emulador, os formulários e a lista originais cadastram, editam e arquivam modelos. Registrar um recebimento abre o formulário de ganho com a categoria e o valor do modelo e solicita a conta. O lançamento, o crédito e a quantidade de parcelas recebidas são gravados juntos. Um reenvio idêntico devolve o mesmo lançamento para o ciclo `YYYY-MM`. **Adiantar parcelas** cria uma movimentação separada para as próximas parcelas, mesmo depois de o recebimento do ciclo atual já estar registrado. O recebimento original fica preservado. O desfazer segue disponível quando o ciclo tem um único movimento; depois de um adiantamento separado, a ação fica oculta porque a Rule de cancelamento excede o limite de avaliação do Firestore.
 
 A lista lê automaticamente as páginas autorizadas enquanto a tela está em foco. O calendário e o resumo usam a lista completa, com o mesmo comportamento de consulta e recuperação de [[Despesas Fixas]].
 
@@ -30,6 +30,6 @@ Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 O recebimento do ciclo usa a data financeira. Quando a data coincide com a referência da conta escolhida, a confirmação determina o efeito sobre o saldo. O recebimento do ciclo, a movimentação e a atualização do banco continuam atômicos. Ver [[Gerenciamento de Bancos]].
 
-## Recebimentos antecipados
+## Adiantamento de recebimentos
 
-O fluxo compartilha com [[Despesas Fixas]] a confirmação de uma ou mais parcelas, o cálculo em centavos, a quantidade restante e a alteração individual do valor efetivo. Uma parcela por ciclo pode ser ajustada também em modelos mensais sem limite de parcelas; a diferença vale só para o recebimento daquele ciclo e não altera a previsão dos ciclos futuros. A confirmação soma ao banco o valor recebido. O estorno usa o valor registrado e repõe as parcelas.
+Na candidata local, o fluxo compartilha com [[Despesas Fixas]] a confirmação de uma ou mais parcelas, o cálculo em centavos, a quantidade restante e a alteração individual do valor efetivo. Uma parcela por ciclo pode ser ajustada também em modelos mensais sem limite de parcelas; a diferença vale só para o recebimento daquele ciclo e não altera a previsão dos ciclos futuros. A confirmação soma ao banco o valor recebido. O estorno usa o valor registrado e repõe as parcelas. O titular e cada vínculo precisam habilitar **Ajustar valor de recebimentos obrigatórios**, além da permissão para confirmar o recebimento. No app oficial, essa concessão não libera o campo sozinha: também é necessária a publicação das Rules compatíveis e a habilitação de `paymentExtensionsEnabled`, conforme o mapa em [[Processo de Release]].

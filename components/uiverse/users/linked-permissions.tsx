@@ -6,7 +6,7 @@ import { Drawer, DrawerBackdrop, DrawerBody, DrawerContent, DrawerFooter, Drawer
 import { CheckIcon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
-import { BALANCE_ADJUSTMENT_PERMISSION_HELP, LINKED_PERMISSION_GROUPS } from '@/domain/linkedPermissions';
+import { LINKED_PERMISSION_GROUPS, LINKED_PERMISSION_HELP } from '@/domain/linkedPermissions';
 import type { LinkedRelationship } from '@/firebase/relationships';
 import { useLinkedPermissionsEditor } from '@/hooks/useLinkedPermissionsEditor';
 import { cn } from '@/lib/utils';
@@ -34,15 +34,15 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
               {LINKED_PERMISSION_GROUPS.map(group => (
                 <View key={group.title} className="mb-4">
                   <Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>{group.title}</Text>
-                  {group.options.map(([key, label]) => key === 'balance-adjustment' ? (
+                  {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
                     <View key={key} className="min-w-0 flex-row items-center gap-1">
                       <Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}
                         onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 py-2">
                         <CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
                         <CheckboxLabel className={cn(ui.body, 'max-w-[230px]')}>{label}</CheckboxLabel>
                       </Checkbox>
-                      <FormInfoPopover accessibilityLabel="Informações sobre ajuste de saldo"
-                        content={BALANCE_ADJUSTMENT_PERMISSION_HELP} textClassName={ui.body} />
+                      <FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
+                        content={LINKED_PERMISSION_HELP[key]!} textClassName={ui.body} />
                     </View>
                   ) : (
                     <Checkbox key={key} value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}

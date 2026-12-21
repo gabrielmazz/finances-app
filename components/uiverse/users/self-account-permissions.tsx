@@ -7,7 +7,7 @@ import { CheckIcon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import FormInfoPopover from '@/components/uiverse/shared/form-info-popover';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
-import { SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP } from '@/domain/linkedPermissions';
+import { SELF_ACCOUNT_PERMISSION_HELP, SELF_ACCOUNT_PERMISSION_OPTIONS } from '@/domain/linkedPermissions';
 import { useSelfAccountPermissionsEditor } from '@/hooks/useSelfAccountPermissionsEditor';
 import { useSession } from '@/hooks/useSession';
 import { cn } from '@/lib/utils';
@@ -16,15 +16,14 @@ export default function SelfAccountPermissions() {
 	const session = useSession();
 	const uid = session.user?.uid ?? '';
 	const editor = useSelfAccountPermissionsEditor(uid, session.selfPermissions, session.selfPermissionsLoading);
-	const enabled = editor.draft.includes('balance-adjustment');
-
 	return <View className="gap-2">
 		<View className="flex-row items-center justify-between gap-3">
 			<View className="min-w-0 flex-1">
 				<Text className={ui.body}>Conta principal</Text>
 				<Text className={ui.helper} accessibilityLiveRegion="polite">
 					{session.selfPermissionsLoading ? 'Carregando permissões…' : session.selfPermissionsError ? 'Permissões indisponíveis.'
-						: session.selfPermissions.includes('balance-adjustment') ? 'Ajuste de saldo habilitado.' : 'Ajuste de saldo desativado.'}
+						: session.selfPermissions.length === 1 ? '1 permissão especial habilitada.'
+							: session.selfPermissions.length ? `${session.selfPermissions.length} permissões especiais habilitadas.` : 'Nenhuma permissão especial habilitada.'}
 				</Text>
 			</View>
 			<Button variant="outline" onPress={editor.open} isDisabled={!uid || session.selfPermissionsLoading || Boolean(session.selfPermissionsError)}
@@ -48,16 +47,16 @@ export default function SelfAccountPermissions() {
 					</DrawerHeader>
 					<Text className={ui.helper}>Ative os recursos especiais que você quer usar na sua conta.</Text>
 					<DrawerBody className="my-0 flex-1 shrink">
-						<Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>Contas e categorias</Text>
-						<View className="min-w-0 flex-row items-center gap-1">
-							<Checkbox value="balance-adjustment" isChecked={enabled} isDisabled={editor.saving}
-								onChange={checked => editor.toggle(checked)} accessibilityLabel="Registrar e reverter ajustes de saldo" className="min-h-12 min-w-0 py-2">
+						<Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>Permissões especiais</Text>
+						{SELF_ACCOUNT_PERMISSION_OPTIONS.map(([key, label]) => <View key={key} className="min-w-0 flex-row items-center gap-1">
+							<Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}
+								onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 py-2">
 								<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-								<CheckboxLabel className={cn(ui.body, 'max-w-[230px]')}>Registrar e reverter ajustes de saldo</CheckboxLabel>
+								<CheckboxLabel className={cn(ui.body, 'max-w-[230px]')}>{label}</CheckboxLabel>
 							</Checkbox>
-							<FormInfoPopover accessibilityLabel="Informações sobre ajuste de saldo da conta principal"
-								content={SELF_BALANCE_ADJUSTMENT_PERMISSION_HELP} textClassName={ui.body} />
-						</View>
+							<FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
+								content={SELF_ACCOUNT_PERMISSION_HELP[key]} textClassName={ui.body} />
+						</View>)}
 					</DrawerBody>
 					{editor.error && <Text accessibilityRole="alert" className={ui.errorText}>{editor.error}</Text>}
 					<DrawerFooter className="flex-wrap gap-2">

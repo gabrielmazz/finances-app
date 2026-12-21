@@ -68,8 +68,8 @@ type DateCalendarProps = {
 	getStatusText: (item: DateCalendarItem) => string;
 	getStatusClassName: (item: DateCalendarItem) => string;
 	getDueDayColorClass: (dueDay: number, item?: DateCalendarItem) => string;
-	onAction?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
-	canAct?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
+	onAction?: (action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	canAct?: (action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
 	valueLabel?: string;
 	dueLabel?: string;
 	completedLabel?: string;
@@ -333,7 +333,7 @@ function DateCalendar({
 	}, []);
 
 	const handleDayAction = React.useCallback(
-		(action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => {
+		(action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => {
 			setExpandedDayItemIds([]);
 			setSelectedDayItems(null);
 			onAction?.(action, item);
@@ -867,10 +867,10 @@ function DateCalendar({
 
 															{typeof item.installmentTotal === 'number' && !item.isInstallmentComplete ? (
 																<Pressable
-																	onPress={() => handleDayAction('settle', item)}
-																	disabled={canAct?.('settle', item.id) === false}
+																	onPress={() => handleDayAction('advance', item)}
+																	disabled={canAct?.('advance', item.id) === false}
 																	accessibilityRole="button"
-																	accessibilityLabel={`Quitar parcelas restantes de ${item.name}`}
+																	accessibilityLabel={`Adiantar parcelas restantes de ${item.name}`}
 																	style={{
 																		flexDirection: 'row',
 																		alignItems: 'center',
@@ -879,7 +879,7 @@ function DateCalendar({
 																	}}
 																>
 																	<Icon as={CheckCircleIcon} size="sm" className="text-white" />
-																	<Text className="text-xs font-semibold text-white">Quitar parcelas</Text>
+																	<Text className="text-xs font-semibold text-white">Adiantar parcelas</Text>
 																</Pressable>
 															) : null}
 

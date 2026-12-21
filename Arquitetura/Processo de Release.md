@@ -8,6 +8,24 @@ versao: 3.0.0
 
 # Processo de Release
 
+## Mapa atual de gates técnicos e permissões
+
+`EXPO_PUBLIC_FIREBASE_MODE` seleciona o ambiente (emulador, homologação ou oficial); essa escolha não concede permissões ao usuário. `firebase/config.ts` reúne os gates técnicos de disponibilidade:
+
+| Gate | O que controla | Estado atual |
+| --- | --- | --- |
+| `financialProjectAllowsWrites` | Liberação técnica direta para gravações no Emulator e no projeto de homologação. | `true` nos dois projetos; a Rules efetivamente servida ainda precisa aceitar a operação. |
+| `usesCanonicalFinance` | Reconhecimento do razão oficial: projeto, recibo verificado, schema 2, manifesto e hashes das Rules precisam coincidir. | Ativo para o projeto oficial com o recibo atual. |
+| `financialLedgerAllowsWrites` (`financialWritesEnabled` + `releaseView: canonical`) | Escritas gerais do razão oficial e confirmação de referência inicial de bancos depois da verificação canônica. | `financialWritesEnabled: true`; as Rules ainda decidem quais operações são aceitas. |
+| `financialMovementExtensionsEnabled` (`paymentExtensionsEnabled`) | Campos e operações financeiras da extensão de pagamentos, incluindo modalidade/crédito e o registro distinto de valor previsto e efetivo em ciclos obrigatórios. | `false` no recibo oficial. Emulador e homologação são liberados pelo cliente, mas as Rules remotas também precisam aceitar o schema. |
+| `investmentWritesEnabled` (`investmentExtensionsEnabled`) | Escritas de investimentos no projeto oficial, além da liberação geral do razão. | `false` no recibo oficial; o helper também mantém escrita de investimentos indisponível em homologação. |
+| `creditInvoiceReadsEnabled` | Leitura de faturas/valores em aberto quando o ambiente é local ou quando o razão oficial está verificado. | Derivado do ambiente e da verificação canônica; não é um toggle de escrita. |
+| `useLegacyRecordLookup` | Busca por ID exato de banco/categoria legado para abrir o registro no formulário. | Disponível somente com `EXPO_PUBLIC_FIREBASE_MODE=emulator`, além das restrições de contexto da conta. |
+
+As permissões de usuário controlam **quem** pode executar uma ação já suportada. Concessões de vínculo e permissões próprias não substituem publicação de Rules, versão do app, hash verificado ou flags do recibo. Para valores efetivos de ciclos, `expense-cycle-adjust` e `gain-cycle-adjust` são separados da autorização para confirmar o ciclo; tanto o titular quanto o responsável pelo vínculo podem concedê-los nos respectivos escopos. Hoje o recibo oficial não habilita `paymentExtensionsEnabled`, e as Rules oficiais ainda não aceitam essas novas concessões.
+
+Há também fluxos que chamam `showFeatureUnavailable` porque a operação ainda é um stub no cliente. O inventário inclui ações do assistente e da previsão financeira, escrita de saldo mensal, exportação PDF, anotações locais, lembretes, edição e algumas exclusões no extrato, configuração de bancos/categorias, confiança de dispositivo, revisão/restauração de recorrências e restauração/desfazimento de avaliações de investimentos. Esses pontos não são gates do `production-readiness.json` nem permissões habilitáveis pelo usuário; precisam de implementação própria antes de entrarem no catálogo de permissões.
+
 ## MVP pessoal 1.0
 
 Na homologação do MVP 1.0, `npm run homologation:web` iniciava a Web na porta 8088; `homologation:export/serve` serviam uma versão estática local na porta 4174 em modo somente leitura. Esse estado mudou: no checkout 1.8.1, `firebase/production-readiness.json` define `financialWritesEnabled: true`; a Web conectada ao projeto oficial pode gravar operações financeiras. `homologation:prepare` apenas inspeciona Rules/Spark e grava configuração local; não torna o app somente leitura nem publica recursos. O procedimento anterior a qualquer ativação está em `docs/mvp-ativacao-controlada.md`.
@@ -147,6 +165,10 @@ O release `6621rftlmu04o` foi enviado ao [Firebase App Distribution](https://con
 A exportação Expo Web 2.0.0 foi publicada no Hosting oficial do projeto `finances-app-e8685`, em [finances-app-e8685.web.app/web](https://finances-app-e8685.web.app/web). `firebase.web.production.json` publica somente `dist/mvp-2.0.0/web`, mantendo o rewrite SPA para `index.html`; o APK e os demais artefatos de `dist` não entram no deploy. O bundle contém o projeto Firebase oficial, o hash das Rules `a1e7c95893a02ca0c56180a2e6078298089865b6a9e10bada63345a5346e46c9` e a tela de ajuste de saldo.
 
 `npm run web:verify-icon-fonts` confirmou 19 fontes TTF. O Hosting publicou 135 arquivos; `/` e `/web` responderam HTTP 200 com o mesmo HTML local, e os 135 arquivos remotos foram comparados byte a byte com a exportação. Um smoke test Chromium abriu a tela de login, navegou para `/web` e não registrou erro de página. O relatório está em [hosting-verified.json](../dist/mvp-2.0.0/validation/hosting-verified.json). Esta publicação alterou somente Hosting; não houve atualização OTA nem alteração de Rules, índices ou dados financeiros.
+
+## Metadados locais do app 2.0.2 — 21/12/2026
+
+`npm run version:set -- 2.0.2` alinhou `app.json`, `package.json`, `package-lock.json` e as versões exibidas nas telas de login. O `versionName` local é 2.0.2, o `versionCode` Android é 18, e o runtime acompanha `expo.version` por `app.config.ts`. O comando de exportação Web e a configuração de Hosting apontam para `dist/mvp-2.0.2/web`. Esta alteração prepara os metadados, sem gerar ou distribuir build, publicar update ou sincronizar o contador remoto do EAS. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o contador remoto para que o `versionCode` seja maior que 18.
 
 ## Release Web 1.8.2 — 15/12/2026
 

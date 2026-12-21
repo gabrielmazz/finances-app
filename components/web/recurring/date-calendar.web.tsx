@@ -69,8 +69,8 @@ type DateCalendarProps = {
 	getStatusText: (item: DateCalendarItem) => string;
 	getStatusClassName: (item: DateCalendarItem) => string;
 	getDueDayColorClass: (dueDay: number, item?: DateCalendarItem) => string;
-	onAction?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
-	canAct?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
+	onAction?: (action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	canAct?: (action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
 	valueLabel?: string;
 	dueLabel?: string;
 	completedLabel?: string;
@@ -369,7 +369,7 @@ function DateCalendar({
 	}, []);
 
 	const handleDayAction = React.useCallback(
-		(action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => {
+		(action: 'register' | 'advance' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => {
 			setExpandedDayItemIds([]);
 			setRenderedDayItemIds([]);
 			setSelectedDayItems(null);
@@ -841,16 +841,16 @@ function DateCalendar({
 																	<NativeText className={`text-xs font-semibold ${actionTextClassName}`}>Registrar</NativeText>
 																</Pressable>
 
-																{valueTone === 'expense' && typeof item.installmentTotal === 'number' && !item.isInstallmentComplete ? (
+												{typeof item.installmentTotal === 'number' && !item.isInstallmentComplete ? (
 																	<Pressable
-																		onPress={() => handleDayAction('settle', item)}
-																		disabled={canAct?.('settle', item.id) === false}
+																		onPress={() => handleDayAction('advance', item)}
+																		disabled={canAct?.('advance', item.id) === false}
 																		accessibilityRole="button"
-																		accessibilityLabel={`Quitar parcelas restantes de ${itemNameLabel}`}
+																		accessibilityLabel={`Adiantar parcelas restantes de ${itemNameLabel}`}
 																		className={`min-h-[40px] flex-row items-center gap-2 rounded-xl px-2 focus-visible:ring-2 focus-visible:ring-yellow-300 ${actionTextClassName}`}
 																	>
 																		<Icon as={CheckCircleIcon} size="sm" className={actionIconClassName} />
-																		<NativeText className={`text-xs font-semibold ${actionTextClassName}`}>Quitar parcelas</NativeText>
+																		<NativeText className={`text-xs font-semibold ${actionTextClassName}`}>Adiantar parcelas</NativeText>
 																	</Pressable>
 																) : null}
 

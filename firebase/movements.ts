@@ -38,7 +38,7 @@ export function watchMovementChanges(client: AccountClient, scope: BankScope, on
   }, () => { /* Scoped queries surface read errors and the group watcher handles revocation. */ });
 }
 function movementRef(client: AccountClient, scope: BankScope, id: string) {
-  if (!/^[A-Za-z0-9]{20}(-credit|-\d{4}-(0[1-9]|1[0-2]))?$/.test(id)) throw Error('movements/invalid-id');
+  if (!/^[A-Za-z0-9]{20}(-credit|-\d{4}-(0[1-9]|1[0-2])(?:-a[1-9][0-9]{0,9})?)?$/.test(id)) throw Error('movements/invalid-id');
   return doc(movements(client, scope), id);
 }
 function accountRef(client: AccountClient, scope: BankScope, id: string) {
@@ -70,7 +70,7 @@ function parseLedgerEntry(id: string, data: Record<string, any>, scope: BankScop
   const operation: unknown = data.operation;
   const bankOperation = { ...common, ...validateBankOperation(common, latest) };
   if (operation === 'cash-withdrawal' && data.type === 'expense') return { ...metadata, ...bankOperation, operation };
-  if (operation === 'credit-card-payment' && data.type === 'expense' && /^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2]))?$/.test(data.creditPurchaseId))
+  if (operation === 'credit-card-payment' && data.type === 'expense' && /^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2])(-a[1-9][0-9]{0,9})?)?$/.test(data.creditPurchaseId))
     return { ...metadata, ...bankOperation, operation, creditPurchaseId: data.creditPurchaseId };
   if ((operation === 'transfer-out' || operation === 'transfer-in') && data.type === (operation === 'transfer-out' ? 'expense' : 'gain') && /^[A-Za-z0-9]{20}$/.test(data.transferId)) {
     return { ...metadata, ...bankOperation, operation, transferId: data.transferId,
@@ -333,28 +333,38 @@ export async function createMovement(client: AccountClient, scope: BankScope, id
   return readMovement(client, scope, id);
 }
 
-export async function confirmMandatoryCycle(client: AccountClient, scope: BankScope, templateId: string, input: MovementInput, installments = 1, expectedCents?: number) {
+export async function confirmMandatoryCycle(client: AccountClient, scope: BankScope, templateId: string, input: MovementInput, installments = 1, expectedCents?: number,
+  options: { advanceAfterPaid?: boolean; expectedRevision?: number } = {}) {
   requireBankEnvironment(client, scope);
   requireLinkedPermission(scope, `${input.type}-cycle-confirm`);
   const value = validateMovement({ ...input, isFromMandatory: true });
   if (!value.accountId) throw Error('movements/invalid-format');
-  const cycle = getCycleKeyFromDate(civilDate(value.date)), id = templateId + '-' + cycle;
-  const template = mandatoryRef(client, scope, templateId), ref = movementRef(client, scope, id), bank = accountRef(client, scope, value.accountId);
+  const cycle = getCycleKeyFromDate(civilDate(value.date));
+  if (options.advanceAfterPaid && (!Number.isSafeInteger(options.expectedRevision) || options.expectedRevision! < 0)) throw Error('mandatory/conflict');
+  const template = mandatoryRef(client, scope, templateId), bank = accountRef(client, scope, value.accountId);
   await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
-    const [plan, previous, account] = await Promise.all([tx.get(template), tx.get(ref), tx.get(bank)]);
+    const plan = await tx.get(template);
     requireBankEnvironment(client, scope);
+    if (!plan.exists()) throw Error('mandatory/not-found');
+    const current = parseMandatory(templateId, plan.data());
+    const id = options.advanceAfterPaid ? `${templateId}-${cycle}-a${options.expectedRevision! + 1}` : `${templateId}-${cycle}`;
+    const ref = movementRef(client, scope, id);
+    const [previous, account] = await Promise.all([tx.get(ref), tx.get(bank)]);
     if (previous.exists() && previous.data().status === 'posted') {
       if (previous.data().installmentCount === installments && matchesPostedInput(parseMovement(id, previous.data(), scope), value)) return;
       throw Error('mandatory/cycle-already-confirmed');
     }
-    if (!plan.exists()) throw Error('mandatory/not-found');
-    const current = parseMandatory(templateId, plan.data());
+    if (options.advanceAfterPaid && (current.revision !== options.expectedRevision || current.lastCycle !== cycle || !current.lastMovementDate))
+      throw Error('mandatory/conflict');
     if (!current.isActive || (current.lastCycle && cycle < current.lastCycle)) throw Error('mandatory/cycle-unavailable');
+    if (current.lastCycle === cycle && current.lastMovementDate && !options.advanceAfterPaid) throw Error('mandatory/cycle-already-confirmed');
+    if (options.advanceAfterPaid && current.lastCycle !== cycle) throw Error('mandatory/cycle-unavailable');
     if ((current.paymentMethod === 'credit') !== (value.paymentMethod === 'credit')) throw Error('mandatory/payment-method-conflict');
     const planned = mandatoryAmount(current, installments);
     if (value.type !== current.type || value.name !== current.name || value.categoryId !== current.categoryId || value.categorySource !== current.categorySource ||
         (expectedCents !== undefined && expectedCents !== planned) ||
         (value.amountCents !== planned && (installments !== 1 || expectedCents !== planned))) throw Error('mandatory/conflict');
+    if (value.amountCents !== planned) requireLinkedPermission(scope, `${value.type}-cycle-adjust`);
     if (!account.exists()) throw Error('movements/invalid-account');
     const accountData = account.data(), parsed = parseBank(account.id, 'new', accountData, scope);
     if (parsed.status !== 'active' || parsed.balanceInCents === null) throw Error('movements/invalid-account');
@@ -373,30 +383,56 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
       plannedInstallmentCents: cancelled.plannedInstallmentCents ?? null, installmentCount: cancelled.installmentCount,
       cancelledAt: cancelled.updatedAt, cancelledBy: cancelled.updatedBy,
     }] : null;
+    const previousMandatoryMovementId = current.lastMovementId ?? (current.lastCycle && current.lastMovementDate ? `${templateId}-${current.lastCycle}` : null);
+    const previousData = plan.data();
+    const previousMandatorySnapshot = previousMandatoryMovementId ? {
+      previousMandatoryState: {
+        cycle: current.lastCycle, date: previousData.lastMovementDate ?? null, amountCents: current.lastAmountCents,
+        installments: current.lastInstallments, cycleAmountCents: current.lastCycleAmountCents ?? current.lastAmountCents,
+        cycleInstallments: current.lastCycleInstallments,
+      },
+    } : {};
+    const sameCycle = current.lastCycle === cycle && current.lastMovementDate !== null;
+    const cycleAmountCents = (sameCycle ? current.lastCycleAmountCents ?? current.lastAmountCents ?? 0 : 0) + value.amountCents;
+    const cycleInstallments = (sameCycle ? current.lastCycleInstallments ?? current.lastInstallments : 0) + installments;
     tx.set(ref, { schemaVersion: 1, scopeKind: scope.kind, scopeId: scope.id, ...fields, status: 'posted', recurringTemplateId: templateId,
       installmentCount: installments, ...(reversalHistory ? { reversalHistory } : {}), ...(value.amountCents !== planned ? { plannedInstallmentCents: planned } : {}), revision: previous.exists() ? previous.data().revision + 1 : 0,
+      previousMandatoryMovementId, ...previousMandatorySnapshot,
+      mandatoryCycleAmountCents: cycleAmountCents, mandatoryCycleInstallments: cycleInstallments,
       createdBy: previous.exists() ? previous.data().createdBy : scope.uid, createdAt: previous.exists() ? previous.data().createdAt : serverTimestamp(),
       updatedBy: scope.uid, updatedAt: serverTimestamp() });
     tx.update(template, { revision: current.revision + 1, lastCycle: cycle, lastMovementDate: fields.date, lastAmountCents: value.amountCents,
-      lastInstallments: installments, installmentsCompleted: current.installmentsCompleted + (current.installmentTotal === null ? 0 : installments), updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      lastMovementId: id, lastInstallments: installments, lastCycleAmountCents: cycleAmountCents, lastCycleInstallments: cycleInstallments,
+      installmentsCompleted: current.installmentsCompleted + (current.installmentTotal === null ? 0 : installments), updatedBy: scope.uid, updatedAt: serverTimestamp() });
   }));
+  const id = options.advanceAfterPaid ? `${templateId}-${cycle}-a${options.expectedRevision! + 1}` : `${templateId}-${cycle}`;
   return readMovement(client, scope, id);
 }
 
-export async function cancelMandatoryCycle(client: AccountClient, scope: BankScope, templateId: string, cycle: string, expectedRevision: number) {
+export async function cancelMandatoryCycle(client: AccountClient, scope: BankScope, templateId: string, cycle: string, expectedRevision: number, movementId?: string) {
   requireBankEnvironment(client, scope);
-  const template = mandatoryRef(client, scope, templateId), id = templateId + '-' + cycle, ref = movementRef(client, scope, id);
+  const template = mandatoryRef(client, scope, templateId);
   await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
-    const [plan, old] = await Promise.all([tx.get(template), tx.get(ref)]);
+    const plan = await tx.get(template);
     requireBankEnvironment(client, scope);
-    if (!plan.exists() || !old.exists()) throw Error('mandatory/not-found');
-    const current = parseMandatory(templateId, plan.data()), movement = parseMovement(id, old.data(), scope);
+    if (!plan.exists()) throw Error('mandatory/not-found');
+    const current = parseMandatory(templateId, plan.data());
+    const id = movementId ?? (current.lastCycle === cycle ? current.lastMovementId : null) ?? `${templateId}-${cycle}`;
+    const ref = movementRef(client, scope, id), old = await tx.get(ref);
+    if (!old.exists()) throw Error('mandatory/not-found');
+    const movement = parseMovement(id, old.data(), scope);
     requireLinkedPermission(scope, `${current.type}-cycle-reverse`);
     if (movement.status === 'cancelled') return;
     if (movement.creditPaymentMovementId) throw Error('movements/credit-payment-first');
     if (!current.isActive || current.lastCycle !== cycle || old.data().recurringTemplateId !== templateId) throw Error('mandatory/cycle-unavailable');
     if (current.revision !== expectedRevision) throw Error('mandatory/conflict');
     if (!movement.accountId) throw Error('movements/invalid-account');
+    const previousId = typeof old.data().previousMandatoryMovementId === 'string' ? old.data().previousMandatoryMovementId : null;
+    const previousSnapshot = old.data().previousMandatoryState;
+    const hasPreviousSnapshot = previousSnapshot !== null && typeof previousSnapshot === 'object';
+    const previousRef = !hasPreviousSnapshot && previousId && previousId !== id ? movementRef(client, scope, previousId) : null;
+    const previous = previousRef ? await tx.get(previousRef) : null;
+    if (previous && (!previous.exists() || previous.data().status !== 'posted' || previous.data().recurringTemplateId !== templateId)) throw Error('mandatory/conflict');
     const bank = accountRef(client, scope, movement.accountId), account = await tx.get(bank);
     requireBankEnvironment(client, scope);
     if (!account.exists()) throw Error('movements/invalid-account');
@@ -408,8 +444,17 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
     observe(account.id, data.balanceRevision ?? 0);
     tx.update(bank, { balanceCents: balance, balanceRevision: (data.balanceRevision ?? 0) + 1, lastMovementId: id });
     tx.update(ref, { status: 'cancelled', revision: movement.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
-    tx.update(template, { revision: current.revision + 1, lastMovementDate: null, lastAmountCents: null, lastInstallments: 0,
-      installmentsCompleted: current.installmentsCompleted - (current.installmentTotal === null ? 0 : current.lastInstallments), updatedBy: scope.uid, updatedAt: serverTimestamp() });
+    const previousData = previous?.data();
+    const previousDate = hasPreviousSnapshot ? previousSnapshot.date : previousData?.date ?? null;
+    const previousCycle = hasPreviousSnapshot ? previousSnapshot.cycle : previousDate
+      ? getCycleKeyFromDate(civilDate(previousDate.toDate().toISOString().slice(0, 10))) : null;
+    tx.update(template, { revision: current.revision + 1, lastCycle: previousCycle, lastMovementDate: previousDate,
+      lastMovementId: previousId && (hasPreviousSnapshot || previousData) ? previousId : null,
+      lastAmountCents: hasPreviousSnapshot ? previousSnapshot.amountCents : previousData?.amountCents ?? null,
+      lastInstallments: hasPreviousSnapshot ? previousSnapshot.installments : previousData?.installmentCount ?? 0,
+      lastCycleAmountCents: hasPreviousSnapshot ? previousSnapshot.cycleAmountCents : previousData ? previousData.mandatoryCycleAmountCents ?? previousData.amountCents : null,
+      lastCycleInstallments: hasPreviousSnapshot ? previousSnapshot.cycleInstallments : previousData ? previousData.mandatoryCycleInstallments ?? previousData.installmentCount : 0,
+      installmentsCompleted: current.installmentsCompleted - (current.installmentTotal === null ? 0 : movement.installmentCount ?? 0), updatedBy: scope.uid, updatedAt: serverTimestamp() });
   }));
 }
 

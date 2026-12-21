@@ -69,12 +69,13 @@ import MandatoryExpensesListIllustration from '../../assets/UnDraw/mandatoryExpe
 
 type PendingExpenseAction =
 	| { type: 'register'; expense: MandatoryExpenseItem }
-	| { type: 'settle'; expense: MandatoryExpenseItem }
+	| { type: 'advance'; expense: MandatoryExpenseItem }
 	| { type: 'edit'; expense: MandatoryExpenseItem }
 	| { type: 'delete'; expense: MandatoryExpenseItem }
 	| { type: 'reclaim'; expense: MandatoryExpenseItem };
 
 type MandatoryExpenseItem = DateCalendarItem & {
+	revision?: number;
 	paymentMethod?: 'debit' | 'credit';
 
 	usesBusinessDays?: boolean;
@@ -266,7 +267,7 @@ export default function MandatoryExpensesListScreen() {
 	const tagsMap = React.useMemo(() => Object.fromEntries(Object.entries(list.tags).map(([key, tag]) => [key, tag.name])), [list.tags]);
 	const tagMetadataMap = list.tags as Record<string, TagMetadata>;
 	const [pendingAction, setPendingAction] = React.useState<PendingExpenseAction | null>(null);
-	const [settlementInstallmentCount, setSettlementInstallmentCount] = React.useState('1');
+	const [advanceInstallmentCount, setAdvanceInstallmentCount] = React.useState('1');
 	const [isActionProcessing, setIsActionProcessing] = React.useState(false);
 	const { shouldHideValues } = useValueVisibility();
 	const [expandedExpenseIds, setExpandedExpenseIds] = React.useState<string[]>([]);
@@ -434,19 +435,19 @@ export default function MandatoryExpensesListScreen() {
 setPendingAction(null);
 }, []);
 
-	const selectedSettlementInstallments = React.useMemo(() => {
-		if (pendingAction?.type !== 'settle') {
+	const selectedAdvanceInstallments = React.useMemo(() => {
+		if (pendingAction?.type !== 'advance') {
 			return 0;
 		}
 
-		const requestedInstallments = Number(settlementInstallmentCount);
+		const requestedInstallments = Number(advanceInstallmentCount);
 		const remainingInstallments = pendingAction.expense.remainingInstallments ?? 0;
 		return Number.isInteger(requestedInstallments) && requestedInstallments >= 1 && requestedInstallments <= remainingInstallments
 			? requestedInstallments
 			: 0;
-	}, [pendingAction, settlementInstallmentCount]);
+	}, [pendingAction, advanceInstallmentCount]);
 
-	const selectedSettlementValueInCents = pendingAction?.type === 'settle' && selectedSettlementInstallments ? list.amount(pendingAction.expense.id, selectedSettlementInstallments) : null;
+	const selectedAdvanceValueInCents = pendingAction?.type === 'advance' && selectedAdvanceInstallments ? list.amount(pendingAction.expense.id, selectedAdvanceInstallments) : null;
 
 	const handleConfirmAction = async () => {
 		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || actionLock.current) return;
@@ -456,21 +457,22 @@ setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addMandatoryExpenses, { expenseId: item.id });
 			return;
 		}
-		if (type === 'register' || type === 'settle') {
-			const installments = type === 'settle' ? selectedSettlementInstallments : 1;
+		if (type === 'register' || type === 'advance') {
+			const installments = type === 'advance' ? selectedAdvanceInstallments : 1;
 			const cents = installments ? list.amount(item.id, installments) : null;
 			if (!cents) return;
 			const tag = tagMetadataMap[item.tagId];
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 && list.canAdjustAmount(item.id) ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
 				templateMandatoryExpenseId: item.id,
 				templateMandatoryExpenseInstallmentsCount: String(installments),
-				templateMandatoryExpenseSettlement: type === 'settle' ? '1' : undefined,
+				templateMandatoryExpenseAdvanceAfterPaid: type === 'advance' && item.isPaidForCurrentCycle ? '1' : undefined,
+				templateMandatoryExpenseRevision: type === 'advance' && item.isPaidForCurrentCycle ? String(item.revision) : undefined,
 				templateMandatoryExpensePaymentMethod: item.paymentMethod === 'credit' ? 'credit' : 'debit',
 				templateTagName: tag?.name ? encodeURIComponent(tag.name) : undefined,
 				templateTagIconFamily: tag?.iconFamily ? encodeURIComponent(tag.iconFamily) : undefined,
@@ -648,8 +650,8 @@ setPendingAction(null);
 
 	const handleCalendarAction = React.useCallback(
 		(action: PendingExpenseAction['type'], expense: MandatoryExpenseItem) => {
-			if (action === 'settle') {
-				setSettlementInstallmentCount('1');
+			if (action === 'advance') {
+				setAdvanceInstallmentCount('1');
 			}
 			setPendingAction({ type: action, expense });
 		},
@@ -689,13 +691,13 @@ setPendingAction(null);
 			};
 		}
 
-		if (pendingAction.type === 'settle') {
-			const isFinalSettlement = selectedSettlementInstallments === (pendingAction.expense.remainingInstallments ?? 0);
+		if (pendingAction.type === 'advance') {
+			const isFinalAdvance = selectedAdvanceInstallments === (pendingAction.expense.remainingInstallments ?? 0);
 			return {
-				title: 'Quitar parcelas',
-				message: selectedSettlementInstallments > 0 && selectedSettlementValueInCents
-					? `Registrar ${selectedSettlementInstallments} parcela(s) de "${expenseName}" em uma única despesa no valor de ${formatCurrencyBRL(selectedSettlementValueInCents)}?${isFinalSettlement ? ' O parcelamento será encerrado após o lançamento.' : ' As demais parcelas continuarão programadas.'}`
-					: `Informe de 1 a ${pendingAction.expense.remainingInstallments ?? 0} parcela(s) para quitar.`,
+				title: 'Adiantar parcelas',
+				message: selectedAdvanceInstallments > 0 && selectedAdvanceValueInCents
+					? `${pendingAction.expense.isPaidForCurrentCycle ? 'Registrar em um lançamento separado' : 'Registrar'} ${selectedAdvanceInstallments} parcela(s) de "${expenseName}" no valor de ${formatCurrencyBRL(selectedAdvanceValueInCents)}?${pendingAction.expense.isPaidForCurrentCycle ? ' O pagamento deste mês será preservado.' : ''}${isFinalAdvance ? ' O parcelamento será encerrado após o lançamento.' : ' As demais parcelas continuarão programadas.'}`
+					: `Informe de 1 a ${pendingAction.expense.remainingInstallments ?? 0} parcela(s) para adiantar.`,
 				confirmLabel: 'Continuar',
 				action: 'primary' as const,
 			};
@@ -725,7 +727,7 @@ setPendingAction(null);
 			confirmLabel: 'Excluir',
 			action: 'negative' as const,
 		};
-	}, [formatCurrencyBRL, pendingAction, selectedSettlementInstallments, selectedSettlementValueInCents]);
+	}, [formatCurrencyBRL, pendingAction, selectedAdvanceInstallments, selectedAdvanceValueInCents]);
 
 	const actionConfirmButtonClassName = React.useMemo(() => {
 		if (actionModalCopy.action === 'negative') {
@@ -1226,19 +1228,19 @@ setPendingAction(null);
 																							<RNText className="text-xs font-semibold text-white">Editar</RNText>
 																						</Pressable>
 
-																						{list.canAct('settle', expense.id) && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
+																						{list.canAct('advance', expense.id) && typeof expense.installmentTotal === 'number' && !expense.isInstallmentComplete ? (
 																							<Pressable
-																								onPress={() => handleCalendarAction('settle', expense)}
+																								onPress={() => handleCalendarAction('advance', expense)}
 																								accessibilityRole="button"
-																								accessibilityLabel={`Quitar parcelas restantes de ${expense.name}`}
+																								accessibilityLabel={`Adiantar parcelas restantes de ${expense.name}`}
 																								className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
 																							>
 																								<Icon as={CheckCircleIcon} size="sm" className="text-white" />
-																								<RNText className="text-xs font-semibold text-white">Quitar parcelas</RNText>
+																								<RNText className="text-xs font-semibold text-white">Adiantar parcelas</RNText>
 																							</Pressable>
 																						) : null}
 
-																						{expense.isPaidForCurrentCycle ? (
+																{expense.isPaidForCurrentCycle && list.canUndoLatest(expense.id) ? (
 																							<Pressable
 																								disabled={!list.canAct('reclaim', expense.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', expense })}
@@ -1305,19 +1307,19 @@ setPendingAction(null);
 							<Text className={bodyText}>{actionModalCopy.message}</Text>
 {actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
 {null}
-							{pendingAction?.type === 'settle' ? (
+							{pendingAction?.type === 'advance' ? (
 								<VStack className="mt-4 gap-2">
 									<Text className="text-sm font-semibold text-slate-900 dark:text-slate-100">Quantidade de parcelas</Text>
 									<TextInput
-										value={settlementInstallmentCount}
-										onChangeText={value => setSettlementInstallmentCount(value.replace(/\D/g, '').slice(0, 3))}
+										value={advanceInstallmentCount}
+						onChangeText={value => setAdvanceInstallmentCount(value.replace(/\D/g, '').slice(0, 3))}
 										keyboardType="number-pad"
-										accessibilityLabel="Quantidade de parcelas a quitar"
+										accessibilityLabel="Quantidade de parcelas a adiantar"
 										className={`${LUMUS_FORM_CLASS_NAMES.input} text-base`}
 									/>
 									<Text className={helperText}>
-										{selectedSettlementInstallments > 0
-											? `Parcelas ${(pendingAction.expense.installmentsCompleted ?? 0) + 1} a ${(pendingAction.expense.installmentsCompleted ?? 0) + selectedSettlementInstallments}. Restam ${(pendingAction.expense.remainingInstallments ?? 0) - selectedSettlementInstallments} após a operação.`
+										{selectedAdvanceInstallments > 0
+											? `Parcelas ${(pendingAction.expense.installmentsCompleted ?? 0) + 1} a ${(pendingAction.expense.installmentsCompleted ?? 0) + selectedAdvanceInstallments}. Restam ${(pendingAction.expense.remainingInstallments ?? 0) - selectedAdvanceInstallments} após a operação.`
 											: `Restam ${pendingAction.expense.remainingInstallments ?? 0} parcela(s).`}
 									</Text>
 								</VStack>
@@ -1336,7 +1338,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || (pendingAction.type === 'settle' && (!selectedSettlementValueInCents || selectedSettlementInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.expense.id) || (pendingAction.type === 'advance' && (!selectedAdvanceValueInCents || selectedAdvanceInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (

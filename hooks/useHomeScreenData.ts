@@ -71,10 +71,13 @@ function nextMandatory(template: MandatoryTemplate, today: Date, scope: BankScop
 	const referenceDate = mandatoryDueMonth(template, today);
 	const dueDate = resolveMonthlyOccurrence({ referenceDate, dueDay: template.dueDay, usesBusinessDays: template.usesBusinessDays }).date;
 	const permission: LinkedPermission = template.type === 'expense' ? 'expense-cycle-confirm' : 'gain-cycle-confirm';
+	const adjustmentPermission: LinkedPermission = template.type === 'expense' ? 'expense-cycle-adjust' : 'gain-cycle-adjust';
+	const canRegister = canWrite && canUseRecordPermission(scope, template.id, permission);
 	return {
 		id: template.id, name: template.name, type: template.type, valueInCents: mandatoryAmount(template, 1), dueDate,
 		isOverdue: dueDate < new Date(today.getFullYear(), today.getMonth(), today.getDate()), status: 'pending',
-		canRegister: canWrite && canUseRecordPermission(scope, template.id, permission),
+		canRegister,
+		canAdjustAmount: canRegister && canUseRecordPermission(scope, template.id, adjustmentPermission),
 		registration: {
 			tagId: `${template.categorySource}:${template.categoryId}`,
 			description: template.description,
@@ -89,10 +92,10 @@ function currentCycleMandatory(template: MandatoryTemplate, today: Date): HomeMa
 	const cycle = getCycleKeyFromDate(today);
 	if (template.lastCycle !== cycle || !template.lastMovementDate) return null;
 	return {
-		id: `${template.id}-${cycle}`, name: template.name, type: template.type,
-		valueInCents: template.lastAmountCents ?? template.valueInCents,
+		id: template.lastMovementId ?? `${template.id}-${cycle}`, name: template.name, type: template.type,
+		valueInCents: template.lastCycleAmountCents ?? template.lastAmountCents ?? template.valueInCents,
 		dueDate: civilDate(template.lastMovementDate), isOverdue: false,
-		canRegister: false,
+		canRegister: false, canAdjustAmount: false,
 		installmentLabel: template.installmentTotal === null ? 'Ciclo mensal' : `${template.installmentsCompleted} de ${template.installmentTotal} parcelas`,
 		status: template.type === 'gain' ? 'received' : 'paid',
 	};
