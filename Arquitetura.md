@@ -48,7 +48,7 @@ Atualizar o documento do módulo e este Active Context quando comportamento/arqu
 
 ## Active Context
 
-- 2026-12-21, versão Android 2.0.0 (ARM64, `versionCode` 16) enviada ao Firebase App Distribution como release `6621rftlmu04o`. As Rules oficiais com ajuste de saldo pessoal foram publicadas e o hash remoto confere com o bundle do APK. 40 suítes unitárias (194 testes) e 230 testes de integração passaram; o `tsc` falhou com `RangeError` no TypeScript 6.0.3. O APK usa o certificado Android Debug público para distribuição interna; o contador remoto do EAS não foi sincronizado. Ver [[Processo de Release]].
+- 2026-12-21, versões Android e Web 2.0.0 publicadas. O APK ARM64 (`versionCode` 16) está no Firebase App Distribution como release `6621rftlmu04o`; a Web está em [finances-app-e8685.web.app/web](https://finances-app-e8685.web.app/web), com as 135 saídas comparadas ao build local e smoke test de navegador sem erros de página. As Rules oficiais com ajuste de saldo pessoal foram publicadas e o hash remoto confere com os dois bundles. 40 suítes unitárias (194 testes) e 230 testes de integração passaram; o `tsc` falhou com `RangeError` no TypeScript 6.0.3. O APK usa o certificado Android Debug público para distribuição interna; o contador remoto do EAS não foi sincronizado. Ver [[Processo de Release]].
 
 - 2026-12-21, camadas do banco vinculado no cadastro Web: o gatilho do banco usa `relative z-10` para ficar à frente do painel de saldo, como em Transferência e Resgate. `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram; sem captura visual após o ajuste. Ver [[Investimentos]] e [[Auditoria de Design]].
 
