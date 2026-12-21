@@ -768,7 +768,7 @@ service cloud.firestore {
       return name is string && name.size() > 0 && name.size() <= 100 ? name : 'Conta sem nome';
     }
     function validLinkedPermissions(permissions) {
-      return permissions is list && permissions.size() == permissions.toSet().size()
+      return permissions is list && permissions.size() <= 17
         && permissions.hasOnly(['expense-create','expense-manage','gain-create','gain-manage',
           'expense-template-create','expense-template-manage','gain-template-create','gain-template-manage',
           'expense-cycle-confirm','expense-cycle-reverse','gain-cycle-confirm','gain-cycle-reverse',
@@ -901,7 +901,6 @@ service cloud.firestore {
         return data.keys().hasOnly(['permissions', 'updatedAt'])
           && data.keys().hasAll(['permissions', 'updatedAt'])
           && data.permissions is list && data.permissions.size() <= 1
-          && data.permissions.size() == data.permissions.toSet().size()
           && data.permissions.hasOnly(['balance-adjustment']) && data.updatedAt == request.time;
       }
       allow get: if isOwner(uid) && validRelationshipUid(uid);

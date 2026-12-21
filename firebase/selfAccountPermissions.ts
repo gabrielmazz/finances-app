@@ -1,6 +1,6 @@
 import { doc, onSnapshot, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
-import { financialProjectAllowsWrites } from './config';
+import { financialLedgerAllowsWrites } from './config';
 import { validId } from '../domain/banks';
 import type { LinkedPermission } from '../domain/linkedPermissions';
 
@@ -55,7 +55,7 @@ export async function setSelfAccountPermissions(
 	expected: SelfAccountPermissions,
 	permissions: SelfAccountPermissions,
 ) {
-	if (!financialProjectAllowsWrites(client.db.app.options.projectId)) throw Error('read-only/operation');
+	if (!financialLedgerAllowsWrites(client.db.app.options.projectId)) throw Error('read-only/operation');
 	assertOwner(client, uid);
 	const baseline = parsePermissions(expected);
 	const selected = parsePermissions(permissions);
