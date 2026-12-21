@@ -128,7 +128,11 @@ O release `4l462dm6el5p0` foi enviado ao [Firebase App Distribution](https://con
 
 O bundle recebeu o projeto oficial e o hash das Rules publicado/verificado (`3bb135ab1588dc4baf4a0e4812b062ca906d3cdcc65d0432ce1dbba9948c1eb7`). As candidatas locais de Rules das alterações recentes não foram publicadas. Não houve alteração de Rules, Hosting, Remote Config, EAS Update ou dados financeiros. `npm run lint:styles` passou; a compilação `:app:assembleRelease` terminou com sucesso. A verificação unitária/integrada não foi executada nesta release.
 
-O build foi local; a sessão do EAS CLI não estava autenticada e o contador remoto configurado por `appVersionSource: remote` não foi sincronizado. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o `versionCode` remoto para que seja maior que 15.
+O build foi local; a sessão do EAS CLI não estava autenticada e o contador remoto configurado por `appVersionSource: remote` não foi sincronizado. O `versionCode` local 16 foi definido depois, na preparação dos metadados 2.0.0 abaixo.
+
+## Metadados locais do app 2.0.0 — 21/12/2026
+
+`npm run version:set -- 2.0.0` alinhou `app.json`, `package.json`, `package-lock.json` e as versões exibidas nas telas de login. Os metadados Android locais usam `versionName` 2.0.0 e `versionCode` 16; `expo_runtime_version` também está em 2.0.0. Esta alteração prepara os metadados, sem gerar ou distribuir build, publicar update ou sincronizar o contador remoto do EAS. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o contador remoto para que o `versionCode` seja maior que 16.
 
 ## Release Web 1.8.2 — 15/12/2026
 

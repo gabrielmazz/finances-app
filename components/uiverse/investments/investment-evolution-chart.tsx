@@ -16,6 +16,7 @@ type InvestmentEvolutionChartProps = {
 	data: InvestmentEvolutionChartDatum[];
 	isDarkMode: boolean;
 	shouldHideValues: boolean;
+	includeCapital: boolean;
 	dom?: DOMProps;
 };
 
@@ -31,6 +32,7 @@ export default function InvestmentEvolutionChart({
 	data,
 	isDarkMode,
 	shouldHideValues,
+	includeCapital,
 }: InvestmentEvolutionChartProps) {
 	const textColor = isDarkMode ? 'gray.4' : 'gray.6';
 	const gridColor = isDarkMode ? 'dark.4' : 'gray.2';
@@ -58,19 +60,15 @@ export default function InvestmentEvolutionChart({
 						data={data}
 						dataKey="label"
 						series={[
-							{
-								name: 'netAppliedInCents',
-								label: 'Capital líquido',
-								color: 'blue.5',
-							},
+							...(includeCapital ? [{ name: 'netAppliedInCents', label: 'Capital líquido', color: 'blue.5' }] : []),
 							{
 								name: 'projectedValueInCents',
-								label: 'Patrimônio estimado',
+								label: 'Patrimônio registrado',
 								color: 'violet.5',
 							},
 						]}
 						fillOpacity={0}
-						curveType="monotone"
+						curveType="stepAfter"
 						strokeWidth={3}
 						withDots
 						dotProps={{ r: 4, strokeWidth: 2 }}

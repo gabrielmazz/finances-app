@@ -194,7 +194,7 @@ function DateCalendarGrid({
 									: isInRange
 										? 'bg-lumus-accent/15'
 										: neutralDayClassName
-								}`}
+								} ${LUMUS_CLASS_NAMES.inputInteraction}`}
 								onPress={() => onSelect(date)}
 								accessibilityRole="button"
 								accessibilityLabel={new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' }).format(date)}

@@ -8,6 +8,48 @@ versao: 3.0.0
 
 # Auditoria de Design
 
+## Camadas do banco vinculado — 2026-12-21
+
+- **Baixo — contorno do seletor encoberto pelo painel de saldo:** o painel conectado podia se sobrepor ao gatilho do banco.
+- **Correção:** o gatilho usa a camada `relative z-10`, acima do painel `z-0`, seguindo o padrão de Transferência e Resgate.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram.
+- **Risco residual:** sem captura visual após o ajuste.
+
+## Histórico da carteira de investimentos — 2026-12-21
+
+- **Baixo — histórico difícil de percorrer:** os eventos apareciam como linhas de texto contínuas, sem agrupamento visual ou detalhes de saldo.
+- **Correção:** Web e Mobile organizam os eventos em uma timeline inspirada nos próximos compromissos da Home: badge de data, descrição, valor e saldo após. Cada evento expande para mostrar saldo anterior, saldo após e descontos, preservando a preferência de ocultação de valores e a paginação existente.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram. Inspeção visual Web com dados sintéticos em 1440×1000 e 390×844.
+- **Risco residual:** sem inspeção em aparelho nativo ou no tema escuro.
+
+## Cadastro Web de investimentos — 2026-12-20
+
+- **Baixo — retorno visual e saldo desconectados:** os dias do calendário não tinham estado de hover e o saldo aparecia como um campo separado do banco vinculado.
+- **Correção:** os dias selecionáveis aplicam o contrato Web de hover do Lumus. O saldo confirmado, carregamento ou falha aparecem no painel anexado ao banco selecionado; o campo separado foi removido.
+- **Validação:** `npm run lint:styles` e `npm run typecheck` passaram.
+- **Risco residual:** sem captura visual após a alteração.
+
+## Input de saldo real — 2026-12-20
+
+- **Baixo — campo desalinhado ao sistema:** a variante Web usava Mantine `NumberInput` com estrutura e dimensões próprias, diferentes dos campos comuns.
+- **Correção:** Web e Mobile usam agora a mesma estrutura Gluestack `Input`, `InputField` e `InputSlot`. A máscara de moeda, o botão de sinal e as validações permanecem.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram.
+- **Risco residual:** sem inspeção visual pós-alteração em navegador ou aparelho.
+
+## Espaçamento dos grupos de Configurações — 2026-12-20
+
+- **Baixo — títulos com distâncias diferentes:** o primeiro item de “Configurações avançadas” ficava mais próximo do título que os itens de “Relações dentro do Aplicativo”.
+- **Correção:** Web e Mobile aplicam 16 px abaixo do título de configurações avançadas, igual ao intervalo que já existia no grupo de relações.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram.
+- **Risco residual:** sem inspeção visual no navegador ou aparelho.
+
+## Contornos de foco em botões e Home — 2026-12-20
+
+- **Moderado — contornos escuros em ações:** anéis de foco sem escopo de plataforma e o outline padrão do navegador apareciam como bordas escuras em botões, ícones e linhas da Home.
+- **Correção:** ações preenchidas, botões de ícone e linhas de compromissos zeram a borda e suprimem o outline padrão no Web. O anel `lumus-focus` fica restrito ao foco de teclado Web; os controles nativos não recebem anel CSS. A variante `outline` e os contornos coloridos dos badges de data permanecem.
+- **Validação:** `npm run lint:styles`, `npm run typecheck` e `git diff --check` passaram.
+- **Risco residual:** sem inspeção visual em aparelho Android ou iOS.
+
 ## Campos de data e tooltips nos formulários obrigatórios — 2026-12-20
 
 - **Moderado — controles de recorrência dispersos:** dia útil, parcelamento e lembrete ficavam em seções inferiores; a ajuda do crédito ocupava espaço permanente e o ícone de informação não tinha tamanho e alinhamento uniformes.
@@ -246,3 +288,8 @@ Na revisão da busca de vínculos, a confirmação separa nome autorizado e ID s
 - **Correção:** foi criada uma configuração Hosting dedicada ao diretório `dist`, removendo o ignore de `node_modules` apenas para os assets gerados do Expo, além de um verificador que confere a presença das fontes e a configuração antes do deploy.
 - **Validação:** consulta somente leitura ao Hosting confirmou os 404; exportação Web de produção local e `npm run web:verify-icon-fonts` confirmaram os 19 arquivos TTF e as cinco famílias necessárias.
 - **Risco residual:** a Web oficial continua sem essas fontes até uma publicação Hosting autorizada; confirmar os HTTP 200 após a publicação.
+
+
+## Carteira de investimentos · 2026-12-20
+
+A carteira e o cadastro voltam a usar o menu, cabeçalho, cards, timeline, seletor de período, Gluestack no Mobile e campos de formulário já usados no Web. Os modais apresentam entrada em centavos, validação de saldo, carregamento, confirmação e erro. O cadastro distingue novo aporte e posição existente; no resgate, o valor líquido e os descontos determinam separadamente o crédito bancário e a baixa da posição. O carregamento segue os skeletons existentes, a consulta vazia oferece o cadastro quando permitido e dados legados sinalizam histórico parcial. O gráfico se adapta ao tamanho da tela e os valores mantêm a preferência de privacidade. Ver [[Investimentos]] e [[Monitoramento de Investimentos]].

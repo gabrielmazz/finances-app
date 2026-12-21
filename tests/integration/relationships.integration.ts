@@ -57,6 +57,19 @@ test('projeção de investimento preserva origem, comprova titular e reduz os ca
   });
   assert.equal(holding.fields.description.stringValue, 'Nota privada');
   assert.equal(planMigration([...values, expected], identities).entries.find(item => item.path === holding.path)?.classification, 'ALREADY_MIGRATED');
+  const tracked = { ...expected, fields: { ...expected.fields, schemaVersion: i(2), assetType: s('etf'),
+    redemptionTerm: s('anytime'), description: s(''), cdiPercentageInBasisPoints: i(0),
+    contributionsCents: i(1500), redemptionsCents: i(0), currentValueInCents: i(2000), revision: i(0), lastEventId: s(bankId),
+  } };
+  const event: MigrationDocument = { path: root(uid) + '/investmentEvents/' + bankId, fields: {
+    investmentId: s(investmentId), sequence: i(0), kind: s('valuation'), date: time, createdAt: time, bankId: s(bankId),
+    value: i(2000), contributions: i(1500), redemptions: i(0), amount: i(2000), fees: i(0), previousDate: time,
+    previousValue: i(1800), previousContributions: i(1500), previousRedemptions: i(0),
+  } };
+  const evolved = planMigration([...values, tracked, event], identities);
+  assert.ok([holding.path, tracked.path, event.path].every(path =>
+    evolved.entries.find(item => item.path === path)?.classification === 'ALREADY_MIGRATED'));
+  assert.equal(evolved.steps.flatMap(step => step.destinations).some(item => item.path === tracked.path), false);
   const unverified = planMigration([bank, holding], identities);
   assert.equal(unverified.entries.find(item => item.path === holding.path)?.classification, 'REQUIRES_REVIEW');
 });

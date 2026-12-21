@@ -468,7 +468,7 @@ export default function LoginScreen() {
 												Desenvolvido por Gabriel Mazzuco
 											</Text>
 
-											<Text className={`${helperText} text-center text-xs`}>Versão 1.8.2</Text>
+											<Text className={`${helperText} text-center text-xs`}>Versão 2.0.0</Text>
 										</VStack>
 									</VStack>
 								</View>

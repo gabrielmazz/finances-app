@@ -34,7 +34,7 @@ export type HomeInvestmentPortfolio = {
 	totalCurrentBaseInCents: number;
 	totalInitialInCents: number;
 	totalSimulatedInCents: number;
-	totalEstimatedGainInCents: number;
+	totalEstimatedGainInCents: number | null;
 	investmentCount: number;
 };
 
@@ -46,7 +46,7 @@ export type HomeInvestmentItem = {
 	initialValueInCents: number;
 	currentBaseValueInCents: number;
 	simulatedValueInCents: number;
-	estimatedGainInCents: number;
+	estimatedGainInCents: number | null;
 	cdiPercentage: number;
 	lastManualSyncValueInCents: number | null;
 	lastManualSyncAt: Date | null;

@@ -1,11 +1,13 @@
 import { collection, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type QueryConstraint, type DocumentReference, type QueryDocumentSnapshot, type QuerySnapshot } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
 import { bankContextKey, readBank, requireBankEnvironment, requireBankReadEnvironment, usesCanonicalRead } from './banks';
-import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './config';
+import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, investmentWritesEnabled, usesCanonicalFinance } from './config';
 import { measureRead } from './diagnostics';
 import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
 import { ownBankScope, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
+import { investmentEvents, investmentRef, parseInvestmentPosition } from './investments';
+import { applyInvestmentCommand, type InvestmentCommand } from '../domain/investments';
 import { validCents } from '../domain/money';
 import { civilDateKey, financialDateKey, financialDayStart, financialTime, toFinancialCivilDate } from '../utils/financialCivilDate';
 import { isTagVisibleInRegularUsageList } from '../utils/tagUsage';
@@ -73,6 +75,18 @@ function parseLedgerEntry(id: string, data: Record<string, any>, scope: BankScop
   if ((operation === 'transfer-out' || operation === 'transfer-in') && data.type === (operation === 'transfer-out' ? 'expense' : 'gain') && /^[A-Za-z0-9]{20}$/.test(data.transferId)) {
     return { ...metadata, ...bankOperation, operation, transferId: data.transferId,
       ...(data.counterpartyOwnerId ? { counterpartyOwnerId: data.counterpartyOwnerId } : {}) };
+  }
+  if ((operation === 'investment-deposit' || operation === 'investment-redemption' || operation === 'investment-distribution') &&
+      data.type === (operation === 'investment-deposit' ? 'expense' : 'gain') && validId(data.investmentId))
+    return { ...metadata, ...bankOperation, operation, investmentId: data.investmentId };
+  if (operation === 'balance-adjustment' && data.scopeKind === 'personal' && data.scopeId === scope.uid &&
+      validCents(data.adjustmentPreviousBalanceCents) && validCents(data.adjustmentTargetBalanceCents)) {
+    const difference = data.adjustmentTargetBalanceCents - data.adjustmentPreviousBalanceCents;
+    if (!validCents(difference) || difference === 0 || data.amountCents !== Math.abs(difference) ||
+        data.type !== (difference > 0 ? 'gain' : 'expense') || (data.adjustmentTargetBalanceCents < 0 && data.explanation.trim().length < 3))
+      throw Error('movements/incompatible');
+    return { ...metadata, ...bankOperation, operation, adjustmentPreviousBalanceCents: data.adjustmentPreviousBalanceCents,
+      adjustmentTargetBalanceCents: data.adjustmentTargetBalanceCents };
   }
   throw Error('movements/incompatible');
 }
@@ -262,6 +276,45 @@ export async function readMovementPage(client: AccountClient, scope: BankScope, 
   const items = pending.splice(0, firstUnready < 0 ? MAX_PAGE_SIZE : Math.min(firstUnready, MAX_PAGE_SIZE)).map(item => item.entry);
   return { items, cursor: !exhausted || pending.length ? { after, exhausted, pending } : null };
 }
+
+export async function readBankBalanceAtDate(client: AccountClient, scope: BankScope, accountId: string, date: string) {
+  requireBankReadEnvironment(client, scope);
+  movementDate(date);
+  const verified = await readBank(client, scope, { id: accountId, source: 'new' });
+  if (verified.status !== 'active' || verified.balanceInCents === null || !verified.openingDate) throw Error('movements/invalid-account');
+  if (date < verified.openingDate || (verified.referenceAt && movementDate(date).getTime() < financialDateKey(verified.referenceAt)))
+    throw Error('movements/before-opening');
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const accountSnap = await getDocFromServer(accountRef(client, scope, accountId));
+    requireBankReadEnvironment(client, scope);
+    if (!accountSnap.exists()) throw Error('movements/invalid-account');
+    const account = parseBank(accountSnap.id, 'new', accountSnap.data(), scope);
+    if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
+    const balanceRevision = accountSnap.data().balanceRevision ?? 0;
+    if (!Number.isSafeInteger(balanceRevision) || balanceRevision < 0) throw Error('movements/incompatible');
+
+    const from = new Date(`${date}T00:00:00.000Z`);
+    from.setUTCDate(from.getUTCDate() + 1);
+    let cursor: MovementCursor | null = null;
+    let laterEffect = 0n;
+    do {
+      const page = await readMovementPage(client, scope, { accountId, from }, cursor);
+      for (const movement of page.items) laterEffect += BigInt(movementEffect(movement, accountId));
+      cursor = page.cursor;
+    } while (cursor);
+
+    const latest = await getDocFromServer(accountRef(client, scope, accountId));
+    requireBankReadEnvironment(client, scope);
+    if (!latest.exists()) throw Error('movements/invalid-account');
+    if ((latest.data().balanceRevision ?? 0) !== balanceRevision) continue;
+    const base = BigInt(account.balanceInCents) - laterEffect;
+    if (base > 9_000_000_000_000n || base < -9_000_000_000_000n) throw Error('movements/amount-limit');
+    return { balanceCents: Number(base), balanceRevision };
+  }
+  throw Error('movements/stale-balance');
+}
+
 export async function createMovement(client: AccountClient, scope: BankScope, id: string, input: MovementInput) {
   requireBankEnvironment(client, scope);
   requireLinkedPermission(scope, `${input.type}-create`);
@@ -368,6 +421,33 @@ export async function createCashWithdrawal(client: AccountClient, scope: BankSco
   return id;
 }
 
+export async function createBankBalanceAdjustment(client: AccountClient, scope: BankScope, id: string, input: {
+  accountId: string; date: string; targetBalanceCents: number; previousBalanceCents: number;
+  expectedBalanceRevision: number; explanation: string;
+}) {
+  requireBankEnvironment(client, scope);
+  if (scope.kind !== 'personal' || scope.id !== scope.uid || scope.owners) throw Error('movements/invalid-context');
+  if (!Number.isSafeInteger(input.expectedBalanceRevision) || input.expectedBalanceRevision < 0 ||
+      !validCents(input.previousBalanceCents) || !validCents(input.targetBalanceCents)) throw Error('movements/invalid-adjustment');
+  const difference = input.targetBalanceCents - input.previousBalanceCents;
+  if (!validCents(difference) || difference === 0) throw Error('movements/invalid-adjustment');
+  if (input.targetBalanceCents < 0 && input.explanation.trim().length < 3) throw Error('movements/invalid-adjustment-reason');
+  const account = await readBank(client, scope, { id: input.accountId, source: 'new' });
+  if (account.status !== 'active' || account.balanceInCents === null || !account.openingDate) throw Error('movements/invalid-account');
+  const date = movementDate(input.date);
+  if (date.getTime() < movementDate(account.openingDate, Number.POSITIVE_INFINITY).getTime() ||
+      (account.referenceAt && date.getTime() < financialDateKey(account.referenceAt))) throw Error('movements/before-opening');
+  const referenceTreatment = account.referenceAt && date.getTime() === financialDateKey(account.referenceAt) ? 'after' as const : undefined;
+  const value: BankLedgerInput = {
+    ...validateBankOperation({ accountId: input.accountId, amountCents: Math.abs(difference), date: input.date,
+      ...(referenceTreatment ? { referenceTreatment } : {}), explanation: input.explanation }),
+    name: 'Ajuste de saldo', type: difference > 0 ? 'gain' : 'expense', paymentFormats: [], operation: 'balance-adjustment',
+    adjustmentPreviousBalanceCents: input.previousBalanceCents, adjustmentTargetBalanceCents: input.targetBalanceCents,
+  };
+  await createLedgerEntries(client, scope, [{ id, value }], { accountId: input.accountId, revision: input.expectedBalanceRevision });
+  return id;
+}
+
 export async function payCreditPurchase(client: AccountClient, scope: BankScope, id: string, creditPurchaseId: string, input: BankOperationInput) {
   requireBankEnvironment(client, scope);
   requireLinkedPermission(scope, 'withdrawals');
@@ -448,8 +528,9 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
     const data = current.data();
     if (data.historicalSourcePath) throw Error('movements/unsupported-edit');
     const entry = parseLedgerEntry(id, data, scope);
-    if (!('operation' in entry)) throw Error('movements/unsupported-edit');
-    requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' || entry.operation === 'credit-card-payment' ? 'withdrawals' : 'transfers');
+    if (!('operation' in entry) || 'investmentId' in entry) throw Error('movements/unsupported-edit');
+    requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' || entry.operation === 'credit-card-payment' ? 'withdrawals' :
+      entry.operation === 'balance-adjustment' ? `${entry.type}-manage` : 'transfers');
     if (entry.operation === 'credit-card-payment') {
       if (entry.status === 'cancelled') return;
       const purchaseRef = movementRef(client, scope, entry.creditPurchaseId), purchaseSnap = await tx.get(purchaseRef);
@@ -473,7 +554,7 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
       return;
     }
     const movements = [{ ref: selected, entry, owner: scope }];
-    if (entry.operation !== 'cash-withdrawal') {
+    if (entry.operation !== 'cash-withdrawal' && entry.operation !== 'balance-adjustment') {
       const outgoing = entry.operation === 'transfer-out';
       const owner = entry.counterpartyOwnerId ? ownerBankScope(workspace, entry.counterpartyOwnerId) : scope;
       requireBankEnvironment(client, owner);
@@ -501,7 +582,7 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
       const effect = movementEffect(leg, bank.id);
       const balance = bank.balanceInCents - effect;
       if (!validCents(balance)) throw Error('movements/amount-limit');
-      if (effect > 0 && balance < 0) throw Error('movements/insufficient-balance');
+      if (entry.operation !== 'balance-adjustment' && effect > 0 && balance < 0) throw Error('movements/insufficient-balance');
       const revision = data.balanceRevision ?? 0;
       observe(bank.id, revision, owner);
       tx.update(snapshot.ref, { balanceCents: balance, balanceRevision: revision + 1, lastMovementId: leg.id });
@@ -527,7 +608,85 @@ export async function readTransferCounterpartyName(client: AccountClient, worksp
   return (await readBank(client, scope, { id: pair.accountId, source: 'new' })).name;
 }
 
-async function createLedgerEntries(client: AccountClient, scope: BankScope, entries: { id: string; value: LedgerInput; scope?: BankScope }[]) {
+export function newInvestmentOperationId(client: AccountClient, scope: BankScope) {
+  return doc(investmentEvents(client, scope)).id;
+}
+
+export async function recordInvestment(
+  client: AccountClient, scope: BankScope, operationId: string, investmentId: string,
+  command: InvestmentCommand, expectedRevision: number | null, referenceTreatment?: BankOperationInput['referenceTreatment'],
+) {
+  function authorize() {
+    requireBankEnvironment(client, scope);
+    if (!investmentWritesEnabled(client.db.app.options.projectId) || scope.kind !== 'personal' || scope.id !== scope.uid)
+      throw Error('read-only/operation');
+  }
+  authorize();
+  if (!/^[A-Za-z0-9]{20}$/.test(operationId)) throw Error('investments/invalid-id');
+  const positionRef = investmentRef(client, scope, investmentId);
+  const eventRef = doc(investmentEvents(client, scope), operationId);
+  const cash = command.kind === 'initial-deposit' || command.kind === 'deposit' || command.kind === 'redemption' || command.kind === 'distribution';
+  const amount = 'amount' in command ? command.amount : 0;
+  const fees = command.kind === 'redemption' || command.kind === 'distribution' ? command.fees : 0;
+
+  await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
+    const [snapshot, existing] = await Promise.all([tx.get(positionRef), tx.get(eventRef)]);
+    authorize();
+    if (existing.exists()) {
+      const event = existing.data();
+      if (event.investmentId !== investmentId || event.kind !== command.kind || event.amount !== amount ||
+          event.fees !== fees || (command.kind === 'opening' && event.value !== command.currentValue) || ('date' in command && event.date.toDate().toISOString().slice(0, 10) !== command.date) || event.sequence !== (expectedRevision === null ? 0 : expectedRevision + 1))
+        throw Error('investments/conflict');
+      return;
+    }
+    const previous = snapshot.exists() ? parseInvestmentPosition(snapshot.data(), scope) : null;
+    if ((previous?.revision ?? null) !== expectedRevision) throw Error('investments/conflict');
+    const next = applyInvestmentCommand(previous, command);
+    if (!previous && investmentId !== operationId) throw Error('investments/invalid-id');
+    const { date, ...position } = next;
+    const valuationAt = Timestamp.fromDate(movementDate(date));
+
+    if (cash || !previous || next.bankId !== previous.bankId) {
+      const bankRef = accountRef(client, scope, next.bankId);
+      const bank = await tx.get(bankRef);
+      authorize();
+      if (!bank.exists()) throw Error('movements/invalid-account');
+      const data = bank.data(), account = parseBank(bank.id, 'new', data, scope);
+      if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
+      if (cash) {
+        const redemption = command.kind === 'redemption' || command.kind === 'distribution';
+        const operation: BankLedgerInput = {
+          ...validateBankOperation({ accountId: next.bankId, amountCents: amount, date, explanation: command.kind === 'distribution' ? 'Proventos do investimento' : '', referenceTreatment }),
+          name: next.name, paymentFormats: [], type: redemption ? 'gain' : 'expense',
+          operation: command.kind === 'distribution' ? 'investment-distribution' : redemption ? 'investment-redemption' : 'investment-deposit', investmentId,
+        };
+        const entry = reconcileMovement(account, operation);
+        const effect = movementEffect({ ...entry, status: 'posted' }, bank.id);
+        const balance = account.balanceInCents + effect;
+        if (!validCents(balance)) throw Error('movements/amount-limit');
+        if (effect < 0 && balance < 0) throw Error('movements/insufficient-balance');
+        observe(bank.id, data.balanceRevision ?? 0);
+        tx.update(bankRef, { balanceCents: balance, balanceRevision: (data.balanceRevision ?? 0) + 1, lastMovementId: operationId });
+        tx.set(movementRef(client, scope, operationId), { schemaVersion: 1, scopeKind: scope.kind, scopeId: scope.id,
+          ...ledgerFields(entry), status: 'posted', revision: 0, createdBy: scope.uid, updatedBy: scope.uid,
+          createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      }
+    }
+    const fields = { ...position, schemaVersion: 2, scopeKind: scope.kind, scopeId: scope.id, valuationAt, lastEventId: operationId };
+    if (previous) tx.update(positionRef, fields);
+    else tx.set(positionRef, fields);
+    tx.set(eventRef, {
+      investmentId, kind: command.kind, sequence: next.revision, date: valuationAt, bankId: next.bankId, amount, fees,
+      value: next.currentValueInCents, contributions: next.contributionsCents, redemptions: next.redemptionsCents,
+      previousDate: previous ? Timestamp.fromDate(movementDate(previous.date)) : null,
+      previousValue: previous?.currentValueInCents ?? 0, previousContributions: previous?.contributionsCents ?? 0,
+      previousRedemptions: previous?.redemptionsCents ?? 0, createdAt: serverTimestamp(),
+    });
+  }));
+}
+
+async function createLedgerEntries(client: AccountClient, scope: BankScope, entries: { id: string; value: LedgerInput; scope?: BankScope }[],
+  expectedBalance?: { accountId: string; revision: number }) {
   const documents = entries.map(({ id, value, scope: owner = scope }) => ({
     id, value, owner, ref: movementRef(client, owner, id), bank: value.accountId ? accountRef(client, owner, value.accountId) : null,
   }));
@@ -551,6 +710,8 @@ async function createLedgerEntries(client: AccountClient, scope: BankScope, entr
       }
       if (!bankSnap?.exists()) throw Error('movements/invalid-account');
       observe(bankSnap.id, bankSnap.data().balanceRevision ?? 0, owner);
+      if (expectedBalance && owner.id === scope.id && bankSnap.id === expectedBalance.accountId &&
+          (bankSnap.data().balanceRevision ?? 0) !== expectedBalance.revision) throw Error('movements/stale-balance');
       const account = parseBank(bankSnap.id, 'new', bankSnap.data(), owner);
       if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
       let reconciled;
@@ -563,7 +724,7 @@ async function createLedgerEntries(client: AccountClient, scope: BankScope, entr
       const effect = movementEffect({ ...reconciled, status: 'posted' }, account.id);
       const next = account.balanceInCents + effect;
       if (!validCents(next)) throw Error('movements/amount-limit');
-      if ('operation' in value && effect < 0 && next < 0) throw Error('movements/insufficient-balance');
+      if ('operation' in value && value.operation !== 'balance-adjustment' && effect < 0 && next < 0) throw Error('movements/insufficient-balance');
       tx.update(bank, { balanceCents: next, balanceRevision: (bankSnap.data().balanceRevision ?? 0) + 1, lastMovementId: id });
       tx.set(ref, { schemaVersion: 1, scopeKind: owner.kind, scopeId: owner.id, ...ledgerFields(reconciled), status: 'posted', revision: 0, createdBy: scope.uid, updatedBy: scope.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     }
@@ -809,6 +970,17 @@ export async function readMovementTimeline(client: AccountClient, scope: BankSco
         if ('operation' in value) {
           if (value.operation === 'cash-withdrawal') record.isCashRescue = true;
           else if (value.operation === 'credit-card-payment') Object.assign(record, { isCreditCardPayment: true, creditPurchaseId: value.creditPurchaseId });
+          else if (value.operation === 'balance-adjustment') Object.assign(record, {
+            isBalanceAdjustment: true, adjustmentStatus: value.status === 'posted' ? 'active' : 'reversed',
+            adjustmentPreviousBalanceInCents: value.adjustmentPreviousBalanceCents,
+            adjustmentTargetBalanceInCents: value.adjustmentTargetBalanceCents,
+            ...(validId(data.createdBy) ? { personId: data.createdBy } : {}),
+          });
+          else if ('investmentId' in value) Object.assign(record, {
+            isInvestmentDeposit: value.operation === 'investment-deposit',
+            isInvestmentRedemption: value.operation !== 'investment-deposit', investmentNameSnapshot: value.name,
+            isInvestmentDistribution: value.operation === 'investment-distribution',
+          });
           else Object.assign(record, { isBankTransfer: true, bankTransferPairId: value.operation === 'transfer-in' && value.counterpartyOwnerId
             ? scopedRecordId(value.counterpartyOwnerId, value.transferId) : value.transferId, bankTransferDirection: value.operation === 'transfer-out' ? 'outgoing' : 'incoming' });
         } else {

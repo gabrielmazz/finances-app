@@ -219,3 +219,28 @@ describe('navigation helpers', () => {
 		expect(registeredPaths).toEqual(filePaths);
 	});
 });
+
+it('authorizes both investment routes in the emulator and keeps form writes gated in production', () => {
+	const previous = process.env.EXPO_PUBLIC_FIREBASE_MODE;
+	try {
+		loadNavigationModule();
+		const { APP_ROUTE_GUARD_ENTRIES, isAppRouteAllowed } = require('@/utils/appRouteGuards');
+		const { APP_ROUTE_PATHS } = require('@/utils/navigation');
+		const portfolio = APP_ROUTE_GUARD_ENTRIES.find((entry: { isActivePlatform: boolean; pathname: string }) =>
+			entry.isActivePlatform && entry.pathname === APP_ROUTE_PATHS.financialList);
+		const create = APP_ROUTE_GUARD_ENTRIES.find((entry: { isActivePlatform: boolean; pathname: string }) =>
+			entry.isActivePlatform && entry.pathname === APP_ROUTE_PATHS.addFinance);
+		process.env.EXPO_PUBLIC_FIREBASE_MODE = 'emulator';
+		for (const entry of [portfolio, create]) {
+			expect(isAppRouteAllowed(entry, () => true, true)).toBe(true);
+			expect(isAppRouteAllowed(entry, () => false, true)).toBe(false);
+			expect(isAppRouteAllowed(entry, () => true, false)).toBe(false);
+		}
+		process.env.EXPO_PUBLIC_FIREBASE_MODE = 'production';
+		expect(isAppRouteAllowed(portfolio, () => true, true)).toBe(true);
+		expect(isAppRouteAllowed(create, () => true, true)).toBe(false);
+	} finally {
+		if (previous === undefined) delete process.env.EXPO_PUBLIC_FIREBASE_MODE;
+		else process.env.EXPO_PUBLIC_FIREBASE_MODE = previous;
+	}
+});

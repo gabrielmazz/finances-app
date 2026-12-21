@@ -21,3 +21,7 @@ Na revisão de 29/11, bancos e categorias usam a largura disponível do acordeã
 O filtro de tipo das categorias usa o dropdown Web do design system. No Mobile, o campo mantém o `Select` Gluestack com Actionsheet.
 
 O contêiner principal da tela Web usa o mesmo espaçamento superior interno dos formulários Web de despesas e ganhos.
+
+Os títulos dos grupos “Relações dentro do Aplicativo” e “Configurações avançadas” mantêm 16 px até o primeiro item do acordeão nas telas Web e Mobile.
+
+“Ajuste de saldo” aparece em “Relações dentro do Aplicativo” no emulador, somente em contexto pessoal. O fluxo exige uma conta ativa com saldo canônico confirmado. Ver [[Ajuste de Saldo]] e [[Visibilidade de Rotas]].

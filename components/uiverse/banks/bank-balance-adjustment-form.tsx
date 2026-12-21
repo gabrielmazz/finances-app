@@ -28,12 +28,22 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 	const bank = form.banks.find(item => item.id === form.bankId);
 	const showDifferenceExtension = Boolean(form.bankId && (form.previewLoading || form.previewError || form.difference !== null || form.noDifference));
 	if (form.loading) return <Text className={LUMUS_CLASS_NAMES.helper} aria-live="polite">Carregando bancos e ajuste…</Text>;
-	if (form.error) return <VStack space="md"><Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.error}</Text><Button onPress={form.retry}><ButtonText>Tentar novamente</ButtonText></Button></VStack>;
+	if (form.error) return <VStack space="md">
+		<Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.error}</Text>
+		{form.canSwitchToPersonal ? <>
+			<Text className={LUMUS_CLASS_NAMES.helper}>Esse recurso ajusta apenas as suas contas pessoais. Troque de contexto para carregar seus bancos.</Text>
+			{form.contextSwitchError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.contextSwitchError}</Text>}
+			<Button onPress={() => void form.activatePersonalContext()} isDisabled={form.switchingContext}>
+				{form.switchingContext && <ButtonSpinner />}
+				<ButtonText>{form.switchingContext ? 'Abrindo conta pessoal…' : 'Abrir minha conta pessoal'}</ButtonText>
+			</Button>
+		</> : <Button onPress={form.retry}><ButtonText>Tentar novamente</ButtonText></Button>}
+	</VStack>;
 	if (form.completed) return <VStack space="md"><Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">Ajuste confirmado. Confira o resultado no extrato.</Text><Button onPress={form.back}><ButtonText>Ver extrato</ButtonText></Button></VStack>;
 	return <VStack space="lg">
 		{form.submitError && <Text className={LUMUS_FORM_CLASS_NAMES.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{form.submitError}</Text>}
 		{form.retryPending && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">O ajuste anterior ainda precisa ser confirmado. Os campos ficam bloqueados para reenviar os mesmos dados.</Text>}
-		{!form.banks.length && <VStack space="sm"><Text className={LUMUS_CLASS_NAMES.helper}>A seleção de bancos está temporariamente indisponível.</Text><Button variant="outline" onPress={form.retry}><ButtonText>Atualizar bancos</ButtonText></Button></VStack>}
+		{!form.banks.length && <VStack space="sm"><Text className={LUMUS_CLASS_NAMES.helper}>Nenhuma conta pessoal ativa com saldo confirmado está disponível para ajuste.</Text><Button variant="outline" onPress={form.retry}><ButtonText>Atualizar bancos</ButtonText></Button></VStack>}
         {form.preparationProgress && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityLiveRegion="polite">{form.preparationProgress}</Text>}
         {form.previewLoading && <Button onPress={form.pausePreparation}><ButtonText>Pausar preparação</ButtonText></Button>}
 
@@ -69,12 +79,7 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 					{form.previewLoading ? (
 						<Text className={LUMUS_CLASS_NAMES.helper}>Calculando a diferença…</Text>
 					) : form.previewError ? (
-						<VStack space="sm">
-							<Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.previewError}</Text>
-							{!form.retryPending && <Button variant="outline" onPress={form.retry}>
-								<ButtonText>Atualizar prévia</ButtonText>
-							</Button>}
-						</VStack>
+						<Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.previewError}</Text>
 					) : form.noDifference ? (
 						<Text className={LUMUS_CLASS_NAMES.helper}>Os saldos já correspondem. Nenhum ajuste é necessário.</Text>
 					) : form.difference !== null ? (
@@ -84,20 +89,18 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 					) : null}
 				</BankBalanceAttachedPanel>
 			)}
-			{form.bankId && form.base !== null && !form.previewLoading && !form.previewError && !form.retryPending && <Button variant="outline" onPress={form.retry} isDisabled={form.fieldsLocked}><ButtonText>Atualizar prévia</ButtonText></Button>}
 			{form.valueError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.valueError}</Text>}
 			{form.adjustmentId && shouldHideValues && <Text className={LUMUS_FORM_CLASS_NAMES.helper}>Informe o saldo real novamente para editar com os valores ocultos.</Text>}
 		</VStack>
 		<VStack>
 			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Data do ajuste</Text>
 			<DatePickerField value={form.date} onChange={form.setDate} accessibilityLabel="Selecionar data do ajuste" triggerClassName={LUMUS_FORM_CLASS_NAMES.input} inputClassName={LUMUS_CLASS_NAMES.inputText} placeholder="Selecione a data" isDisabled={form.fieldsLocked || !form.bankId} />
-			<Text className={LUMUS_CLASS_NAMES.helper}>Para datas passadas, informe o saldo ao final do dia. Movimentações posteriores são preservadas.</Text>
 			{form.dateError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.dateError}</Text>}
 		</VStack>
 		<VStack>
 			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Descrição {form.target !== null && form.target < 0 ? '(obrigatória)' : '(opcional)'}</Text>
 			<Textarea className={LUMUS_FORM_CLASS_NAMES.textarea} isDisabled={form.fieldsLocked}>
-				<TextareaInput ref={descriptionRef} editable={!form.fieldsLocked} value={form.description} onChangeText={form.setDescription} maxLength={2000} placeholder="Explique o motivo da diferença" aria-label="Descrição do ajuste de saldo" className={LUMUS_CLASS_NAMES.inputText} onFocus={() => onFocus?.('description')} />
+				<TextareaInput ref={descriptionRef} editable={!form.fieldsLocked} value={form.description} onChangeText={form.setDescription} maxLength={500} placeholder="Explique o motivo da diferença" aria-label="Descrição do ajuste de saldo" className={LUMUS_CLASS_NAMES.inputText} onFocus={() => onFocus?.('description')} />
 			</Textarea>
 			{form.descriptionError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.descriptionError}</Text>}
 		</VStack>

@@ -62,6 +62,13 @@ export function errorMessage(error: unknown): string {
 	};
 	if (categoryErrors[code]) return categoryErrors[code];
 	const movementErrors: Record<string, string> = {
+		'investments/invalid-details': 'Confira o nome, a descrição e o percentual de CDI informado.',
+		'investments/invalid-amount': 'Informe valores válidos em reais.',
+		'investments/conflict': 'A posição mudou em outro acesso. Feche o formulário e atualize a carteira.',
+		'investments/nonzero': 'Só é possível arquivar uma posição com saldo zero.',
+		'investments/out-of-order': 'Escolha uma data igual ou posterior à última movimentação ou avaliação da posição.',
+		'investments/insufficient-value': 'O resgate líquido somado a impostos e taxas excede o saldo confirmado. Atualize o saldo pelo extrato e confira os valores.',
+		'investments/amount-limit': 'O valor excede o limite monetário permitido.',
 		'movements/invalid-name': 'Informe o nome do lançamento com até 100 caracteres.',
 		'movements/invalid-amount': 'Informe um valor maior que zero.',
 		'movements/amount-limit': 'O valor excede o limite permitido para a conta.',
@@ -87,6 +94,9 @@ export function errorMessage(error: unknown): string {
 		'movements/invalid-credit-purchase': 'Esta compra não está disponível para quitação ou pertence a outra conta.',
 		'movements/credit-payment-first': 'Cancele a quitação no Bank Movement antes de editar ou cancelar esta compra.',
 		'movements/invalid-explanation': 'Informe uma observação com até 500 caracteres.',
+		'movements/invalid-adjustment': 'Informe um saldo válido diferente do saldo calculado.',
+		'movements/invalid-adjustment-reason': 'Para saldo negativo, informe uma justificativa de pelo menos 3 caracteres.',
+		'movements/stale-balance': 'O saldo mudou enquanto a prévia era calculada. Confira a diferença atualizada antes de salvar.',
 		'mandatory/not-found': 'Modelo obrigatório indisponível. Atualize a lista e tente novamente.',
 		'mandatory/invalid-id': 'Modelo obrigatório inválido. Abra o registro pela lista.',
 		'mandatory/invalid-date': 'Informe uma data válida para o início das parcelas.',

@@ -1,11 +1,19 @@
 import { doc, getDocFromServer } from 'firebase/firestore';
 import type { BankScope } from '../domain/banks';
 import type { CategoryInput } from '../domain/categories';
+import type { InvestmentDetails } from '../domain/investments';
 import type { MandatoryInput } from '../domain/mandatory';
 import type { MovementInput } from '../domain/movements';
-import { createBank } from '../firebase/banks';
+import { createBank, readBank } from '../firebase/banks';
 import { createCategory } from '../firebase/categories';
-import { confirmMandatoryCycle, createMovement } from '../firebase/movements';
+import {
+	confirmMandatoryCycle,
+	createBankBalanceAdjustment,
+	createBankTransfer,
+	createCashWithdrawal,
+	createMovement,
+	recordInvestment,
+} from '../firebase/movements';
 import { saveMandatoryTemplate } from '../firebase/mandatory';
 import type { AccountClient } from '../firebase/profiles';
 import { financialDateKey } from '../utils/financialCivilDate';
@@ -69,6 +77,28 @@ async function createBankIfMissing(
 	]);
 	if (account.exists() !== opening.exists()) throw Error('fixtures/incomplete-demo-bank');
 	if (!account.exists()) await createBank(client, scope, id, input);
+}
+
+async function createTransferIfMissing(client: AccountClient, scope: BankScope, root: string, id: string, input: Parameters<typeof createBankTransfer>[3]) {
+	const [outgoing, incoming] = await Promise.all([
+		getDocFromServer(doc(client.db, `${root}/movements/${id}`)),
+		getDocFromServer(doc(client.db, `${root}/movements/${id}-credit`)),
+	]);
+	if (outgoing.exists() !== incoming.exists()) throw Error('fixtures/incomplete-demo-transfer');
+	if (!outgoing.exists()) await createBankTransfer(client, scope, id, input);
+}
+
+async function recordInvestmentIfMissing(
+	client: AccountClient,
+	scope: BankScope,
+	root: string,
+	operationId: string,
+	investmentId: string,
+	command: Parameters<typeof recordInvestment>[4],
+	expectedRevision: number | null,
+) {
+	if ((await getDocFromServer(doc(client.db, `${root}/investmentEvents/${operationId}`))).exists()) return;
+	await recordInvestment(client, scope, operationId, investmentId, command, expectedRevision);
 }
 
 export async function seedDemoFinancialFixtures(client: AccountClient, uid: string) {
@@ -160,6 +190,12 @@ export async function seedDemoFinancialFixtures(client: AccountClient, uid: stri
 			createMovement(client, scope, transaction.id, transaction.input),
 		);
 	}
+
+	await createDocumentIfMissing(client, `${root}/movements/DemoCredit0000000001`, () => createMovement(client, scope, 'DemoCredit0000000001', {
+		name: 'Compra no crédito', type: 'expense', amountCents: 22400, accountId: bankIds.main,
+		paymentMethod: 'credit', categoryId: categoryIds.food, categorySource: 'new', date: financialDateDaysAgo(6),
+		explanation: 'Compra de demonstração aguardando quitação', paymentFormats: [],
+	}));
 
 	const mandatoryTemplates: { id: string; registerOnDay?: number; input: MandatoryInput }[] = [
 		{
@@ -259,4 +295,65 @@ export async function seedDemoFinancialFixtures(client: AccountClient, uid: stri
 			}
 		}
 	}
+
+	await createTransferIfMissing(client, scope, root, 'DemoTransfer00000001', {
+		amountCents: 30000, accountId: bankIds.main, destinationAccountId: bankIds.reserve,
+		date: financialDateDaysAgo(2), explanation: 'Transferência de demonstração',
+	});
+	await createDocumentIfMissing(client, `${root}/movements/DemoCash000000000001`, () => createCashWithdrawal(client, scope, 'DemoCash000000000001', {
+		amountCents: 6000, accountId: bankIds.reserve, date: financialDateDaysAgo(1), explanation: 'Saque de demonstração',
+	}));
+
+	const investmentId = 'DemoInvest0000000001';
+	const investmentDetails = {
+		name: 'Tesouro de demonstração', assetType: 'treasury' as const, redemptionTerm: '1y' as const,
+		description: 'Posição sintética para explorar aportes, resgates e proventos', cdiPercentageInBasisPoints: 10000,
+	};
+	await recordInvestmentIfMissing(client, scope, root, investmentId, investmentId, {
+		kind: 'opening', details: investmentDetails, bankId: bankIds.reserve,
+		amount: 60000, currentValue: 62000, date: financialDateDaysAgo(25),
+	}, null);
+	await recordInvestmentIfMissing(client, scope, root, 'DemoDeposit000000001', investmentId, {
+		kind: 'deposit', amount: 15000, date: financialDateDaysAgo(20),
+	}, 0);
+	await recordInvestmentIfMissing(client, scope, root, 'DemoValue00000000001', investmentId, {
+		kind: 'valuation', amount: 78000, date: financialDateDaysAgo(14),
+	}, 1);
+	await recordInvestmentIfMissing(client, scope, root, 'DemoRedeem0000000001', investmentId, {
+		kind: 'redemption', amount: 5000, fees: 250, date: financialDateDaysAgo(9),
+	}, 2);
+	await recordInvestmentIfMissing(client, scope, root, 'DemoYield00000000001', investmentId, {
+		kind: 'distribution', amount: 2500, fees: 0, date: financialDateDaysAgo(4),
+	}, 3);
+
+	const additionalInvestments: InvestmentDetails[] = [
+		{ name: 'CDB de demonstração', assetType: 'fixed_income', redemptionTerm: 'anytime', description: 'Renda fixa com liquidez diária', cdiPercentageInBasisPoints: 10500 },
+		{ name: 'Ações de demonstração', assetType: 'stock', redemptionTerm: 'anytime', description: 'Carteira sintética de ações', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Fundo de demonstração', assetType: 'fund', redemptionTerm: '3m', description: 'Fundo de investimento sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Poupança de demonstração', assetType: 'savings', redemptionTerm: 'anytime', description: 'Reserva em poupança', cdiPercentageInBasisPoints: 7000 },
+		{ name: 'FII de demonstração', assetType: 'real_estate_fund', redemptionTerm: 'anytime', description: 'Fundo imobiliário sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'ETF de demonstração', assetType: 'etf', redemptionTerm: 'anytime', description: 'ETF sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'BDR de demonstração', assetType: 'bdr', redemptionTerm: 'anytime', description: 'BDR sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Cripto de demonstração', assetType: 'crypto', redemptionTerm: 'anytime', description: 'Criptoativo sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Previdência de demonstração', assetType: 'pension', redemptionTerm: '1y', description: 'Plano de previdência sintético', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Investimento internacional', assetType: 'international', redemptionTerm: 'anytime', description: 'Posição internacional sintética em reais', cdiPercentageInBasisPoints: 0 },
+		{ name: 'Outro investimento', assetType: 'other', redemptionTerm: '6m', description: 'Ativo de demonstração em outra categoria', cdiPercentageInBasisPoints: 0 },
+	];
+	for (const [index, details] of additionalInvestments.entries()) {
+		const id = `DemoType${String(index + 1).padStart(2, '0')}Investment`;
+		await recordInvestmentIfMissing(client, scope, root, id, id, {
+			kind: 'opening', details, bankId: bankIds.test, amount: 10000,
+			currentValue: 9800 + index * 150, date: financialDateDaysAgo(18),
+		}, null);
+	}
+
+	await createDocumentIfMissing(client, `${root}/movements/DemoAdjust0000000001`, async () => {
+		const account = await readBank(client, scope, { id: bankIds.test, source: 'new' });
+		if (account.balanceInCents === null) throw Error('fixtures/demo-adjustment-bank-unavailable');
+		return createBankBalanceAdjustment(client, scope, 'DemoAdjust0000000001', {
+			accountId: bankIds.test, date: today, previousBalanceCents: account.balanceInCents,
+			targetBalanceCents: account.balanceInCents + 100, expectedBalanceRevision: account.revision,
+			explanation: 'Ajuste sintético para teste de saldo',
+		});
+	});
 }

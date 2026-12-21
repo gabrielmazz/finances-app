@@ -1,7 +1,9 @@
+import { formatCents, validCents } from '../domain/money';
+
 // Regras de projeção e rentabilidade documentadas em [[Investimentos]].
 // Valores monetários entram e saem deste módulo sempre em centavos inteiros.
 
-export const investmentAssetTypes = ['fixed_income', 'treasury', 'stock', 'fund'] as const;
+export const investmentAssetTypes = ['fixed_income', 'treasury', 'stock', 'fund', 'savings', 'real_estate_fund', 'etf', 'bdr', 'crypto', 'pension', 'international', 'other'] as const;
 
 export type InvestmentAssetType = (typeof investmentAssetTypes)[number];
 
@@ -86,8 +88,32 @@ export const formatBasisPointsAsPercentage = (valueInBasisPoints: number) => {
 };
 
 export const investmentAssetTypeLabels: Record<InvestmentAssetType, string> = {
-	fixed_income: 'Renda fixa CDI',
+	fixed_income: 'Renda fixa (CDB, LCI, LCA e outros)',
 	treasury: 'Tesouro Direto',
 	stock: 'Ações',
-	fund: 'Fundos',
+	fund: 'Fundos de investimento',
+	savings: 'Poupança',
+	real_estate_fund: 'Fundos imobiliários (FII)',
+	etf: 'ETFs',
+	bdr: 'BDRs',
+	crypto: 'Criptoativos',
+	pension: 'Previdência privada',
+	international: 'Investimentos no exterior',
+	other: 'Outros',
 };
+
+export const investmentAssetOptions = investmentAssetTypes.map(value => ({ value, label: investmentAssetTypeLabels[value] }));
+
+export function investmentDateFromInput(value: string) {
+	const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+	if (!match) return '';
+	const [, day, month, year] = match;
+	return `${year}-${month}-${day}`;
+}
+
+export function investmentMoneyInput(value: string) {
+	const digits = value.replace(/\D/g, '');
+	if (!digits) return '';
+	const cents = Number(digits);
+	return validCents(cents) ? formatCents(cents) : value;
+}

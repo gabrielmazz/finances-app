@@ -34,6 +34,8 @@ export type BankOperationInput = Pick<MovementInput, 'amountCents' | 'date' | 't
 export type BankTransferInput = BankOperationInput & { destinationAccountId: string; destinationReferenceTreatment?: ReferenceChoice };
 export type BankLedgerInput = BankOperationInput & Pick<MovementInput, 'name' | 'type' | 'paymentFormats'> & (
   { operation: 'cash-withdrawal' } |
+  { operation: 'balance-adjustment'; adjustmentPreviousBalanceCents: number; adjustmentTargetBalanceCents: number } |
+  { operation: 'investment-deposit' | 'investment-redemption' | 'investment-distribution'; investmentId: string } |
   { operation: 'credit-card-payment'; creditPurchaseId: string } |
   { operation: 'transfer-out' | 'transfer-in'; transferId: string; counterpartyOwnerId?: string }
 );

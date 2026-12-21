@@ -1,15 +1,20 @@
-import { InvestmentHoldings } from '@/components/uiverse/investments/investment-holdings';
+import { InvestmentCdiEstimate } from '@/components/uiverse/investments/investment-cdi-estimate';
+import { LUMUS_CLASS_NAMES, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { InvestmentActivity } from '@/components/uiverse/investments/investment-activity';
+import { InvestmentOperationModal } from '@/components/uiverse/investments/investment-operation-modal';
+import { MovementReferenceDialog } from '@/components/uiverse/banks/movement-reference-dialog';
+import { useInvestmentActions } from '@/hooks/useInvestmentActions';
+import { useInvestmentBankOptions } from '@/hooks/useInvestmentBankOptions';
+import { investmentPerformance } from '@/utils/investmentPerformance';
+import { formatCents } from '@/domain/money';
 import { useInvestmentHoldings } from '@/hooks/useInvestmentHoldings';
-import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
-import RetainedInvestments from '@/components/uiverse/investments/retained-investments';
-import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
-import type { FinanceInvestmentPortfolioActivity } from '@/types/presentation/finances';
-import { FEATURE_UNAVAILABLE_MESSAGE } from '@/utils/availability';
 
 // Implementação Web independente da carteira. Mantém a paridade com o fluxo
 // nativo e permite recursos exclusivos do navegador sem afetar Android/iOS.
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
+import { MantineProvider, Tabs as MantineTabs } from '@mantine/core';
+import '@mantine/core/styles.css';
 import {
 KeyboardAvoidingView,
 Platform,
@@ -40,7 +45,6 @@ ChevronUpIcon,
 EditIcon,
 Icon,
 RepeatIcon,
-SettingsIcon,
 TrashIcon,
 } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
@@ -56,13 +60,6 @@ ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-Tabs,
-TabsIndicator,
-TabsList,
-TabsTrigger,
-TabsTriggerText,
-} from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
@@ -70,7 +67,6 @@ import { VStack } from '@/components/ui/vstack';
 import InvestmentEvolutionChart from '@/components/uiverse/investments/investment-evolution-chart';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
-import DatePickerField from '@/components/uiverse/shared/date-picker';
 import AnimatedContent from '@/components/web/motion/AnimatedContent';
 import Grainient from '@/components/web/visuals/Grainient';
 import {
@@ -82,50 +78,25 @@ import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import FinancialListIllustration from '../../assets/UnDraw/financialListScreen.svg';
 
 import { WEB_EXPENSE_CLASS_NAMES } from '@/design-system/web-forms';
+import {
+	MANTINE_MOVEMENT_TABS_CLASS_NAMES,
+	MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+	getMantineTabsStyles,
+} from '@/design-system/mantine';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import { RedemptionTerm,redemptionTermLabels } from '@/utils/finance';
 import {
 formatBasisPointsAsPercentage,
 investmentAssetTypeLabels,
 type InvestmentAssetType,
-type InvestmentCdiRate,
-type InvestmentPerformanceItem,
 type InvestmentPerformancePeriod,
-type InvestmentValuationMethod
+investmentAssetOptions
 } from '@/utils/investmentPortfolio';
 import {
 APP_ROUTE_PATHS,
 navigateToHomeDashboard,
 navigateToRoute,
 } from '@/utils/navigation';
-
-type FinanceInvestment = {
-
-	archived?: boolean;
-	isActive?: boolean;
-	id: string;
-	personId: string;
-	name: string;
-	initialValueInCents: number;
-	currentValueInCents: number;
-	cdiPercentage: number;
-	cdiPercentageInBasisPoints: number;
-	assetType: InvestmentAssetType;
-	valuationMethod: InvestmentValuationMethod;
-	redemptionTerm: RedemptionTerm;
-	bankId: string;
-	description?: string | null;
-	investmentDateISO: string;
-	createdAtISO: string;
-	lastManualSyncValueInCents?: number | null;
-	lastManualSyncAtISO?: string | null;
-};
-
-type BankMetadata = {
-	id: string;
-	name: string;
-	colorHex?: string | null;
-};
 
 type StandardizedFinancialInputProps = {
 	label: string;
@@ -144,14 +115,7 @@ const INVESTMENT_TIMELINE_TONE: InvestmentTimelineTone = {
 	iconGradient: ['#DB2777', '#60A5FA'],
 };
 
-const formatCurrencyBRLRaw = (value: number) => '—';
 
-const formatDateToBR = (isoDate: string) =>
-	new Intl.DateTimeFormat('pt-BR', {
-		day: '2-digit',
-		month: '2-digit',
-		year: 'numeric',
-	}).format(new Date(isoDate));
 
 const redemptionOptions: { value: RedemptionTerm; label: string }[] = [
 	{ value: 'anytime', label: redemptionTermLabels.anytime },
@@ -173,46 +137,6 @@ const performancePeriodOptions: {
 	{ value: 'all', label: 'Total' },
 ];
 
-const emptyPortfolioActivity: FinanceInvestmentPortfolioActivity = {
-	cashFlows: [],
-	syncs: [],
-};
-
-const convertCentsToBRL = (valueInCents: number) => valueInCents / 100;
-const sanitizeNumberInput = (value: string) => value.replace(/[^\d.,]/g, '');
-const extractDigits = (value: string) => value.replace(/\D/g, '');
-
-const formatCurrencyInputValue = (value: string) => {
-	const digits = extractDigits(value);
-	if (!digits) {
-		return { display: '', cents: null as number | null };
-	}
-	const cents = Number(digits);
-	return {
-		display: formatCurrencyBRLRaw(cents / 100),
-		cents,
-	};
-};
-
-const formatDateInput = (date: Date) => {
-	const year = date.getFullYear();
-	const month = String(date.getMonth() + 1).padStart(2, '0');
-	const day = String(date.getDate()).padStart(2, '0');
-	return `${day}/${month}/${year}`;
-};
-
-// Mantém a data civil escolhida pelo usuário e usa o horário atual, conforme o fluxo de datas de [[Investimentos]].
-
-const resolveBaseValueInCents = (investment: FinanceInvestment) => {
-	if (typeof investment.currentValueInCents === 'number') {
-		return investment.currentValueInCents;
-	}
-	if (typeof investment.lastManualSyncValueInCents === 'number') {
-		return investment.lastManualSyncValueInCents;
-	}
-	return investment.initialValueInCents;
-};
-
 const getInvestmentBadgeLabel = (value: string) => {
 	const normalizedValue = value.trim();
 	if (!normalizedValue) {
@@ -221,55 +145,6 @@ const getInvestmentBadgeLabel = (value: string) => {
 
 	const firstMatch = normalizedValue.match(/[A-Za-zÀ-ÿ0-9]/u)?.[0];
 	return (firstMatch ?? 'R').toUpperCase();
-};
-
-const getInvestmentManualSyncLabel = (
-	investment: FinanceInvestment,
-	formatCurrencyBRL: (value: number) => string,
-	syncs: FinanceInvestmentPortfolioActivity['syncs'],
-) => {
-	const latestSync = syncs
-		.filter(sync => sync.investmentId === investment.id)
-		.reduce<(typeof syncs)[number] | null>(
-			(latest, sync) => !latest || sync.date > latest.date ? sync : latest,
-			null,
-		);
-	const syncValueInCents = latestSync?.syncedValueInCents ?? investment.lastManualSyncValueInCents;
-	const syncDateISO = latestSync?.date.toISOString() ?? investment.lastManualSyncAtISO;
-	if (typeof syncValueInCents !== 'number' || !syncDateISO) {
-		return 'Nunca sincronizado';
-	}
-
-	return `${formatCurrencyBRL(convertCentsToBRL(syncValueInCents))} em ${formatDateToBR(syncDateISO)}`;
-};
-
-// A timeline mantém o acompanhamento por saldo base, projeção e sincronização manual conforme o fluxo descrito em [[Investimentos]].
-const getInvestmentSummaryText = (
-	investment: FinanceInvestment,
-	performance: InvestmentPerformanceItem | undefined,
-	formatCurrencyBRL: (value: number) => string,
-) => {
-	if (!performance?.hasCurrentCdiRate && investment.valuationMethod === 'cdi') {
-		return 'Defina uma taxa CDI anual de referência para ativar a projeção desta renda fixa. Enquanto isso, a carteira mantém o último valor confirmado.';
-	}
-
-	const simulatedValue = formatCurrencyBRL(
-		convertCentsToBRL(
-			performance?.projectedValueInCents ?? resolveBaseValueInCents(investment),
-		),
-	);
-	const periodGain = performance?.periodGainInCents ?? 0;
-	const periodPrefix =
-		periodGain >= 0 ? 'ganho estimado de' : 'variação estimada de';
-
-	if (
-		typeof investment.lastManualSyncValueInCents === 'number' &&
-		investment.lastManualSyncAtISO
-	) {
-		return `Última sincronização manual em ${formatDateToBR(investment.lastManualSyncAtISO)}. A projeção atual é de ${simulatedValue}, com ${periodPrefix} ${formatCurrencyBRL(convertCentsToBRL(Math.abs(periodGain)))} no período selecionado.`;
-	}
-
-	return `Sem sincronização manual até agora. A carteira estima ${simulatedValue} a partir do valor salvo neste investimento.`;
 };
 
 function FinancialListSkeleton({
@@ -368,14 +243,20 @@ function FinancialListSkeleton({
 
 export default function FinancialListScreenWeb() {
 
-	const { personId: readerId, cancelRequest } = useBankMovementsRequest('investment-portfolio');
-	const { cancelRequest: cancelActionRequest } = useBankMovementsRequest('investment-operation');
-	const actionLock = React.useRef<object | null>(null);
-	const holdings = useInvestmentHoldings();
-	const [loadError] = React.useState<string | null>(FEATURE_UNAVAILABLE_MESSAGE);
-	const [actionError, setActionError] = React.useState<string | null>(null);
-
-	const [retainedInvestments] = React.useState<FinanceInvestment[]>([]);
+	const [performancePeriod, setPerformancePeriod] =
+		React.useState<InvestmentPerformancePeriod>('6m');
+	const holdings = useInvestmentHoldings(performancePeriod);
+	const actions = useInvestmentActions(holdings.reload);
+	const { submission } = actions;
+	const investments = holdings.items;
+	const loadError = holdings.error;
+	const isLoading = holdings.loading;
+	const isInitialLoading = isLoading && investments.length === 0;
+	const banks = submission.accounts;
+	const banksMap = React.useMemo(() => Object.fromEntries(
+		[...banks.archived.items, ...banks.active.items].map(bank => [bank.id, bank]),
+	), [banks.active.items, banks.archived.items]);
+	const bankOptions = useInvestmentBankOptions(actions.bankId);
 	const {
 		isDarkMode,
 		surfaceBackground,
@@ -388,10 +269,7 @@ export default function FinancialListScreenWeb() {
 		submitButtonClassName,
 		heroHeight,
 		insets,
-		compactCardClassName,
-		tintedCardClassName,
 		notTintedCardClassName,
-		topSummaryCardClassName,
 		modalContentClassName,
 		skeletonBaseColor,
 		skeletonHighlightColor,
@@ -400,16 +278,6 @@ export default function FinancialListScreenWeb() {
 		submitButtonCancelClassName,
 		webDashboardClassNames,
 	} = useScreenStyles();
-	const [investments] = React.useState<FinanceInvestment[]>([]);
-	const [banksMap] = React.useState<Record<string, BankMetadata>>(
-		{},
-	);
-	const bankOptions = React.useMemo(() => Object.values(banksMap), [banksMap]);
-	const [cdiRates] = React.useState<InvestmentCdiRate[]>([]);
-	const [portfolioActivity] =
-		React.useState<FinanceInvestmentPortfolioActivity>(emptyPortfolioActivity);
-	const [performancePeriod, setPerformancePeriod] =
-		React.useState<InvestmentPerformancePeriod>('6m');
 	const handlePerformancePeriodChange = React.useCallback(
 		(nextPeriod: string) => {
 			const selectedOption = performancePeriodOptions.find(
@@ -422,66 +290,10 @@ export default function FinancialListScreenWeb() {
 		},
 		[],
 	);
-	const [isCdiSettingsOpen, setIsCdiSettingsOpen] = React.useState(false);
-	const [cdiRateInput, setCdiRateInput] = React.useState('');
-	const cdiIntentRef = React.useRef<{ signature: string; id: string } | null>(null);
-	const [cdiEffectiveDate, setCdiEffectiveDate] = React.useState(
-		formatDateInput(new Date()),
+	const performancePeriodTabsStyles = React.useMemo(
+		() => getMantineTabsStyles(isDarkMode),
+		[isDarkMode],
 	);
-	const [isSavingCdiRate, setIsSavingCdiRate] = React.useState(false);
-
-	const [isLoading] = React.useState(false);
-	const [isRefreshing] = React.useState(false);
-	const [editingInvestment, setEditingInvestment] =
-		React.useState<FinanceInvestment | null>(null);
-	const [editName, setEditName] = React.useState('');
-	const [editInitialInput, setEditInitialInput] = React.useState('');
-	const [editCdiInput, setEditCdiInput] = React.useState('');
-	const [editTerm, setEditTerm] = React.useState<RedemptionTerm>('anytime');
-	const [editBankId, setEditBankId] = React.useState<string | null>(null);
-	const [editDescription, setEditDescription] = React.useState('');
-	const [isSavingEdit, setIsSavingEdit] = React.useState(false);
-	const [investmentPendingDeletion, setInvestmentPendingDeletion] =
-		React.useState<FinanceInvestment | null>(null);
-	const [isDeleting, setIsDeleting] = React.useState(false);
-	const [investmentForWithdrawal, setInvestmentForWithdrawal] =
-		React.useState<FinanceInvestment | null>(null);
-	const [investmentForWithdrawalSync, setInvestmentForWithdrawalSync] =
-		React.useState<FinanceInvestment | null>(null);
-	const [withdrawSyncInput, setWithdrawSyncInput] = React.useState('');
-	const [withdrawSyncDate, setWithdrawSyncDate] = React.useState(
-		formatDateInput(new Date()),
-	);
-	const [isSavingWithdrawalSync, setIsSavingWithdrawalSync] =
-		React.useState(false);
-	const [syncedWithdrawalValueInCents] =
-		React.useState<number | null>(null);
-	const [withdrawInput, setWithdrawInput] = React.useState('');
-	const [withdrawalDate, setWithdrawalDate] = React.useState(
-		formatDateInput(new Date()),
-	);
-	const [isSavingWithdrawal, setIsSavingWithdrawal] = React.useState(false);
-	const [investmentForDeposit, setInvestmentForDeposit] =
-		React.useState<FinanceInvestment | null>(null);
-	const [investmentForDepositSync, setInvestmentForDepositSync] =
-		React.useState<FinanceInvestment | null>(null);
-	const [depositSyncInput, setDepositSyncInput] = React.useState('');
-	const [depositSyncDate, setDepositSyncDate] = React.useState(
-		formatDateInput(new Date()),
-	);
-	const [isSavingDepositSync, setIsSavingDepositSync] = React.useState(false);
-	const [syncedDepositValueInCents] =
-		React.useState<number | null>(null);
-	const [depositInput, setDepositInput] = React.useState('');
-	const [depositDate, setDepositDate] = React.useState(
-		formatDateInput(new Date()),
-	);
-	const [isSavingDeposit, setIsSavingDeposit] = React.useState(false);
-	const [investmentForSync, setInvestmentForSync] =
-		React.useState<FinanceInvestment | null>(null);
-	const [syncInput, setSyncInput] = React.useState('');
-	const [syncDate, setSyncDate] = React.useState(formatDateInput(new Date()));
-	const [isSavingSync, setIsSavingSync] = React.useState(false);
 	const [expandedInvestmentIds, setExpandedInvestmentIds] = React.useState<
 		string[]
 	>([]);
@@ -490,19 +302,11 @@ export default function FinancialListScreenWeb() {
 	>([]);
 	const { shouldHideValues } = useValueVisibility();
 
-	// Feedback in-app unificado conforme [[Notificações]].
-	React.useEffect(() => { actionLock.current = null; setEditingInvestment(null); setInvestmentPendingDeletion(null); setInvestmentForWithdrawal(null); setInvestmentForWithdrawalSync(null); setInvestmentForDeposit(null); setInvestmentForDepositSync(null); setInvestmentForSync(null); setIsCdiSettingsOpen(false); setActionError(null); cdiIntentRef.current = null; setIsSavingCdiRate(false); setIsSavingEdit(false); setIsDeleting(false); setIsSavingDeposit(false); setIsSavingDepositSync(false); setIsSavingWithdrawal(false); setIsSavingWithdrawalSync(false); setIsSavingSync(false); }, [readerId]);
-	React.useEffect(() => () => { actionLock.current = null; }, []);
-
-	const formatCurrencyBRL = React.useCallback(
-		(value: number) => {
-			if (shouldHideValues) {
-				return HIDDEN_VALUE_PLACEHOLDER;
-			}
-			return formatCurrencyBRLRaw(value);
-		},
-		[shouldHideValues],
-	);
+	const formatCurrencyInCents = (value: number) => shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatCents(value);
+	const portfolioAnalytics = React.useMemo(() => investmentPerformance(investments, holdings.events, holdings.periodStart),
+		[investments, holdings.events, holdings.periodStart]);
+	const handleNavigateToAdd = () => navigateToRoute(APP_ROUTE_PATHS.addFinance);
+	const handleBackToHome = () => { navigateToHomeDashboard(); return true; };
 	React.useEffect(() => {
 		const visibleIds = new Set(investments.map((investment) => investment.id));
 		setExpandedInvestmentIds((previousState) =>
@@ -512,30 +316,6 @@ export default function FinancialListScreenWeb() {
 			previousState.filter((id) => visibleIds.has(id)),
 		);
 	}, [investments]);
-
-	const handleEditInitialInputChange = React.useCallback((value: string) => {
-		setEditInitialInput(formatCurrencyInputValue(value).display);
-	}, []);
-
-	const handleDepositInputChange = React.useCallback((value: string) => {
-		setDepositInput(formatCurrencyInputValue(value).display);
-	}, []);
-
-	const handleDepositSyncInputChange = React.useCallback((value: string) => {
-		setDepositSyncInput(formatCurrencyInputValue(value).display);
-	}, []);
-
-	const handleWithdrawInputChange = React.useCallback((value: string) => {
-		setWithdrawInput(formatCurrencyInputValue(value).display);
-	}, []);
-
-	const handleWithdrawSyncInputChange = React.useCallback((value: string) => {
-		setWithdrawSyncInput(formatCurrencyInputValue(value).display);
-	}, []);
-
-	const handleManualSyncInputChange = React.useCallback((value: string) => {
-		setSyncInput(formatCurrencyInputValue(value).display);
-	}, []);
 
 	const renderStandardizedInput = React.useCallback(
 		({
@@ -556,6 +336,7 @@ export default function FinancialListScreenWeb() {
 				>
 					<InputField
 						{...inputProps}
+						accessibilityLabel={label}
 						autoCapitalize={autoCapitalize}
 						autoCorrect={autoCorrect}
 						returnKeyType={returnKeyType}
@@ -567,67 +348,6 @@ export default function FinancialListScreenWeb() {
 		[bodyText, fieldContainerClassName, inputField],
 	);
 
-	const loadData = React.useCallback(async (_asRefresh = false) => { holdings.reload(); }, [holdings.reload]);
-
-	const handleRefresh = React.useCallback(async () => {
-		await loadData(true);
-	}, [loadData]);
-
-	const portfolioAnalytics = {
-  unconfiguredInvestmentIds: [] as string[], itemsByInvestmentId: {} as Record<string, InvestmentPerformanceItem>, evolution: [],
-  projectedValueInCents: 0, totalGainInCents: 0, netAppliedInCents: 0, dailyYieldInCents: 0,
- };
-
-	const currentUserId = readerId ?? '';
-	const activeCdiRate = React.useMemo<InvestmentCdiRate | null>(() => null, []);
-	const ownCdiRateHistory = React.useMemo(
-		() =>
-			cdiRates
-				.filter((rate) => rate.personId === currentUserId)
-				.sort(
-					(left, right) =>
-						right.effectiveFrom.getTime() - left.effectiveFrom.getTime(),
-				),
-		[cdiRates, currentUserId],
-	);
-	const formatCurrencyInCents = React.useCallback(
-		(valueInCents: number) =>
-			formatCurrencyBRL(convertCentsToBRL(valueInCents)),
-		[formatCurrencyBRL],
-	);
-
-	const syncedWithdrawalDisplayValue = React.useMemo(() => {
-		if (syncedWithdrawalValueInCents === null) {
-			return 'Sincronize o valor para continuar';
-		}
-		return formatCurrencyBRL(convertCentsToBRL(syncedWithdrawalValueInCents));
-	}, [formatCurrencyBRL, syncedWithdrawalValueInCents]);
-
-	const syncedDepositDisplayValue = React.useMemo(() => {
-		if (syncedDepositValueInCents === null) {
-			return 'Sincronize o valor para continuar';
-		}
-		return formatCurrencyBRL(convertCentsToBRL(syncedDepositValueInCents));
-	}, [formatCurrencyBRL, syncedDepositValueInCents]);
-
-	const handleOpenCdiSettings = React.useCallback(() => { showFeatureUnavailable(); }, []);
-
-	const handleCloseCdiSettings = React.useCallback(() => {
-setIsCdiSettingsOpen(false);
-setCdiRateInput('');
-setCdiEffectiveDate(formatDateInput(new Date()));
-}, []);
-
-	const handleSaveCdiRate = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleNavigateToAdd = React.useCallback(() => {
-		navigateToRoute(APP_ROUTE_PATHS.addFinance);
-	}, []);
-
-	const handleBackToHome = React.useCallback(() => {
-		navigateToHomeDashboard();
-		return true;
-	}, []);
 	const handleToggleInvestmentCard = React.useCallback(
 		(investmentId: string) => {
 			setExpandedInvestmentIds((previousState) => {
@@ -645,88 +365,6 @@ setCdiEffectiveDate(formatDateInput(new Date()));
 		},
 		[],
 	);
-
-	const closeEditModal = React.useCallback(() => {
-setEditingInvestment(null);
-setEditName('');
-setEditInitialInput('');
-setEditCdiInput('');
-setEditTerm('anytime');
-setEditBankId(null);
-setEditDescription('');
-}, []);
-
-	const handleOpenEditModal = React.useCallback(
-		(investment: FinanceInvestment) => { showFeatureUnavailable(); },
-		[],
-	);
-
-	const handleSubmitEdit = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleRequestDelete = React.useCallback(
-		(investment: FinanceInvestment) => { showFeatureUnavailable(); },
-		[],
-	);
-
-	const handleCloseDeleteModal = React.useCallback(() => {
-setInvestmentPendingDeletion(null);
-}, []);
-
-	const handleConfirmDelete = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleOpenDepositModal = React.useCallback(
-		(investment: FinanceInvestment) => { showFeatureUnavailable(); },
-		[],
-	);
-
-	const handleCloseDepositModal = React.useCallback(() => {
-setInvestmentForDeposit(null);
-setDepositInput('');
-}, []);
-
-	const handleCloseDepositSyncModal = React.useCallback(() => {
-setInvestmentForDepositSync(null);
-setDepositSyncInput('');
-}, []);
-
-	const handleConfirmDeposit = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleConfirmDepositSync = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleOpenWithdrawalModal = React.useCallback(
-		(investment: FinanceInvestment) => { showFeatureUnavailable(); },
-		[],
-	);
-
-	const handleCloseWithdrawalModal = React.useCallback(() => {
-setInvestmentForWithdrawal(null);
-setWithdrawInput('');
-setInvestmentForWithdrawalSync(null);
-setWithdrawSyncInput('');
-}, []);
-
-	const handleCloseWithdrawalSyncModal = React.useCallback(() => {
-setInvestmentForWithdrawalSync(null);
-setWithdrawSyncInput('');
-}, []);
-
-	const handleConfirmWithdrawalSync = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleConfirmWithdrawal = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const handleOpenManualSyncModal = React.useCallback(
-		(investment: FinanceInvestment) => { showFeatureUnavailable(); },
-		[],
-	);
-
-	const handleCloseManualSyncModal = React.useCallback(() => {
-setInvestmentForSync(null);
-setSyncInput('');
-}, []);
-
-	const handleConfirmManualSync = React.useCallback(async () => { showFeatureUnavailable(); }, []);
-
-	const isInitialLoading = isLoading && investments.length === 0;
 
 	return (
 		<SafeAreaView
@@ -746,7 +384,7 @@ setSyncInput('');
 					refreshControl={
 						<RefreshControl
 							refreshing={holdings.loading}
-							onRefresh={() => void handleRefresh()}
+							onRefresh={holdings.reload}
 							tintColor="#FACC15"
 						/>
 					}
@@ -796,7 +434,11 @@ setSyncInput('');
 									>
 										Visão da carteira
 									</Heading>
-									<InvestmentHoldings {...holdings} />
+									{loadError && <HStack className="items-center justify-between gap-3">
+									<Text className={LUMUS_CLASS_NAMES.errorText} accessibilityRole="alert">{loadError}</Text>
+									<Button variant="link" onPress={holdings.reload}><ButtonText>Tentar novamente</ButtonText></Button>
+								</HStack>}
+								{actions.success && <Text accessibilityLiveRegion="polite" className={helperText}>{actions.success}</Text>}
 									{loadError ? null : isInitialLoading ? (
 										<VStack className="gap-4">
 											<View className="flex-row flex-wrap gap-3">
@@ -817,63 +459,7 @@ setSyncInput('');
 										</VStack>
 									) : (
 										<VStack className="gap-4">
-											<Box className={`${topSummaryCardClassName} px-4 py-4`}>
-												<VStack className="gap-3">
-													<HStack className="items-start justify-between gap-3">
-														<VStack className="flex-1 gap-1">
-															<Text
-																className={`${helperText} text-xs uppercase tracking-wide`}
-															>
-																CDI anual de referência
-															</Text>
-															<Heading
-																size="xl"
-																className="text-violet-600 dark:text-violet-300"
-															>
-																{activeCdiRate
-																	? `${formatBasisPointsAsPercentage(activeCdiRate.annualRateInBasisPoints)}% a.a.`
-																	: 'Não configurado'}
-															</Heading>
-														</VStack>
-														<Button
-															variant="link"
-															action="primary"
-															onPress={handleOpenCdiSettings}
-														>
-															<ButtonIcon as={SettingsIcon} size="sm" />
-															<ButtonText>Configurar</ButtonText>
-														</Button>
-													</HStack>
-													<Text className={`${helperText} text-xs leading-5`}>
-														{activeCdiRate
-															? `Vigente desde ${formatDateInput(activeCdiRate.effectiveFrom)} • ${ownCdiRateHistory.length} taxa${ownCdiRateHistory.length === 1 ? '' : 's'} no histórico.`
-															: 'Defina uma taxa de referência para ativar as projeções de renda fixa CDI.'}
-													</Text>
-												</VStack>
-											</Box>
 
-											{portfolioAnalytics.unconfiguredInvestmentIds.length >
-											0 ? (
-												<Box className={`${tintedCardClassName} px-4 py-3`}>
-															<HStack className="items-center justify-between gap-3">
-														<Text
-															className={`${bodyText} flex-1 text-sm leading-5`}
-														>
-															{portfolioAnalytics.unconfiguredInvestmentIds
-																.length === 1
-																? '1 investimento está sem taxa CDI vigente; a projeção usa o último valor confirmado.'
-																: `${portfolioAnalytics.unconfiguredInvestmentIds.length} investimentos estão sem taxa CDI vigente; as projeções usam o último valor confirmado.`}
-														</Text>
-														<Button
-															variant="link"
-															action="primary"
-															onPress={handleOpenCdiSettings}
-														>
-															<ButtonText>Resolver</ButtonText>
-														</Button>
-															</HStack>
-													</Box>
-											) : null}
 
 										<VStack space="lg">
 											<VStack space="lg">
@@ -884,7 +470,7 @@ setSyncInput('');
 															<Text
 																className={`${helperText} text-xs uppercase tracking-wide`}
 															>
-																Patrimônio estimado
+																Patrimônio registrado
 															</Text>
 															<Text className="mt-2 text-2xl font-bold text-violet-600 dark:text-violet-300">
 																{formatCurrencyInCents(
@@ -898,18 +484,16 @@ setSyncInput('');
 															<Text
 																className={`${helperText} text-xs uppercase tracking-wide`}
 															>
-																Rendimento acumulado
+																Resultado acumulado
 															</Text>
 															<Text
 																className={`mt-2 text-2xl font-bold ${
-																	portfolioAnalytics.totalGainInCents >= 0
+																	(portfolioAnalytics.totalGainInCents ?? 0) >= 0
 																		? 'text-emerald-600 dark:text-emerald-400'
 																		: 'text-rose-600 dark:text-rose-400'
 																}`}
 															>
-																{formatCurrencyInCents(
-																	portfolioAnalytics.totalGainInCents,
-																)}
+																{portfolioAnalytics.totalGainInCents === null ? '—' : formatCurrencyInCents(portfolioAnalytics.totalGainInCents)}
 															</Text>
 														</Box>
 														<Box
@@ -921,9 +505,7 @@ setSyncInput('');
 																Aplicado líquido
 															</Text>
 															<Text className="mt-2 text-2xl font-bold text-sky-600 dark:text-sky-300">
-																{formatCurrencyInCents(
-																	portfolioAnalytics.netAppliedInCents,
-																)}
+																{portfolioAnalytics.netAppliedInCents === null ? '—' : formatCurrencyInCents(portfolioAnalytics.netAppliedInCents)}
 															</Text>
 														</Box>
 														<Box
@@ -932,12 +514,10 @@ setSyncInput('');
 															<Text
 																className={`${helperText} text-xs uppercase tracking-wide`}
 															>
-																Próximo dia
+																Resultado no período
 															</Text>
 															<Text className="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-300">
-																{formatCurrencyInCents(
-																	portfolioAnalytics.dailyYieldInCents,
-																)}
+																{portfolioAnalytics.periodGainInCents === null ? '—' : formatCurrencyInCents(portfolioAnalytics.periodGainInCents)}
 															</Text>
 														</Box>
 													</View>
@@ -946,33 +526,36 @@ setSyncInput('');
 										<Text
 											className={`${webDashboardClassNames.sectionHeadingText} ${bodyText}`}
 										>
-															Rentabilidade por período
+															Evolução por período
 														</Text>
 														<Box className={`${notTintedCardClassName} p-1.5`}>
-															<Tabs
+														<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
+															<MantineTabs
 																value={performancePeriod}
-																onValueChange={handlePerformancePeriodChange}
+											onChange={value => {
+												if (value) handlePerformancePeriodChange(value);
+											}}
+																variant="pills"
+																radius="md"
+																color="yellow"
+																style={MANTINE_MOVEMENT_TABS_CSS_VARIABLES}
+																classNames={MANTINE_MOVEMENT_TABS_CLASS_NAMES}
+																styles={performancePeriodTabsStyles}
 															>
-																<TabsList>
-																	{performancePeriodOptions.map((option) => (
-																		<TabsTrigger
-																			key={option.value}
-																			value={option.value}
-																			className="flex-1 px-1"
-																		>
-																			<TabsTriggerText className="text-xs">
-																				{option.label}
-																			</TabsTriggerText>
-																		</TabsTrigger>
+																<MantineTabs.List grow aria-label="Período da evolução da carteira">
+																	{performancePeriodOptions.map(option => (
+																		<MantineTabs.Tab key={option.value} value={option.value}>
+																			{option.label}
+																		</MantineTabs.Tab>
 																	))}
-																	<TabsIndicator />
-																</TabsList>
-														</Tabs>
+																</MantineTabs.List>
+															</MantineTabs>
+														</MantineProvider>
 														</Box>
 												</VStack>
 											</VStack>
 
-							{investments.length > 0 ? (
+							{portfolioAnalytics.evolution.length > 0 ? (
 								<VStack className="gap-2">
 									<Text className={`${webDashboardClassNames.sectionHeadingText} ${bodyText}`}>
 										Evolução da carteira
@@ -980,6 +563,7 @@ setSyncInput('');
 									<View style={{ height: 292 }}>
 										<InvestmentEvolutionChart
 											data={portfolioAnalytics.evolution}
+												includeCapital={portfolioAnalytics.netAppliedInCents !== null}
 											isDarkMode={isDarkMode}
 											shouldHideValues={shouldHideValues}
 											dom={{
@@ -998,108 +582,53 @@ setSyncInput('');
 										</VStack>
 									)}
 
-									<Button
+									{submission.canWrite && <Button
 										className={`${submitButtonClassName}`}
 										onPress={handleNavigateToAdd}
 									>
 										<ButtonIcon as={AddIcon} size="sm" />
 										<ButtonText>Adicionar um novo investimento</ButtonText>
 										{isLoading && <ButtonSpinner />}
-									</Button>
+									</Button>}
 
-									{!loadError && !isLoading && <RetainedInvestments accounts={retainedInvestments} onChanged={loadData} />}
 									{loadError ? null : isInitialLoading ? (
 										<FinancialListSkeleton
 											skeletonBaseColor={skeletonBaseColor}
 											skeletonHighlightColor={skeletonHighlightColor}
 										/>
-									) : investments.length === 0 ? (
-										<Box
-											className={`${compactCardClassName} items-center px-5 py-6`}
-										>
-											<Text className={`text-center ${helperText}`}>
-												Você ainda não salvou nenhum investimento.
-											</Text>
-											<Button
-												variant="link"
-												action="primary"
-												onPress={handleNavigateToAdd}
-												className="mt-2"
-											>
-												<ButtonText>Registrar agora</ButtonText>
-											</Button>
-										</Box>
-									) : (
+									) : investments.length === 0 ? null : (
 										<VStack className="gap-2">
 											<View className={webDashboardClassNames.timeline}>
 												{investments.map((investment, index) => {
-													const performance =
-														portfolioAnalytics.itemsByInvestmentId[
-															investment.id
-														];
-													const simulatedValueInCents =
-														performance?.projectedValueInCents ??
-														resolveBaseValueInCents(investment);
-													const dailyYieldInCents =
-														performance?.dailyYieldInCents ?? 0;
-													const bankInfo = banksMap[investment.bankId];
-													const lastSyncLabel = getInvestmentManualSyncLabel(
-														investment,
-														formatCurrencyBRL,
-									portfolioActivity.syncs,
-													);
-													const summaryText = getInvestmentSummaryText(
-														investment,
-														performance,
-														formatCurrencyBRL,
-													);
-													const isExpanded = expandedInvestmentIds.includes(
+													const performance = portfolioAnalytics.results[investment.id];
+											const position = investment.position;
+											const bankInfo = investment.bankId ? banksMap[investment.bankId] : undefined;
+											const lastSyncLabel = `${formatCurrencyInCents(position.currentValueInCents)} em ${position.date.split('-').reverse().join('/')}`;
+											const summaryText = investment.legacy ? 'Posição legada com histórico parcial. O resumo exibe o patrimônio confirmado.'
+												: 'Posição acompanhada pelos valores do extrato e pelas movimentações registradas.';
+											const isExpanded = expandedInvestmentIds.includes(
 														investment.id,
 													);
 													const badgeLabel = getInvestmentBadgeLabel(
 														investment.name,
 													);
-													const primaryInvestmentActions = [
-														{
-															key: 'deposit',
-															label: 'Aportar',
-															icon: AddIcon,
-															onPress: () => handleOpenDepositModal(investment),
-														},
-														{
-															key: 'withdrawal',
-															label: 'Resgatar',
-															icon: ArrowDownIcon,
-															onPress: () =>
-																handleOpenWithdrawalModal(investment),
-														},
-														{
-															key: 'sync',
-															label: 'Sincronizar',
-															icon: RepeatIcon,
-															onPress: () =>
-																handleOpenManualSyncModal(investment),
-														},
-													];
-													const secondaryInvestmentActions = [
-														{
-															key: 'edit',
-															label: 'Editar',
-															icon: EditIcon,
-															onPress: () => handleOpenEditModal(investment),
-														},
-														{
-															key: 'delete',
-															label: 'Excluir',
-															icon: TrashIcon,
-															onPress: () => handleRequestDelete(investment),
-														},
-													];
-													const investmentActions = [
-														...primaryInvestmentActions,
-														...secondaryInvestmentActions,
-													];
-													const bankAccentColor =
+													const canManage = submission.canWrite && submission.accounts.scope?.uid === investment.ownerId;
+											const primaryInvestmentActions = canManage && !investment.archived ? [
+												{ key: 'deposit', label: 'Aportar', icon: AddIcon, onPress: () => actions.open('deposit', investment) },
+												{ key: 'redemption', label: 'Resgatar', icon: ArrowDownIcon, onPress: () => actions.open('redemption', investment) },
+												{ key: 'valuation', label: 'Atualizar saldo', icon: RepeatIcon, onPress: () => actions.open('valuation', investment) },
+											] : [];
+											const secondaryInvestmentActions = !canManage ? [] : investment.archived
+												? [{ key: 'restore', label: 'Restaurar', icon: RepeatIcon, onPress: () => actions.open('restore', investment) }]
+												: [
+													{ key: 'distribution', label: 'Proventos', icon: ArrowDownIcon, onPress: () => actions.open('distribution', investment) },
+													{ key: 'edit', label: 'Editar', icon: EditIcon, onPress: () => actions.open('edit', investment) },
+													...(position.currentValueInCents === 0 ? [
+														{ key: 'archive', label: 'Arquivar', icon: TrashIcon, onPress: () => actions.open('archive', investment) },
+													] : []),
+												];
+											const investmentActions = [...primaryInvestmentActions, ...secondaryInvestmentActions];
+											const bankAccentColor =
 														typeof bankInfo?.colorHex === 'string' &&
 														bankInfo.colorHex.trim().length > 0
 															? bankInfo.colorHex
@@ -1199,8 +728,7 @@ setSyncInput('');
 																isTruncated
 																className={`${webDashboardClassNames.movementSubtitle} ${helperText}`}
 																				>
-																					{bankInfo?.name ??
-																						'Banco não informado'}
+																					{bankInfo?.name ?? 'Banco vinculado'}{investment.archived ? ' · Arquivado' : ''}
 																				</Text>
 																			</View>
 																		</HStack>
@@ -1209,13 +737,7 @@ setSyncInput('');
 																<Text
 																					className={`${webDashboardClassNames.amount} text-lumus-income-light dark:text-lumus-income-dark`}
 																				>
-																					{formatCurrencyBRL(
-																						convertCentsToBRL(
-																							resolveBaseValueInCents(
-																								investment,
-																							),
-																						),
-																					)}
+																					{formatCurrencyInCents(position.currentValueInCents)}
 																				</Text>
 																				<HStack className="mt-1 items-center gap-1">
 																					<Icon
@@ -1228,7 +750,7 @@ setSyncInput('');
 																					>
 																						{
 																							redemptionTermLabels[
-																								investment.redemptionTerm
+																								position.redemptionTerm
 																							]
 																			}
 																	</Text>
@@ -1336,59 +858,16 @@ setSyncInput('');
 
 															<View className={webDashboardClassNames.detailGrid}>
 																						{[
-																							{
-																								label: 'Valor inicial',
-																								value: formatCurrencyBRL(
-																									convertCentsToBRL(
-																										investment.initialValueInCents,
-																									),
-																								),
-																							},
-																							{
-																								label: 'Patrimônio estimado',
-																								value: formatCurrencyBRL(
-																									convertCentsToBRL(
-																										simulatedValueInCents,
-																									),
-																								),
-																							},
-																							{
-																								label: 'Próximo dia',
-																								value: formatCurrencyBRL(
-																									convertCentsToBRL(
-																										dailyYieldInCents,
-																									),
-																								),
-																							},
-																							{
-																								label: 'Produto',
-																								value:
-																									investmentAssetTypeLabels[
-																										investment.assetType
-																									],
-																							},
-																							{
-																								label: 'Percentual CDI',
-																								value:
-																									investment.valuationMethod ===
-																									'cdi'
-																										? `${formatBasisPointsAsPercentage(investment.cdiPercentageInBasisPoints)}%`
-																										: 'Atualização manual',
-																							},
-																							{
-																								label: 'Banco',
-																								value:
-																									bankInfo?.name ??
-																									'Banco não informado',
-																							},
-																							{
-																								label: 'Liquidez',
-																								value:
-																									redemptionTermLabels[
-																										investment.redemptionTerm
-																									],
-																							},
-																						].map((item) => (
+										{ label: 'Valor inicial', value: formatCurrencyInCents(position.initialValueInCents) },
+										{ label: 'Total aplicado', value: investment.legacy ? '—' : formatCurrencyInCents(position.contributionsCents) },
+										{ label: 'Total recebido', value: investment.legacy ? '—' : formatCurrencyInCents(position.redemptionsCents) },
+										{ label: 'Resultado acumulado', value: performance?.gain == null ? '—' : formatCurrencyInCents(performance.gain) },
+										{ label: 'Produto', value: investmentAssetTypeLabels[position.assetType] },
+										...(position.cdiPercentageInBasisPoints ? [{
+											label: 'CDI contratado', value: `${formatBasisPointsAsPercentage(position.cdiPercentageInBasisPoints)}%`,
+										}] : []),
+										{ label: 'Liquidez', value: redemptionTermLabels[position.redemptionTerm] },
+									].map((item) => (
 																	<View
 																		key={`${investment.id}-${item.label}`}
 																		className={webDashboardClassNames.detailItem}
@@ -1405,27 +884,27 @@ setSyncInput('');
 
 															<View className={webDashboardClassNames.detailSection}>
 																<Text className={webDashboardClassNames.detailLabel}>
-																							Sincronização manual
+																							Saldo registrado
 																						</Text>
 																<Text className={webDashboardClassNames.detailText}>
 																							{lastSyncLabel}
 																						</Text>
-																						{undefined}
-																<Text className={webDashboardClassNames.detailHelper}>
-																							Cadastrado em{' '}
-																							{formatDateToBR(
-																								investment.createdAtISO,
-																							)}
-																						</Text>
+
+
 																					</View>
 
-															{investment.description ? (
+															 {!investment.archived && position.cdiPercentageInBasisPoints > 0 && position.currentValueInCents > 0 &&
+															<InvestmentCdiEstimate key={position.revision} position={position} formatMoney={formatCurrencyInCents}
+																loadHistory={signal => holdings.loadPositionHistory(investment.id, signal)} detailClassName={webDashboardClassNames.detailText} />}
+														<InvestmentActivity events={performance?.history ?? []} formatMoney={formatCurrencyInCents}
+															labelClassName={webDashboardClassNames.detailLabel} detailClassName={webDashboardClassNames.detailText} />
+														{position.description ? (
 																<View className={webDashboardClassNames.detailSection}>
 																	<Text className={webDashboardClassNames.detailLabel}>
 																								Descrição
 																							</Text>
 																	<Text className={webDashboardClassNames.detailText}>
-																								{investment.description}
+																								{position.description}
 																							</Text>
 																						</View>
 																					) : null}
@@ -1477,133 +956,15 @@ setSyncInput('');
 				>
 					<Navigator defaultValue={1} onHardwareBack={handleBackToHome} />
 				</View>
+				<InvestmentOperationModal model={actions} formatMoney={formatCurrencyInCents} classes={{
+					modal: modalContentClassName, input: fieldContainerClassName, inputText: inputField,
+					submit: submitButtonClassName, cancel: submitButtonCancelClassName,
+				}} />
+				{actions.action === 'edit' && (
 				<Modal
 					size="md"
-					isOpen={isCdiSettingsOpen}
-					onClose={handleCloseCdiSettings}
-				>
-					<ModalBackdrop />
-					<KeyboardAvoidingView className="min-h-0 max-h-full w-full shrink items-center"
-						behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-						keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}
-					>
-						<ModalContent className={modalContentClassName}>
-							<ModalHeader>
-								<ModalTitle>Taxa CDI anual</ModalTitle>
-								<ModalCloseButton onPress={handleCloseCdiSettings} />
-							</ModalHeader>
-							<ModalBody>
-								{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-								{null}
-								<ScrollView
-									keyboardShouldPersistTaps="handled"
-									keyboardDismissMode="on-drag"
-									contentContainerStyle={{ paddingBottom: 20 }}
-								>
-									<VStack className="gap-2">
-										<Text className={`${bodyText} text-sm leading-5`}>
-											Cadastre a taxa anual de referência e sua data de
-											vigência. A carteira aplica cada alteração somente a
-											partir da data informada, sem criar transações.
-										</Text>
-										{renderStandardizedInput({
-											label: 'CDI anual (%)',
-											value: cdiRateInput,
-											onChangeText: (text) =>
-												setCdiRateInput(sanitizeNumberInput(text)),
-											placeholder: 'Ex: 13,75',
-											keyboardType: 'decimal-pad',
-											isDisabled: true,
-										})}
-										<VStack className="mb-2 gap-1">
-											<Text className={`${bodyText} ml-1 text-sm`}>
-												Vigência da taxa
-											</Text>
-											<DatePickerField
-												accessibilityLabel="Selecionar início de vigência da taxa CDI"
-												value={cdiEffectiveDate}
-												onChange={setCdiEffectiveDate}
-												triggerClassName={fieldContainerClassName}
-												inputClassName={inputField}
-												isDisabled={true}
-											/>
-										</VStack>
-
-										<VStack className="mt-2 gap-2">
-											<Text className={`${bodyText} text-sm font-semibold`}>
-												Histórico salvo
-											</Text>
-											{ownCdiRateHistory.length === 0 ? (
-												<Box className={`${tintedCardClassName} px-3 py-3`}>
-													<Text className={`${helperText} text-xs leading-5`}>
-														Nenhuma taxa foi cadastrada ainda. Enquanto não
-														houver uma taxa vigente, a projeção conserva o valor
-														sincronizado.
-													</Text>
-												</Box>
-											) : (
-												ownCdiRateHistory.slice(0, 6).map((rate) => (
-													<HStack
-														key={rate.id}
-														className={`${notTintedCardClassName} items-center justify-between px-3 py-3`}
-													>
-														<VStack className="gap-1">
-															<Text
-																className={`${bodyText} text-sm font-semibold`}
-															>
-																{formatBasisPointsAsPercentage(
-																	rate.annualRateInBasisPoints,
-																)}
-																% a.a.
-															</Text>
-															<Text className={`${helperText} text-xs`}>
-																Vigente desde{' '}
-																{formatDateInput(rate.effectiveFrom)}
-															</Text>
-														</VStack>
-														{activeCdiRate?.id === rate.id ? (
-															<Text className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-																Atual
-															</Text>
-														) : null}
-													</HStack>
-												))
-											)}
-										</VStack>
-									</VStack>
-								</ScrollView>
-							</ModalBody>
-							<ModalFooter className="gap-3">
-								<Button
-									variant="outline"
-									onPress={handleCloseCdiSettings}
-									isDisabled={isSavingCdiRate}
-									className={submitButtonCancelClassName}
-								>
-									<ButtonText>Cancelar</ButtonText>
-								</Button>
-								<Button
-									onPress={handleSaveCdiRate}
-									isDisabled={isSavingCdiRate}
-									className={submitButtonClassName}
-								>
-									{isSavingCdiRate ? (
-										<>
-											<ButtonSpinner color="white" />
-											<ButtonText>Salvando</ButtonText>
-										</>
-									) : (
-										<ButtonText>Salvar taxa</ButtonText>
-									)}
-								</Button>
-							</ModalFooter>
-						</ModalContent>
-					</KeyboardAvoidingView>
-				</Modal>
-				<Modal
-					size="md"
-					isOpen={Boolean(editingInvestment)}
-					onClose={closeEditModal}
+					isOpen={actions.action === 'edit'}
+					onClose={actions.close}
 				>
 					<ModalBackdrop />
 					<KeyboardAvoidingView className="min-h-0 max-h-full w-full shrink items-center"
@@ -1613,57 +974,56 @@ setSyncInput('');
 						<ModalContent className={modalContentClassName}>
 							<ModalHeader>
 								<ModalTitle>Editar investimento</ModalTitle>
-								<ModalCloseButton onPress={closeEditModal} />
+								<ModalCloseButton onPress={actions.close} />
 							</ModalHeader>
 							<ModalBody>
-								{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-								{null}
+								{submission.error ? <Text className={LUMUS_CLASS_NAMES.errorText} accessibilityRole="alert">{submission.error}</Text> : null}
+
 								<ScrollView
 									keyboardShouldPersistTaps="handled"
 									keyboardDismissMode="on-drag"
 									contentContainerStyle={{ paddingBottom: 24 }}
 								>
 									<Text className={`${bodyText} mb-4 text-sm`}>
-										Ajuste nome, valor base, CDI e banco do investimento.
+										Edite os dados do investimento.
 									</Text>
 									<VStack>
 										{renderStandardizedInput({
 											label: 'Nome do investimento',
-											value: editName,
-											onChangeText: setEditName,
+											value: actions.details?.name ?? '',
+											maxLength: 100,
+											onChangeText: name => { if (actions.details) actions.setDetails({ ...actions.details, name }); },
 											placeholder: 'Digite o nome do investimento',
 											keyboardType: 'default',
 											autoCapitalize: 'sentences',
 											returnKeyType: 'next',
-											isDisabled: true,
+											isDisabled: submission.pending,
 										})}
-										{renderStandardizedInput({
-											label: 'Valor inicial',
-											value: editInitialInput,
-											onChangeText: handleEditInitialInputChange,
-											placeholder: 'Digite o valor inicial',
-											keyboardType: 'numeric',
-											returnKeyType: 'next',
-											isDisabled: true,
-										})}
-										{renderStandardizedInput({
-											label: 'CDI (%)',
-											value: editCdiInput,
+
+										<VStack className="mb-4">
+												<Text className={LUMUS_FORM_CLASS_NAMES.label}>Tipo de investimento</Text>
+												<WebSelectField options={investmentAssetOptions} value={actions.details?.assetType ?? ''}
+													onChange={assetType => { if (actions.details) actions.setDetails({ ...actions.details, assetType: assetType as InvestmentAssetType }); }}
+													isDisabled={submission.pending} accessibilityLabel="Tipo de investimento" />
+											</VStack>
+{actions.details?.assetType === 'fixed_income' ? renderStandardizedInput({
+											label: 'CDI contratado (%) · opcional',
+											value: actions.cdi,
 											onChangeText: (text) =>
-												setEditCdiInput(sanitizeNumberInput(text)),
+												actions.setCdi(text.replace(/[^\d.,]/g, '')),
 											placeholder: 'Digite o percentual do CDI',
 											keyboardType: 'decimal-pad',
-											isDisabled: true,
-										})}
+											isDisabled: submission.pending,
+										}) : null}
 										<VStack className="mb-4">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Prazo de resgate
 											</Text>
 											<WebSelectField
 												options={redemptionOptions}
-												value={editTerm}
-												onChange={value => setEditTerm(value as RedemptionTerm)}
-												isDisabled
+												value={actions.details?.redemptionTerm ?? 'anytime'}
+												onChange={value => actions.details && actions.setDetails({ ...actions.details, redemptionTerm: value as RedemptionTerm })}
+												isDisabled={submission.pending}
 												accessibilityLabel="Prazo de resgate"
 											/>
 										</VStack>
@@ -1672,27 +1032,32 @@ setSyncInput('');
 												Banco
 											</Text>
 											<WebSelectField
-												options={bankOptions.length > 0
-													? bankOptions.map(bank => ({ value: bank.id, label: bank.name }))
+												options={bankOptions.banks.length > 0
+													? bankOptions.banks.map(bank => ({ value: bank.id, label: bank.name }))
 													: [{ value: 'no-bank', label: 'Nenhum banco disponível', disabled: true }]}
-												value={editBankId ?? ''}
-												onChange={value => setEditBankId(value)}
+												value={actions.bankId ?? ''}
+												onChange={value => actions.setBankId(value)}
 												placeholder="Selecione o banco"
-												isDisabled
+												isDisabled={submission.pending}
 												accessibilityLabel="Banco"
 											/>
 										</VStack>
-										<VStack className="mb-1">
+										 {bankOptions.hasMore && <Button variant="link" onPress={() => void bankOptions.loadMore()}>
+												<ButtonText>Carregar mais bancos</ButtonText>
+											</Button>}
+											<VStack className="mb-1">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Descrição
 											</Text>
 											<Textarea
 												className={textareaContainerClassName}
-												isDisabled={true}
+												isDisabled={submission.pending}
 											>
 												<TextareaInput
-													value={editDescription}
-													onChangeText={setEditDescription}
+													value={actions.details?.description ?? ''}
+												maxLength={500}
+												accessibilityLabel="Descrição"
+													onChangeText={description => { if (actions.details) actions.setDetails({ ...actions.details, description }); }}
 													placeholder="Adicione um contexto para este investimento"
 													className={inputField}
 												/>
@@ -1704,18 +1069,18 @@ setSyncInput('');
 							<ModalFooter className="gap-3">
 								<Button
 									variant="outline"
-									onPress={closeEditModal}
-									isDisabled={isSavingEdit}
+									onPress={actions.close}
+									isDisabled={submission.pending}
 									className={submitButtonCancelClassName}
 								>
 									<ButtonText>Cancelar</ButtonText>
 								</Button>
 								<Button
-									onPress={handleSubmitEdit}
-									isDisabled={isSavingEdit}
+									onPress={actions.confirm}
+									isDisabled={submission.pending}
 									className={submitButtonClassName}
 								>
-									{isSavingEdit ? (
+									{submission.pending ? (
 										<>
 											<ButtonSpinner color="white" />
 											<ButtonText>Salvando</ButtonText>
@@ -1728,436 +1093,9 @@ setSyncInput('');
 						</ModalContent>
 					</KeyboardAvoidingView>
 				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentForDepositSync)}
-					onClose={handleCloseDepositSyncModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>Sincronização</ModalTitle>
-							<ModalCloseButton onPress={handleCloseDepositSyncModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Text className={`${bodyText} mb-4 text-sm`}>
-								Confirme o valor disponível na data informada em{' '}
-								<Text className="font-semibold">
-									{investmentForDepositSync?.name ?? 'seu investimento'}
-								</Text>
-								.
-							</Text>
-							{renderStandardizedInput({
-								label: 'Valor disponível na data informada',
-								value: depositSyncInput,
-								onChangeText: handleDepositSyncInputChange,
-								keyboardType: 'numeric',
-								placeholder: 'Ex: 1.000,00',
-								isDisabled: true,
-							})}
-							<VStack className="mb-4">
-								<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
-									Data da sincronização
-								</Text>
-								<DatePickerField
-									accessibilityLabel="Selecionar data da sincronização do aporte"
-									value={depositSyncDate}
-									onChange={setDepositSyncDate}
-									triggerClassName={fieldContainerClassName}
-									inputClassName={inputField}
-									placeholder="Selecione a data da sincronização"
-									isDisabled={true}
-								/>
-							</VStack>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseDepositSyncModal}
-								isDisabled={isSavingDepositSync}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								onPress={handleConfirmDepositSync}
-								isDisabled={isSavingDepositSync}
-								className={submitButtonClassName}
-							>
-								{isSavingDepositSync ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>Sincronizando</ButtonText>
-									</>
-								) : (
-									<ButtonText>Sincronizar e continuar</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentForDeposit)}
-					onClose={handleCloseDepositModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>Adicionar ao investimento</ModalTitle>
-							<ModalCloseButton onPress={handleCloseDepositModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Box className={`${notTintedCardClassName} mb-4 px-4 py-4`}>
-								<VStack className="gap-1">
-									<Text
-										className={`${helperText} text-xs uppercase tracking-wide`}
-									>
-										Valor base
-									</Text>
-									<Text className="text-lg font-semibold">
-										{syncedDepositDisplayValue}
-									</Text>
-								</VStack>
-							</Box>
-							<Text className={`${bodyText} mb-4 text-sm`}>
-								Informe o valor que deseja acrescentar em{' '}
-								<Text className="font-semibold">
-									{investmentForDeposit?.name ?? 'seu investimento'}
-								</Text>
-								.
-							</Text>
-							{renderStandardizedInput({
-								label: 'Valor do aporte',
-								value: depositInput,
-								onChangeText: handleDepositInputChange,
-								keyboardType: 'numeric',
-								placeholder: 'Ex: 500,00',
-								isDisabled: true,
-							})}
-							<VStack className="mb-4">
-								<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
-									Data do aporte
-								</Text>
-								<DatePickerField
-									accessibilityLabel="Selecionar data do aporte"
-									value={depositDate}
-									onChange={setDepositDate}
-									triggerClassName={fieldContainerClassName}
-									inputClassName={inputField}
-									placeholder="Selecione a data do aporte"
-									isDisabled={true}
-								/>
-							</VStack>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseDepositModal}
-								isDisabled={isSavingDeposit}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								onPress={handleConfirmDeposit}
-								isDisabled={isSavingDeposit}
-								className={submitButtonClassName}
-							>
-								{isSavingDeposit ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>Adicionando</ButtonText>
-									</>
-								) : (
-									<ButtonText>Adicionar valor</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentForWithdrawalSync)}
-					onClose={handleCloseWithdrawalSyncModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>Sincronizar antes de resgatar</ModalTitle>
-							<ModalCloseButton onPress={handleCloseWithdrawalSyncModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Text className={`${bodyText} mb-4 text-sm`}>
-								Confirme o valor disponível na data informada em{' '}
-								<Text className="font-semibold">
-									{investmentForWithdrawalSync?.name ?? 'seu investimento'}
-								</Text>
-								.
-							</Text>
-							{renderStandardizedInput({
-								label: 'Valor disponível na data informada',
-								value: withdrawSyncInput,
-								onChangeText: handleWithdrawSyncInputChange,
-								keyboardType: 'numeric',
-								placeholder: 'Ex: 1.000,00',
-								isDisabled: true,
-							})}
-							<VStack className="mb-4">
-								<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
-									Data da sincronização
-								</Text>
-								<DatePickerField
-									accessibilityLabel="Selecionar data da sincronização do resgate"
-									value={withdrawSyncDate}
-									onChange={setWithdrawSyncDate}
-									triggerClassName={fieldContainerClassName}
-									inputClassName={inputField}
-									placeholder="Selecione a data da sincronização"
-									isDisabled={true}
-								/>
-							</VStack>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseWithdrawalSyncModal}
-								isDisabled={isSavingWithdrawalSync}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								onPress={handleConfirmWithdrawalSync}
-								isDisabled={isSavingWithdrawalSync}
-								className={submitButtonClassName}
-							>
-								{isSavingWithdrawalSync ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>Sincronizando</ButtonText>
-									</>
-								) : (
-									<ButtonText>Sincronizar e continuar</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentForWithdrawal)}
-					onClose={handleCloseWithdrawalModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>Resgatar investimento</ModalTitle>
-							<ModalCloseButton onPress={handleCloseWithdrawalModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Box className={`${tintedCardClassName} mb-4 px-4 py-4`}>
-								<VStack className="gap-1">
-									<Text
-										className={`${helperText} text-xs uppercase tracking-wide`}
-									>
-										Valor base
-									</Text>
-									<Text className="text-lg font-semibold">
-										{syncedWithdrawalDisplayValue}
-									</Text>
-								</VStack>
-							</Box>
-							<Text className={`${bodyText} mb-4 text-sm`}>
-								Quanto você deseja resgatar de{' '}
-								<Text className="font-semibold">
-									{investmentForWithdrawal?.name ?? 'seu investimento'}
-								</Text>
-								?
-							</Text>
-							{renderStandardizedInput({
-								label: 'Valor do resgate',
-								value: withdrawInput,
-								onChangeText: handleWithdrawInputChange,
-								keyboardType: 'numeric',
-								placeholder: 'Ex: 250,00',
-								isDisabled: true,
-							})}
-							<VStack className="mb-4">
-								<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
-									Data do resgate
-								</Text>
-								<DatePickerField
-									accessibilityLabel="Selecionar data do resgate"
-									value={withdrawalDate}
-									onChange={setWithdrawalDate}
-									triggerClassName={fieldContainerClassName}
-									inputClassName={inputField}
-									placeholder="Selecione a data do resgate"
-									isDisabled={true}
-								/>
-							</VStack>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseWithdrawalModal}
-								isDisabled={isSavingWithdrawal}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								onPress={handleConfirmWithdrawal}
-								isDisabled={isSavingWithdrawal}
-								className={submitButtonClassName}
-							>
-								{isSavingWithdrawal ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>Resgatando</ButtonText>
-									</>
-								) : (
-									<ButtonText>Confirmar resgate</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentForSync)}
-					onClose={handleCloseManualSyncModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>Sincronizar valor real</ModalTitle>
-							<ModalCloseButton onPress={handleCloseManualSyncModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Text className={`${bodyText} mb-4 text-sm`}>
-								Informe o valor disponível na data informada em{' '}
-								<Text className="font-semibold">
-									{investmentForSync?.name ?? 'seu investimento'}
-								</Text>
-								.
-							</Text>
-							{renderStandardizedInput({
-								label: 'Valor disponível na data informada',
-								value: syncInput,
-								onChangeText: handleManualSyncInputChange,
-								keyboardType: 'numeric',
-								placeholder: 'Ex: 1.250,45',
-								isDisabled: true,
-							})}
-							<VStack className="mb-4">
-								<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
-									Data da sincronização
-								</Text>
-								<DatePickerField
-									accessibilityLabel="Selecionar data da sincronização manual"
-									value={syncDate}
-									onChange={setSyncDate}
-									triggerClassName={fieldContainerClassName}
-									inputClassName={inputField}
-									placeholder="Selecione a data da sincronização"
-									isDisabled={true}
-								/>
-							</VStack>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseManualSyncModal}
-								isDisabled={isSavingSync}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								onPress={handleConfirmManualSync}
-								isDisabled={isSavingSync}
-								className={submitButtonClassName}
-							>
-								{isSavingSync ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>Sincronizando</ButtonText>
-									</>
-								) : (
-									<ButtonText>Salvar valor</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
-
-				<Modal
-					size="md"
-					isOpen={Boolean(investmentPendingDeletion)}
-					onClose={handleCloseDeleteModal}
-				>
-					<ModalBackdrop />
-					<ModalContent className={modalContentClassName}>
-						<ModalHeader>
-							<ModalTitle>{'Excluir investimento'}</ModalTitle>
-							<ModalCloseButton onPress={handleCloseDeleteModal} />
-						</ModalHeader>
-						<ModalBody>
-							{actionError ? <Text className="text-error-600 dark:text-error-400" accessibilityRole="alert">{actionError}</Text> : null}
-							{null}
-							<Text className={`${bodyText} text-sm`}>
-								Tem certeza de que deseja remover{' '}
-								<Text className="font-semibold">
-									{investmentPendingDeletion?.name ?? 'este investimento'}
-								</Text>
-								? {'Essa ação não pode ser desfeita.'}
-							</Text>
-						</ModalBody>
-						<ModalFooter className="gap-3">
-							<Button
-								variant="outline"
-								onPress={handleCloseDeleteModal}
-								isDisabled={isDeleting}
-								className={submitButtonCancelClassName}
-							>
-								<ButtonText>Cancelar</ButtonText>
-							</Button>
-							<Button
-								variant="solid"
-								action="negative"
-								onPress={handleConfirmDelete}
-								isDisabled={isDeleting}
-								className={submitButtonClassName}
-							>
-								{isDeleting ? (
-									<>
-										<ButtonSpinner color="white" />
-										<ButtonText>{'Excluindo'}</ButtonText>
-									</>
-								) : (
-									<ButtonText>{'Excluir'}</ButtonText>
-								)}
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
+				)}
+				{submission.reference && <MovementReferenceDialog accountName={submission.reference.accountName}
+					referenceAt={submission.reference.referenceAt} onChoice={submission.chooseReference} />}
 			</View>
 		</SafeAreaView>
 	);
