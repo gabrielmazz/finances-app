@@ -1,5 +1,5 @@
 rules_version = '2';
-// Candidata canônica do MVP 1.6. Homologação isolada antes do corte.
+// Published financial links rules with owner-validated personal balance adjustments.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() { return request.auth != null; }
@@ -256,7 +256,7 @@ service cloud.firestore {
             || (data.date < timestamp.date(2020,1,1) && data.date == (data.occurredAt - duration.value(2,'h')).date())));
     }
     function validMovement(data,key) {
-      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','operation','transferId','isFromMandatory','recurringTemplateId','installmentCount'])
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','operation','transferId','isFromMandatory','recurringTemplateId','installmentCount','adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents'])
         && data.keys().hasAll(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','date','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt'])
         && data.schemaVersion == 1 && data.scopeKind in ['personal','group'] && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.type in ['gain','expense'] && validAmount(data.amountCents) && data.amountCents > 0
@@ -267,9 +267,23 @@ service cloud.firestore {
         && data.paymentFormats is list && data.paymentFormats.size() <= 1 && data.paymentFormats.hasOnly(['Variable','External'])
         && (data.type != 'expense' || data.paymentFormats.size() == 0)
         && data.status in ['posted','cancelled'] && data.revision is int && data.revision >= 0 && data.revision <= 1000000000
+        && (data.get('operation','') == 'balance-adjustment'
+          ? data.keys().hasAll(['adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents'])
+          : !data.keys().hasAny(['adjustmentPreviousBalanceCents','adjustmentTargetBalanceCents']))
         && (data.keys().hasAny(['operation']) ? !data.keys().hasAny(['categoryId','categorySource','isFromMandatory','recurringTemplateId','installmentCount']) && data.paymentFormats.size() == 0 && data.date == data.date.date()
           : !data.keys().hasAny(['transferId']) && (!data.keys().hasAny(['isFromMandatory']) || data.isFromMandatory == true) && data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() <= 1500
             && !data.categoryId.matches('.*/.*') && data.categorySource == 'new');
+    }
+    function validBalanceAdjustment(data,key,id) {
+      let previous = data.adjustmentPreviousBalanceCents;
+      let target = data.adjustmentTargetBalanceCents;
+      return data.scopeKind == 'personal' && data.scopeId == request.auth.uid
+        && id.matches('^[A-Za-z0-9]{20}$') && data.operation == 'balance-adjustment'
+        && previous is int && target is int && validAmount(previous) && validAmount(target)
+        && previous != target && !data.keys().hasAny(['transferId'])
+        && (target > previous ? data.type == 'gain' && data.amountCents == target - previous
+          : data.type == 'expense' && data.amountCents == previous - target)
+        && (target >= 0 || data.explanation.size() >= 3);
     }
     function validTransferPair(data,key,id,outgoing,creating) {
       let counterpartId = outgoing ? data.transferId + '-credit' : data.transferId;
@@ -289,6 +303,7 @@ service cloud.firestore {
         && (data.keys().hasAny(['recurringTemplateId','installmentCount'])
           ? linkedMandatoryMovement(data,key,id) : id.matches('^[A-Za-z0-9]{20}$'))
         : data.operation == 'cash-withdrawal' ? id.matches('^[A-Za-z0-9]{20}$') && data.type == 'expense' && !data.keys().hasAny(['transferId'])
+        : data.operation == 'balance-adjustment' ? validBalanceAdjustment(data,key,id)
         : data.operation in ['transfer-in','transfer-out'] && validTransferPair(data,key,id,data.operation == 'transfer-out',true);
     }
     function categoryMatchesMovement(category,data) {
@@ -346,8 +361,16 @@ service cloud.firestore {
         && (existing ? after.revision == before.revision + 1 : after.revision == 0)
         && (postsEffect || removesEffect)
         && (after.get('operation','') == '' ||
+          after.get('operation','') == 'balance-adjustment' ||
           (after.status == 'posted' ? newEffect >= 0 : oldEffect <= 0) ||
           request.resource.data.balanceCents >= 0)
+        && (after.get('operation','') != 'balance-adjustment' ||
+          (after.status == 'posted'
+            ? after.adjustmentPreviousBalanceCents == resource.data.get('balanceCents',resource.data.initialBalanceCents)
+              && after.adjustmentTargetBalanceCents == request.resource.data.balanceCents
+            : existing && before.operation == 'balance-adjustment'
+              && before.adjustmentTargetBalanceCents == resource.data.get('balanceCents',resource.data.initialBalanceCents)
+              && before.adjustmentPreviousBalanceCents == request.resource.data.balanceCents))
         && request.resource.data.balanceRevision == resource.data.get('balanceRevision',0) + 1
         && request.resource.data.balanceCents == resource.data.get('balanceCents',resource.data.initialBalanceCents) + newEffect - oldEffect;
     }
@@ -392,6 +415,7 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
         && (resource.data.operation == 'cash-withdrawal' ||
+          (resource.data.operation == 'balance-adjustment' && resource.data.scopeKind == 'personal' && resource.data.scopeId == request.auth.uid) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
         && validMovementAccountDate(key,resource.data) && accountChangedForMovement(key,resource.data.accountId,id);
