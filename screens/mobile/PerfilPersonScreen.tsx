@@ -1,4 +1,5 @@
 import LinkedFinancialContexts from '@/components/uiverse/users/linked-financial-contexts';
+import SelfAccountPermissions from '@/components/uiverse/users/self-account-permissions';
 import Wallpaper from '@/assets/Background/wallpaper01.png';
 import ProfileIllustration from '@/assets/UnDraw/perfilPersonScreen.svg';
 import Navigator from '@/components/mobile/navigation/navigator.native';
@@ -136,7 +137,10 @@ export default function PerfilPersonScreen() {
 										</View>
 
 									</View>
-									<View className={cn(ui.card, 'gap-3 p-4')}>
+										<View className={cn(ui.card, 'gap-3 p-4')}>
+											<SelfAccountPermissions />
+										</View>
+										<View className={cn(ui.card, 'gap-3 p-4')}>
 										<Heading size="lg" className={ui.heading}>Contas vinculadas</Heading>
 										<LinkedFinancialContexts />
 										<Text nativeID="profile-id-label" className={form.inlineLabel}>Seu ID</Text>

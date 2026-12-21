@@ -1,4 +1,5 @@
 import LinkedFinancialContexts from '@/components/uiverse/users/linked-financial-contexts';
+import SelfAccountPermissions from '@/components/uiverse/users/self-account-permissions';
 import Wallpaper from '@/assets/Background/wallpaper01.png';
 import ProfileIllustration from '@/assets/UnDraw/perfilPersonScreen.svg';
 import { HStack } from '@/components/ui/hstack';
@@ -143,6 +144,9 @@ export default function PerfilPersonScreen() {
 									</div>
 								</div>
 
+							</section>
+							<section aria-label="Permissões da conta principal" className={cn(ui.card, 'w-full min-w-0 p-5')}>
+								<SelfAccountPermissions />
 							</section>
 							<section aria-labelledby="profile-sharing-heading" className={cn(ui.card, 'w-full min-w-0 p-5')}>
 								<h2 id="profile-sharing-heading" className={cn(ui.heading, 'text-lg font-bold')}>Contas vinculadas</h2>

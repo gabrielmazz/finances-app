@@ -142,6 +142,14 @@ service cloud.firestore {
       return pair != null && activeRelationship(pair.data, owner)
         && permission in pair.data.get(permissionField(owner, request.auth.uid), []);
     }
+    function hasSelfPermission(permission) {
+      let settings = get(/databases/$(database)/documents/financialUserSelfPermissions/$(request.auth.uid));
+      return settings != null && settings.data.keys().hasOnly(['permissions', 'updatedAt'])
+        && settings.data.permissions is list
+        && settings.data.permissions.size() == 1
+        && settings.data.permissions.hasOnly(['balance-adjustment'])
+        && settings.data.updatedAt is timestamp && permission in settings.data.permissions;
+    }
     function mayWriteOwnContext(key) {
       return isAuthenticated()
         && ((key == 'personal:' + request.auth.uid && validRelationshipUid(request.auth.uid)) || (key.matches('^group:[A-Za-z0-9_-]{1,128}$') && hasActiveGroupAdmin(contextId(key))));
@@ -151,13 +159,16 @@ service cloud.firestore {
         && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), permission));
     }
     function mayWriteMovement(key,data,action) {
-      return mayWriteOwnContext(key) || (isAuthenticated()
+      let permission = movementPermission(data,action);
+      return (mayWriteOwnContext(key) && (permission != 'balance-adjustment'
+          || (key == 'personal:' + request.auth.uid && hasSelfPermission(permission))))
+        || (isAuthenticated()
         && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), movementPermission(data,action)));
     }
     function movementPermission(data, action) {
       let operation = data.get('operation', '');
       return operation != '' ? (operation in ['cash-withdrawal','credit-card-payment'] ? 'withdrawals'
-        : operation == 'balance-adjustment' ? data.type + '-manage' : 'transfers')
+        : operation == 'balance-adjustment' ? 'balance-adjustment' : 'transfers')
         : data.type + '-' + action;
     }
     function maySettleCredit(key) {
@@ -462,7 +473,7 @@ service cloud.firestore {
     function validBalanceAdjustment(data,key,id) {
       let previous = data.adjustmentPreviousBalanceCents;
       let target = data.adjustmentTargetBalanceCents;
-      return data.scopeKind == 'personal' && data.scopeId == request.auth.uid
+      return data.scopeKind == 'personal'
         && id.matches('^[A-Za-z0-9]{20}$') && data.operation == 'balance-adjustment'
         && previous is int && target is int && validAmount(previous) && validAmount(target)
         && previous != target && !data.keys().hasAny(['transferId','counterpartyOwnerId','creditPurchaseId','investmentId'])
@@ -695,7 +706,7 @@ service cloud.firestore {
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
         && (resource.data.operation == 'cash-withdrawal' ||
-          (resource.data.operation == 'balance-adjustment' && resource.data.scopeKind == 'personal' && resource.data.scopeId == request.auth.uid) ||
+          (resource.data.operation == 'balance-adjustment' && resource.data.scopeKind == 'personal') ||
           (resource.data.operation == 'credit-card-payment' && validCreditPaymentPair(request.resource.data,key,id,false)) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
@@ -932,7 +943,7 @@ service cloud.firestore {
         && permissions.hasOnly(['expense-create','expense-manage','gain-create','gain-manage',
           'expense-template-create','expense-template-manage','gain-template-create','gain-template-manage',
           'expense-cycle-confirm','expense-cycle-reverse','gain-cycle-confirm','gain-cycle-reverse',
-          'banks','categories','transfers','withdrawals']);
+          'banks','categories','transfers','withdrawals','balance-adjustment']);
     }
     function validRelationshipPair(data, first, second) {
       return data.keys().hasOnly(['schemaVersion', 'participants', 'senderId', 'senderName', 'status', 'revision', 'inviteId', 'createdAt', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'acceptedBy', 'management', 'permissionsFromFirst', 'permissionsFromSecond'])
@@ -1054,6 +1065,21 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && matchesResult(operationId, request.resource.data);
       allow list, update, delete: if false;
+    }
+
+    match /financialUserSelfPermissions/{uid} {
+      function validSelfPermissions(data) {
+        return data.keys().hasOnly(['permissions', 'updatedAt'])
+          && data.keys().hasAll(['permissions', 'updatedAt'])
+          && data.permissions is list && data.permissions.size() <= 1
+          && data.permissions.size() == data.permissions.toSet().size()
+          && data.permissions.hasOnly(['balance-adjustment']) && data.updatedAt == request.time;
+      }
+      allow get: if isOwner(uid) && validRelationshipUid(uid);
+      allow create: if isOwner(uid) && validRelationshipUid(uid) && validSelfPermissions(request.resource.data);
+      allow update: if isOwner(uid) && validRelationshipUid(uid) && validSelfPermissions(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permissions', 'updatedAt']);
+      allow delete: if isOwner(uid) && validRelationshipUid(uid);
     }
 
     // A conta pode publicar apenas o próprio nome para descoberta por UID exato.

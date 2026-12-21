@@ -1,4 +1,5 @@
 import { doc, getDocFromServer } from 'firebase/firestore';
+import { parseLinkedPermissions } from '../domain/linkedPermissions';
 import type { BankScope } from '../domain/banks';
 import type { CategoryInput } from '../domain/categories';
 import type { InvestmentDetails } from '../domain/investments';
@@ -102,7 +103,13 @@ async function recordInvestmentIfMissing(
 }
 
 export async function seedDemoFinancialFixtures(client: AccountClient, uid: string) {
-	const scope: BankScope = { kind: 'personal', id: uid, uid };
+	const selfPermissions = await getDocFromServer(doc(client.db, 'financialUserSelfPermissions', uid));
+	const scope: BankScope = {
+		kind: 'personal',
+		id: uid,
+		uid,
+		linkedPermissions: parseLinkedPermissions(selfPermissions.data()?.permissions),
+	};
 	const root = `financialContexts/personal:${uid}`;
 	const today = financialDateDaysAgo(0);
 	const categories: { id: string; input: CategoryInput }[] = [
@@ -347,13 +354,15 @@ export async function seedDemoFinancialFixtures(client: AccountClient, uid: stri
 		}, null);
 	}
 
-	await createDocumentIfMissing(client, `${root}/movements/DemoAdjust0000000001`, async () => {
-		const account = await readBank(client, scope, { id: bankIds.test, source: 'new' });
-		if (account.balanceInCents === null) throw Error('fixtures/demo-adjustment-bank-unavailable');
-		return createBankBalanceAdjustment(client, scope, 'DemoAdjust0000000001', {
-			accountId: bankIds.test, date: today, previousBalanceCents: account.balanceInCents,
-			targetBalanceCents: account.balanceInCents + 100, expectedBalanceRevision: account.revision,
-			explanation: 'Ajuste sintético para teste de saldo',
+	if (scope.linkedPermissions?.includes('balance-adjustment')) {
+		await createDocumentIfMissing(client, `${root}/movements/DemoAdjust0000000001`, async () => {
+			const account = await readBank(client, scope, { id: bankIds.test, source: 'new' });
+			if (account.balanceInCents === null) throw Error('fixtures/demo-adjustment-bank-unavailable');
+			return createBankBalanceAdjustment(client, scope, 'DemoAdjust0000000001', {
+				accountId: bankIds.test, date: today, previousBalanceCents: account.balanceInCents,
+				targetBalanceCents: account.balanceInCents + 100, expectedBalanceRevision: account.revision,
+				explanation: 'Ajuste sintético para teste de saldo',
+			});
 		});
-	});
+	}
 }

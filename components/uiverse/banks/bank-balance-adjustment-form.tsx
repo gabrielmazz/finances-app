@@ -41,9 +41,19 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 	</VStack>;
 	if (form.completed) return <VStack space="md"><Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">Ajuste confirmado. Confira o resultado no extrato.</Text><Button onPress={form.back}><ButtonText>Ver extrato</ButtonText></Button></VStack>;
 	return <VStack space="lg">
+		<Text className={LUMUS_CLASS_NAMES.helper}>
+			O saldo informado corrige o saldo registrado no Lumus e fica identificado como ajuste no extrato. Confira a conta, a data e o valor real antes de confirmar.
+		</Text>
 		{form.submitError && <Text className={LUMUS_FORM_CLASS_NAMES.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{form.submitError}</Text>}
 		{form.retryPending && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">O ajuste anterior ainda precisa ser confirmado. Os campos ficam bloqueados para reenviar os mesmos dados.</Text>}
-		{!form.banks.length && <VStack space="sm"><Text className={LUMUS_CLASS_NAMES.helper}>Nenhuma conta pessoal ativa com saldo confirmado está disponível para ajuste.</Text><Button variant="outline" onPress={form.retry}><ButtonText>Atualizar bancos</ButtonText></Button></VStack>}
+		{!form.banks.length && <VStack space="sm">
+			<Text className={LUMUS_CLASS_NAMES.helper}>{form.permissionRequired
+				? 'Nenhuma conta está liberada para ajuste. Ative a permissão da conta principal em Meu perfil ou peça ao titular da conta vinculada para concedê-la.'
+				: 'Nenhuma conta pessoal ativa com saldo confirmado está disponível para ajuste.'}</Text>
+			{form.permissionRequired
+				? <Button variant="outline" onPress={form.openPermissions}><ButtonText>Abrir permissões</ButtonText></Button>
+				: <Button variant="outline" onPress={form.retry}><ButtonText>Atualizar bancos</ButtonText></Button>}
+		</VStack>}
         {form.preparationProgress && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityLiveRegion="polite">{form.preparationProgress}</Text>}
         {form.previewLoading && <Button onPress={form.pausePreparation}><ButtonText>Pausar preparação</ButtonText></Button>}
 

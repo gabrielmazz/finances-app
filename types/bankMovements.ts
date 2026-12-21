@@ -35,6 +35,7 @@ export type MovementRecord = {
 	tagIconStyle?: string | null;
 	bankId?: string | null;
 	personId?: string | null;
+	createdBy?: string | null;
 	ownerName?: string;
 	explanation?: string | null;
 	paymentFormats?: string[] | null;

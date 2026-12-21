@@ -4,6 +4,7 @@ import { getFirebaseClient } from '../firebase/client';
 import { loadProfile } from '../firebase/profiles';
 import { loadFinancialContext, watchFinancialGroup, type FinancialContext } from '../firebase/financialContext';
 import { watchRelationships, type RelationshipOverview } from '../firebase/relationships';
+import { watchSelfAccountPermissions, type SelfAccountPermissions } from '../firebase/selfAccountPermissions';
 import { trackAuthObserver } from '../firebase/diagnostics';
 import { errorMessage } from '../application/errors';
 import type { UserSummary } from '../types/presentation/session';
@@ -29,12 +30,17 @@ const initial: SessionState = {
 	contextError: null,
 	contextNotice: null,
 };
+const noSelfPermissions: SelfAccountPermissions = [];
 const accessEnded = 'O acesso ao grupo terminou. Você voltou às suas contas pessoais.';
 const SessionContext = React.createContext<(SessionState & {
 	reload(): Promise<void>;
 	relationships: RelationshipOverview | null;
 	relationshipError: string | null;
 	reloadRelationships(): void;
+	selfPermissions: SelfAccountPermissions;
+	selfPermissionsLoading: boolean;
+	selfPermissionsError: string | null;
+	reloadSelfPermissions(): void;
 	selectFinancialGroup(groupId: string | null): Promise<void>;
 }) | null>(null);
 
@@ -124,6 +130,27 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [reload]);
 	const groupId = state.context?.kind === 'group' ? state.context.groupId : null;
 	const uid = state.user?.uid;
+	const [selfPermissionsState, setSelfPermissionsState] = React.useState<{
+		uid: string;
+		permissions: SelfAccountPermissions | null;
+		error: string | null;
+	}>();
+	const [selfPermissionsRevision, reloadSelfPermissions] = React.useReducer(value => value + 1, 0);
+	React.useEffect(() => {
+		if (!uid) {
+			setSelfPermissionsState(undefined);
+			return;
+		}
+		setSelfPermissionsState({ uid, permissions: null, error: null });
+		return watchSelfAccountPermissions(getFirebaseClient(), uid,
+			permissions => setSelfPermissionsState({ uid, permissions, error: null }),
+			error => setSelfPermissionsState({ uid, permissions: null, error: errorMessage(error) }));
+	}, [uid, selfPermissionsRevision]);
+	const currentSelfPermissions = uid && selfPermissionsState?.uid === uid ? selfPermissionsState : undefined;
+	const selfPermissions = currentSelfPermissions?.permissions ?? noSelfPermissions;
+	const selfPermissionsLoading = Boolean(uid && (!currentSelfPermissions ||
+		(currentSelfPermissions.permissions === null && !currentSelfPermissions.error)));
+	const selfPermissionsError = currentSelfPermissions?.error ?? null;
 	const [relationshipRevision, reloadRelationships] = React.useReducer(value => value + 1, 0);
 	const [relationshipState, setRelationships] = React.useState<{ uid: string; value: RelationshipOverview | null; error: string | null }>();
 	const relationships = relationshipState?.uid === uid ? relationshipState?.value ?? null : null;
@@ -148,8 +175,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [uid, relationshipRevision]);
 	const linkedContext = React.useMemo<FinancialContext | null>(() => {
 		if (!uid || !state.context || selected.current?.groupId || !linked?.length) return null;
-		return { kind: 'linked', owners: [{ id: uid, name: 'Você' }, ...linked] };
-	}, [uid, state.context, linked]);
+		return { kind: 'linked', owners: [{ id: uid, name: 'Você', permissions: selfPermissions }, ...linked] };
+	}, [uid, state.context, linked, selfPermissions]);
+	const context = linkedContext ?? (state.context?.kind === 'personal'
+		? { ...state.context, permissions: selfPermissions }
+		: state.context);
 	React.useEffect(() => {
 		if (!uid || !groupId) return;
 		let listening = true;
@@ -169,8 +199,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 	}, [uid, groupId]);
 	return <SessionContext.Provider value={{
 		...state,
-		context: linkedContext ?? state.context,
+		context,
 		reload, selectFinancialGroup, relationships, relationshipError, reloadRelationships,
+		selfPermissions, selfPermissionsLoading, selfPermissionsError, reloadSelfPermissions,
 	}}>{children}</SessionContext.Provider>;
 }
 

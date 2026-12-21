@@ -17,6 +17,11 @@ export function errorMessage(error: unknown): string {
 		'relationships/quota': 'Limite de convites e aceites atingido. Tente novamente em um minuto.',
 	};
 	if (relationshipErrors[code]) return relationshipErrors[code];
+	const permissionErrors: Record<string, string> = {
+		'permissions/changed': 'As permissões mudaram em outra sessão. Feche o painel e abra novamente.',
+		'permissions/incompatible': 'As permissões da conta precisam de revisão antes de serem alteradas.',
+	};
+	if (permissionErrors[code]) return permissionErrors[code];
 	const bankErrors: Record<string, string> = {
 		'banks/not-released': 'Bancos e saldo inicial ainda estão em homologação. Use o ambiente de testes.',
 		'banks/invalid-context': 'Não foi possível identificar um contexto financeiro autorizado.',

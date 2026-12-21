@@ -72,6 +72,7 @@ export function useMovementList(accountId: string | null, start: string, end: st
     if (!scope || !canWrite || record.type === 'sync') return false;
     if (record.isInvestmentDeposit || record.isInvestmentRedemption) return false;
     if (record.isCreditCardPayment) return canUseRecordPermission(scope, record.id, 'withdrawals');
+    if (record.isBalanceAdjustment) return canUseRecordPermission(scope, record.id, 'balance-adjustment');
     if (record.recurringTemplateId) return false;
     return canUseRecordPermission(scope, record.id, record.isBankTransfer ? 'transfers' : record.isCashRescue ? 'withdrawals' : `${record.type}-manage`);
   }, [scope, canWrite]);

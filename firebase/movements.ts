@@ -5,7 +5,7 @@ import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, investmentWritesEnabled, usesCan
 import { measureRead } from './diagnostics';
 import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
-import { ownBankScope, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
+import { canUseLinkedPermission, ownBankScope, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
 import { investmentEvents, investmentRef, parseInvestmentPosition } from './investments';
 import { applyInvestmentCommand, type InvestmentCommand } from '../domain/investments';
 import { validCents } from '../domain/money';
@@ -79,7 +79,7 @@ function parseLedgerEntry(id: string, data: Record<string, any>, scope: BankScop
   if ((operation === 'investment-deposit' || operation === 'investment-redemption' || operation === 'investment-distribution') &&
       data.type === (operation === 'investment-deposit' ? 'expense' : 'gain') && validId(data.investmentId))
     return { ...metadata, ...bankOperation, operation, investmentId: data.investmentId };
-  if (operation === 'balance-adjustment' && data.scopeKind === 'personal' && data.scopeId === scope.uid &&
+  if (operation === 'balance-adjustment' && data.scopeKind === 'personal' &&
       validCents(data.adjustmentPreviousBalanceCents) && validCents(data.adjustmentTargetBalanceCents)) {
     const difference = data.adjustmentTargetBalanceCents - data.adjustmentPreviousBalanceCents;
     if (!validCents(difference) || difference === 0 || data.amountCents !== Math.abs(difference) ||
@@ -426,7 +426,8 @@ export async function createBankBalanceAdjustment(client: AccountClient, scope: 
   expectedBalanceRevision: number; explanation: string;
 }) {
   requireBankEnvironment(client, scope);
-  if (scope.kind !== 'personal' || scope.id !== scope.uid || scope.owners) throw Error('movements/invalid-context');
+  if (scope.kind !== 'personal' || scope.owners) throw Error('movements/invalid-context');
+  if (!canUseLinkedPermission(scope, 'balance-adjustment')) throw Error('relationships/operation-denied');
   if (!Number.isSafeInteger(input.expectedBalanceRevision) || input.expectedBalanceRevision < 0 ||
       !validCents(input.previousBalanceCents) || !validCents(input.targetBalanceCents)) throw Error('movements/invalid-adjustment');
   const difference = input.targetBalanceCents - input.previousBalanceCents;
@@ -530,7 +531,7 @@ export async function cancelBankOperation(client: AccountClient, workspace: Bank
     const entry = parseLedgerEntry(id, data, scope);
     if (!('operation' in entry) || 'investmentId' in entry) throw Error('movements/unsupported-edit');
     requireLinkedPermission(scope, entry.operation === 'cash-withdrawal' || entry.operation === 'credit-card-payment' ? 'withdrawals' :
-      entry.operation === 'balance-adjustment' ? `${entry.type}-manage` : 'transfers');
+      entry.operation === 'balance-adjustment' ? 'balance-adjustment' : 'transfers');
     if (entry.operation === 'credit-card-payment') {
       if (entry.status === 'cancelled') return;
       const purchaseRef = movementRef(client, scope, entry.creditPurchaseId), purchaseSnap = await tx.get(purchaseRef);
@@ -974,6 +975,7 @@ export async function readMovementTimeline(client: AccountClient, scope: BankSco
             isBalanceAdjustment: true, adjustmentStatus: value.status === 'posted' ? 'active' : 'reversed',
             adjustmentPreviousBalanceInCents: value.adjustmentPreviousBalanceCents,
             adjustmentTargetBalanceInCents: value.adjustmentTargetBalanceCents,
+            ...(validId(data.createdBy) ? { createdBy: data.createdBy } : {}),
             ...(validId(data.createdBy) ? { personId: data.createdBy } : {}),
           });
           else if ('investmentId' in value) Object.assign(record, {

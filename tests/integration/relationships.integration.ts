@@ -6,7 +6,7 @@ import { collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, limit,
 import { archiveBank, createBank, readBank, readBankPage, updateBank } from '../../firebase/banks';
 import { archiveCategory, createCategory, readCategory, readCategorySlice } from '../../firebase/categories';
 import { archiveMandatoryTemplate, readMandatoryPage, readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/mandatory';
-import { cancelBankOperation, cancelMandatoryCycle, confirmMandatoryCycle, createBankTransfer, createCashWithdrawal, createMovement, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '../../firebase/movements';
+import { cancelBankOperation, cancelMandatoryCycle, confirmMandatoryCycle, createBankBalanceAdjustment, createBankTransfer, createCashWithdrawal, createMovement, readBankBalanceAtDate, readMovement, readMovementTimeline, readTransferCounterpartyName, updateMovement, type TimelineCursor } from '../../firebase/movements';
 import type { AccountClient } from '../../firebase/profiles';
 import { commitRelationship, relationshipRef, reviewRelationship, setLinkedPermissions, setRelationshipDisplayName, watchRelationships, type RelationshipAction, type RelationshipOverview } from '../../firebase/relationships';
 import { investmentPortfolio, readInvestmentHoldings } from '../../firebase/investments';
@@ -327,9 +327,51 @@ for (const rules of ['local', 'canonical', 'canary'] as const) {
       await updateMovement(a, delegated, posted, null);
       const sharedWorkspace = { ...combined, owners: [{ id: uid.a, name: 'Você' }, ...owners] };
       const sharedFromB = { ...scope(uid.b, 'combined'), owners: [{ id: uid.b, name: 'Você' }, { id: uid.a, name: 'A' }] };
+      const beforeTransfer = LINKED_PERMISSIONS.filter(permission => !permission.startsWith('gain-template') && !permission.startsWith('gain-cycle'));
+      const withoutBalanceAdjustment = beforeTransfer.filter(permission => permission !== 'balance-adjustment');
+      const delegatedBalance = { ...delegated, linkedPermissions: ['balance-adjustment'] as const };
+      const adjustmentId = 'managedAdjust0000001';
+      await grant(b, uid.a, withoutBalanceAdjustment);
+      const deniedPreview = await readBankBalanceAtDate(a, delegatedBalance, bankId, '2026-01-09');
+      await assertFails(createBankBalanceAdjustment(a, delegatedBalance, adjustmentId, {
+        accountId: bankId, date: '2026-01-09', targetBalanceCents: deniedPreview.balanceCents + 100,
+        previousBalanceCents: deniedPreview.balanceCents, expectedBalanceRevision: deniedPreview.balanceRevision, explanation: '',
+      }));
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
+      await grant(b, uid.a, beforeTransfer);
+      const permittedPreview = await readBankBalanceAtDate(a, delegatedBalance, bankId, '2026-01-09');
+      await createBankBalanceAdjustment(a, delegatedBalance, adjustmentId, {
+        accountId: bankId, date: '2026-01-09', targetBalanceCents: permittedPreview.balanceCents + 100,
+        previousBalanceCents: permittedPreview.balanceCents, expectedBalanceRevision: permittedPreview.balanceRevision, explanation: '',
+      });
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4100);
+      const adjustmentTimeline = await readMovementTimeline(a, sharedWorkspace, uid.b + ':' + bankId, from, to);
+      const recordedAdjustment = adjustmentTimeline.items.find(item => item.id === uid.b + ':' + adjustmentId);
+      assert.equal(recordedAdjustment?.isBalanceAdjustment, true);
+      assert.equal(recordedAdjustment?.adjustmentPreviousBalanceInCents, 4000);
+      assert.equal(recordedAdjustment?.adjustmentTargetBalanceInCents, 4100);
+      assert.equal(recordedAdjustment?.createdBy, uid.a);
+      await cancelBankOperation(a, delegatedBalance, adjustmentId);
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
+      const secondAdjustmentId = 'managedAdjust0000002';
+      const secondPreview = await readBankBalanceAtDate(a, delegatedBalance, bankId, '2026-01-09');
+      await createBankBalanceAdjustment(a, delegatedBalance, secondAdjustmentId, {
+        accountId: bankId, date: '2026-01-09', targetBalanceCents: secondPreview.balanceCents + 100,
+        previousBalanceCents: secondPreview.balanceCents, expectedBalanceRevision: secondPreview.balanceRevision, explanation: '',
+      });
+      await grant(b, uid.a, withoutBalanceAdjustment);
+      await assertFails(cancelBankOperation(a, delegatedBalance, secondAdjustmentId));
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4100);
+      await cancelBankOperation(b, scope(uid.b, uid.b), secondAdjustmentId);
+      assert.equal((await readBankOf(b, uid.b)).balanceInCents, 4000);
+      const revokedPreview = await readBankBalanceAtDate(a, delegatedBalance, bankId, '2026-01-09');
+      await assertFails(createBankBalanceAdjustment(a, delegatedBalance, 'managedAdjust0000003', {
+        accountId: bankId, date: '2026-01-09', targetBalanceCents: revokedPreview.balanceCents + 100,
+        previousBalanceCents: revokedPreview.balanceCents, expectedBalanceRevision: revokedPreview.balanceRevision, explanation: '',
+      }));
+      await grant(b, uid.a, beforeTransfer);
       const crossId = 'linkedTransfer000001';
       const transferInput = { ...gained, destinationAccountId: bankId };
-      const beforeTransfer = LINKED_PERMISSIONS.filter(permission => !permission.startsWith('gain-template') && !permission.startsWith('gain-cycle'));
       await grant(b, uid.a, beforeTransfer.filter(permission => permission !== 'transfers'));
       await assertFails(createBankTransfer(a, scope(uid.a, uid.a), crossId, transferInput, delegated));
       assert.equal((await readBankOf(a, uid.a)).balanceInCents, 7000);

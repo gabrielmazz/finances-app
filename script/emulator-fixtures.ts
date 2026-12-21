@@ -80,6 +80,21 @@ export async function seedEmulatorFixtures() {
 				relatedIdUsers: [],
 				createdAt: Timestamp.fromDate(new Date('2026-01-01')),
 			});
+			const selfPermissionsRef = doc(db, 'financialUserSelfPermissions', users.demo);
+			const adjustmentFixtureRef = doc(
+				db,
+				`financialContexts/personal:${users.demo}/movements/DemoAdjust0000000001`,
+			);
+			const [selfPermissions, adjustmentFixture] = await Promise.all([
+				getDoc(selfPermissionsRef),
+				getDoc(adjustmentFixtureRef),
+			]);
+			if (!selfPermissions.exists() && !adjustmentFixture.exists()) {
+				await setDoc(selfPermissionsRef, {
+					permissions: ['balance-adjustment'],
+					updatedAt: Timestamp.now(),
+				});
+			}
 			await create('users', users['demo-mae'], {
 				name: 'Mãe da demonstração',
 				email: 'demo-mae@lumus.test',
