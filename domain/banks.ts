@@ -1,6 +1,59 @@
+import type { LinkedPermission } from './linkedPermissions';
 import { validCents } from './money';
 
-export type BankScope = { kind: 'personal' | 'group'; id: string; uid: string };
+export type BankScope = {
+	kind: 'personal' | 'group';
+	id: string;
+	uid: string;
+	canManageLinkedOwner?: boolean;
+	linkedPermissions?: readonly LinkedPermission[];
+	owners?: readonly { id: string; name: string; permissions?: readonly LinkedPermission[] }[];
+};
+
+export function canManagePersonalScope(scope: BankScope) {
+	return scope.kind === 'personal' && (Boolean(scope.owners) || scope.id === scope.uid || scope.canManageLinkedOwner === true);
+}
+
+export const scopedRecordId = (owner: string, id: string) => `${owner}:${id}`;
+export function ownerBankScope(scope: BankScope, id: string): BankScope {
+	const owner = scope.owners?.find(person => person.id === id);
+	if (!owner) throw Error('banks/invalid-context');
+	return { kind: 'personal', id, uid: scope.uid, canManageLinkedOwner: id !== scope.uid, linkedPermissions: owner.permissions };
+}
+
+export function canUseLinkedPermission(scope: BankScope, permission: LinkedPermission) {
+	return scope.kind !== 'personal' || scope.id === scope.uid || scope.linkedPermissions?.includes(permission) === true;
+}
+
+export function requireLinkedPermission(scope: BankScope, permission: LinkedPermission) {
+	if (scope.linkedPermissions && !canUseLinkedPermission(scope, permission)) throw Error('relationships/operation-denied');
+}
+
+export function ownBankScope(scope: BankScope): BankScope {
+	return scope.owners ? { kind: 'personal', id: scope.uid, uid: scope.uid } : scope;
+}
+
+export function resolveScopedRecord(scope: BankScope, id: string) {
+	if (!scope.owners) return { scope, id };
+	const separator = id.indexOf(':');
+	if (separator === -1) return { scope: ownBankScope(scope), id };
+	if (separator === 0) throw Error('banks/invalid-context');
+	return { scope: ownerBankScope(scope, id.slice(0, separator)), id: id.slice(separator + 1) };
+}
+export function canUseRecordPermission(scope: BankScope, id: string, permission: LinkedPermission) {
+	if (!scope.owners && scope.kind === 'personal' && id.includes(':')) return false;
+	try {
+		return canUseLinkedPermission(resolveScopedRecord(scope, id).scope, permission);
+	} catch {
+		return false;
+	}
+}
+export function recordIdForOwner(workspace: BankScope, owner: BankScope, id: string) {
+	const target = resolveScopedRecord(workspace, id);
+	if (target.scope.id !== owner.id) throw Error('context/record-owner-mismatch');
+	return target.id;
+}
+
 export type AccountType = 'checking' | 'savings' | 'payment' | 'cash';
 export type BankSource = 'new' | 'legacy' | 'group-legacy';
 export type BankRef = { id: string; source: BankSource };

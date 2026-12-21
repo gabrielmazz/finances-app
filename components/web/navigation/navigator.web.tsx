@@ -12,11 +12,12 @@ Landmark,
 LogOut,
 NotebookPen,
 PiggyBank,
+Wallet,
 Settings2,
 Sparkles,
 TrendingUp,
 UserRound,
-} from 'lucide-react';
+} from 'lucide-react-native';
 import React from 'react';
 import { Pressable,Text,useWindowDimensions,View } from 'react-native';
 
@@ -98,7 +99,7 @@ const createGroups = (): NavigatorGroup[] => [
 			{ id: 'register-gain', label: 'Registrar ganho', icon: <CirclePlus size={18} />, visibilityKey: 'addRegisterGain', matchPaths: [APP_ROUTE_PATHS.addRegisterGain], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRegisterGain) },
 			{ id: 'monthly-balance', label: 'Saldo mensal', icon: <ClipboardList size={18} />, visibilityKey: 'registerMonthlyBalance', matchPaths: [APP_ROUTE_PATHS.registerMonthlyBalance], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.registerMonthlyBalance) },
 			{ id: 'transfer', label: 'Transferência', icon: <ArrowLeftRight size={18} />, visibilityKey: 'transferScreen', matchPaths: [APP_ROUTE_PATHS.transferScreen], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.transferScreen) },
-			{ id: 'register-rescue', label: 'Registrar saque', icon: <BanknoteArrowDown size={18} />, visibilityKey: 'addRescue', matchPaths: [APP_ROUTE_PATHS.addRescue], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRescue) },
+			{ id: 'register-rescue', label: 'Registrar saque', icon: <Wallet size={18} />, visibilityKey: 'addRescue', matchPaths: [APP_ROUTE_PATHS.addRescue], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.addRescue) },
 			{ id: 'mandatory-expenses', label: 'Gastos obrigatórios', icon: <BanknoteArrowDown size={18} />, visibilityKey: 'addMandatoryExpenses', matchPaths: [APP_ROUTE_PATHS.mandatoryExpenses, APP_ROUTE_PATHS.addMandatoryExpenses], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.mandatoryExpenses) },
 			{ id: 'mandatory-gains', label: 'Ganhos obrigatórios', icon: <BanknoteArrowUp size={18} />, visibilityKey: 'addMandatoryGains', matchPaths: [APP_ROUTE_PATHS.mandatoryGains, APP_ROUTE_PATHS.addMandatoryGains], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.mandatoryGains) },
 			{ id: 'financial-list', label: 'Investimentos', icon: <PiggyBank size={18} />, visibilityKey: 'addFinance', matchPaths: [APP_ROUTE_PATHS.financialList, APP_ROUTE_PATHS.addFinance], onSelect: () => navigateToRoute(APP_ROUTE_PATHS.financialList) },

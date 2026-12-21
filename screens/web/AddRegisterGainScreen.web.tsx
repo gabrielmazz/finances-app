@@ -2,7 +2,7 @@ import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useMovementFormEntry } from '@/hooks/useMovementFormEntry';
-import { movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
+import { categoryMatchesBank, movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
 import { useMovementSubmit } from '@/hooks/useMovementSubmit';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import { errorMessage } from '@/application/errors';
@@ -25,14 +25,7 @@ View,
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
-import {
-Checkbox,
-CheckboxIcon,
-CheckboxIndicator,
-CheckboxLabel,
-} from '@/components/ui/checkbox';
 import { HStack } from '@/components/ui/hstack';
-import { CheckIcon,CircleIcon } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
 import {
 Popover,
@@ -40,17 +33,15 @@ PopoverBackdrop,
 PopoverBody,
 PopoverContent,
 } from '@/components/ui/popover';
-import {
-Radio,
-RadioGroup,
-RadioIcon,
-RadioIndicator,
-RadioLabel,
-} from '@/components/ui/radio';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
 import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
 import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
+import {
+	GAIN_PAYMENT_FORMAT_OPTIONS,
+	GAIN_RECEIPT_FORMAT_OPTIONS,
+	PaymentChoiceCard,
+} from '@/components/uiverse/transactions/payment-choice-card';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import DatePickerField from '@/components/uiverse/shared/date-picker';
 
@@ -63,7 +54,7 @@ import { APP_ROUTE_PATHS,navigateToHomeDashboard } from '@/utils/navigation';
 import {
 type TagUsageType
 } from '@/utils/tagUsage';
-import { Info } from 'lucide-react';
+import { Info } from 'lucide-react-native';
 
 import AnimatedContent from '@/components/web/motion/AnimatedContent';
 import Grainient from '@/components/web/visuals/Grainient';
@@ -197,17 +188,8 @@ export default function AddRegisterGainScreen() {
 		heroHeight,
 		infoCardStyle,
 		insets,
-		switchRadioClassName,
 		switchRadioIndicatorClassName,
 		switchRadioIconClassName,
-		switchRadioLabelClassName,
-		checkboxClassName,
-		checkboxIndicatorClassName,
-		checkboxIndicatorCheckedClassName,
-		checkboxIndicatorCheckedStyle,
-		checkboxIconClassName,
-		checkboxLabelClassName,
-		checkboxLabelCheckedClassName,
 		webDashboardClassNames,
 		webExpenseClassNames,
 	} = useScreenStyles();
@@ -298,7 +280,6 @@ export default function AddRegisterGainScreen() {
 	}, [params.gainId]);
 	const isEditing = Boolean(editingGainId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingGainId);
-	const { banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement);
 
 	const templateData = React.useMemo(() => {
 		const decodeParam = (value?: string | string[]) => {
@@ -404,6 +385,7 @@ export default function AddRegisterGainScreen() {
 		params.templateLockBank,
 		params.templateInvestmentName,
 	]);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, reloadTags, reloadBanks } = useMovementOptions('gain', editableMovement, selectedBankId, templateData?.mandatoryGainId);
 
 	const [hasAppliedTemplate, setHasAppliedTemplate] = React.useState(false);
 	const linkedMandatoryGainId = React.useMemo(
@@ -496,8 +478,8 @@ export default function AddRegisterGainScreen() {
 		},
 		[isBankSelectionLocked],
 	);
-	const handlePaymentFormatChange = React.useCallback((format: string, isSelected: boolean) => {
-		setPaymentFormat(isSelected ? [format] : []);
+	const handlePaymentFormatChange = React.useCallback((format: string) => {
+		setPaymentFormat([format]);
 	}, []);
 
 	const handleSelectTag = React.useCallback((tag: TagActionsheetOption) => {
@@ -511,7 +493,7 @@ export default function AddRegisterGainScreen() {
 	}, []);
 	const openInlineCategory = useInlineCategory('gain', APP_ROUTE_PATHS.addRegisterGain, category => {
 		handleSelectTag({ ...category, id: category.source + ':' + category.id });
-	});
+	}, selectedBankId);
 	const handleOpenAddTagScreen = React.useCallback(() => {
 		if (isAddTagButtonDisabled) {
 			return;
@@ -521,9 +503,10 @@ export default function AddRegisterGainScreen() {
 	}, [openInlineCategory, isAddTagButtonDisabled]);
 
 	const handleSelectBank = React.useCallback((bank: BankActionsheetOption) => {
+		if (!categoryMatchesBank(movementScope, selectedTagId, bank.id)) setSelectedTagId(null);
 		setSelectedBankId(bank.id);
 		setSelectedMovementBankName(bank.name);
-	}, []);
+	}, [movementScope, selectedTagId]);
 
 	React.useEffect(() => {
 		if (hasAppliedTemplate || isEditing || !templateData) {
@@ -585,7 +568,12 @@ export default function AddRegisterGainScreen() {
 	}, []);
 
 	const handleSubmit = React.useCallback(async () => {
-		if ((moneyFormat && (!supportsNewPaymentFields || linkedMandatoryGainId)) || params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryGainId)) {
+			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryGainId
+				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			return;
+		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !gainValueCents) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
@@ -703,13 +691,11 @@ export default function AddRegisterGainScreen() {
 	const cardClassName = fieldContainerCardClassName + ' ' + webExpenseClassNames.fieldCard;
 	const bankHelperMessage = isBankSelectionLocked
 		? 'Este ganho está vinculado ao banco definido pelo template.'
-		: moneyFormat
-			? 'Recebimentos em dinheiro não ficam vinculados a banco.'
-			: isLoadingBanks
-				? 'Carregando bancos disponíveis...'
-				: banks.length === 0
-					? 'Cadastre um banco para vincular este ganho.'
-					: 'Selecione onde esta entrada foi lançada.';
+		: isLoadingBanks
+			? 'Carregando bancos disponíveis...'
+			: banks.length === 0
+				? 'Cadastre um banco para vincular este ganho.'
+				: 'Selecione onde esta entrada foi lançada.';
 	const tagHelperMessage = isTagSelectionLocked
 		? isTemplateLocked
 			? 'Esta categoria vem do ganho obrigatório vinculado.'
@@ -1009,60 +995,27 @@ export default function AddRegisterGainScreen() {
 																</PopoverContent>
 															</Popover>
 														</View>
-														<View className={cardClassName + ' w-full max-w-[1120px] self-center pt-6 pb-6'}>
-															<View className="w-full flex-row flex-wrap gap-5">
-																<Checkbox
-																	value="Variable"
-																	isChecked={isVariablePaymentFormatSelected}
-																	onChange={isSelected => handlePaymentFormatChange('Variable', isSelected)}
-																	className={checkboxClassName}
-																	isDisabled={
-																		gainName.trim().length === 0 ||
-																		gainValueCents === null ||
-																		gainValueCents === 0 ||
-																		isFormBusy ||
-																		isExternalPaymentFormatSelected
-																	}
-																>
-																	<CheckboxIndicator
-																		className={(checkboxIndicatorClassName + ' ' + (isVariablePaymentFormatSelected ? checkboxIndicatorCheckedClassName : '')).trim()}
-																		style={isVariablePaymentFormatSelected ? checkboxIndicatorCheckedStyle : undefined}
-																	>
-																		<CheckboxIcon as={CheckIcon} className={checkboxIconClassName} />
-																	</CheckboxIndicator>
-																	<CheckboxLabel
-																		className={(checkboxLabelClassName + ' ' + (isVariablePaymentFormatSelected ? checkboxLabelCheckedClassName : '') + ' text-sm').trim()}
-																	>
-																		Renda variável
-																	</CheckboxLabel>
-																</Checkbox>
-																<Checkbox
-																	value="External"
-																	isChecked={isExternalPaymentFormatSelected}
-																	onChange={isSelected => handlePaymentFormatChange('External', isSelected)}
-																	className={checkboxClassName}
-																	isDisabled={
-																		gainName.trim().length === 0 ||
-																		gainValueCents === null ||
-																		gainValueCents === 0 ||
-																		isFormBusy ||
-																		isVariablePaymentFormatSelected
-																	}
-																>
-																	<CheckboxIndicator
-																		className={(checkboxIndicatorClassName + ' ' + (isExternalPaymentFormatSelected ? checkboxIndicatorCheckedClassName : '')).trim()}
-																		style={isExternalPaymentFormatSelected ? checkboxIndicatorCheckedStyle : undefined}
-																	>
-																		<CheckboxIcon as={CheckIcon} className={checkboxIconClassName} />
-																	</CheckboxIndicator>
-																	<CheckboxLabel
-																		className={(checkboxLabelClassName + ' ' + (isExternalPaymentFormatSelected ? checkboxLabelCheckedClassName : '') + ' text-sm').trim()}
-																	>
-																		Pagamento externo
-																	</CheckboxLabel>
-																</Checkbox>
-															</View>
-														</View>
+														<PaymentChoiceCard
+															accessibilityLabel="Formato do ganho"
+															value={
+																isVariablePaymentFormatSelected
+																	? 'Variable'
+																	: isExternalPaymentFormatSelected
+																		? 'External'
+																		: ''
+															}
+															onChange={handlePaymentFormatChange}
+															options={GAIN_PAYMENT_FORMAT_OPTIONS}
+															indicatorClassName={switchRadioIndicatorClassName}
+															iconClassName={switchRadioIconClassName}
+															isDisabled={
+																gainName.trim().length === 0 ||
+																gainValueCents === null ||
+																gainValueCents === 0 ||
+																isFormBusy
+															}
+															className="max-w-[1120px] self-center"
+														/>
 													</VStack>
 												) : null}
 
@@ -1103,74 +1056,46 @@ export default function AddRegisterGainScreen() {
 															</PopoverContent>
 														</Popover>
 													</View>
-													<View className={cardClassName + ' w-full max-w-[1120px] self-center pt-6 pb-6'}>
-														<RadioGroup
-															className="w-full max-w-[1120px] self-center"
-															value={valuesRadioMoneyFormat}
-															onChange={handleRadioMoneyFormatChange}
-														>
-															<View className="w-full flex-row flex-wrap gap-5">
-																<Radio
-																	value="Recebimento em Banco"
-																	className={switchRadioClassName}
-																	isDisabled={isMoneyFormatSelectionDisabled}
-																>
-																	<RadioIndicator className={switchRadioIndicatorClassName}>
-																		<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																	</RadioIndicator>
-																	<RadioLabel className={switchRadioLabelClassName + ' ' + bodyText + ' text-sm'}>
-																		Recebimento em Banco
-																	</RadioLabel>
-																</Radio>
-																<Radio
-																	value="Recebimento em Dinheiro"
-																	className={switchRadioClassName}
-																	isDisabled={isMoneyFormatSelectionDisabled}
-																>
-																	<RadioIndicator className={switchRadioIndicatorClassName}>
-																		<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																	</RadioIndicator>
-																	<RadioLabel className={switchRadioLabelClassName + ' ' + bodyText + ' text-sm'}>
-																		Recebimento em Dinheiro
-																	</RadioLabel>
-																</Radio>
-															</View>
-														</RadioGroup>
-														{valuesRadioMoneyFormat === 'Recebimento em Banco' ? (
-															<VStack className="mt-4 w-full">
-																<Text className={webExpenseClassNames.fieldLabel + ' ' + bodyText}>Banco</Text>
-																{isBankSelectionLocked ? (
-																	<View className={cardClassName}>
-																		<Text className={bodyText + ' text-sm'}>
-																			{lockedBankName}
-																		</Text>
-																	</View>
-																) : (
-																	<BankActionsheetSelector
-																		options={banks}
-																		selectedId={selectedBankId}
-																		selectedLabel={selectedBankLabel}
-																		selectedOption={selectedBankOption}
-																		onSelect={handleSelectBank}
-												onEndReached={() => void loadMoreBanks()}
-																		isDisabled={isBankSelectDisabled}
-																		isDarkMode={isDarkMode}
-																		bodyTextClassName={bodyText}
-																		helperTextClassName={helperText}
-																		triggerClassName={fieldBankContainerClassName}
-																		placeholder="Selecione o banco vinculado"
-																		sheetTitle="Escolha o banco do ganho"
-																		emptyMessage="Nenhum banco disponível."
-																		triggerHint={bankHelperMessage}
-																		disabledHint={bankHelperMessage}
-																		accessibilityLabel="Selecionar banco do ganho"
-																	/>
-																)}
-															</VStack>
-														) : (
-															<Text className={helperText + ' mt-3 text-xs'}>{bankHelperMessage}</Text>
-														)}
-													</View>
+													<PaymentChoiceCard
+														accessibilityLabel="Formato de recebimento"
+														value={valuesRadioMoneyFormat}
+														onChange={handleRadioMoneyFormatChange}
+														options={GAIN_RECEIPT_FORMAT_OPTIONS}
+														indicatorClassName={switchRadioIndicatorClassName}
+														iconClassName={switchRadioIconClassName}
+														isDisabled={isMoneyFormatSelectionDisabled}
+														className="max-w-[1120px] self-center"
+													/>
+													{valuesRadioMoneyFormat === 'Recebimento em Banco' ? (
+														<VStack className="mt-4 w-full">
+															<Text className={webExpenseClassNames.fieldLabel + ' ' + bodyText}>Banco</Text>
+															{isBankSelectionLocked ? (
+																<View className={cardClassName}>
+																	<Text className={bodyText + ' text-sm'}>{lockedBankName}</Text>
+																</View>
+															) : (
+																<BankActionsheetSelector
+																	options={banks}
+																	selectedId={selectedBankId}
+																	selectedLabel={selectedBankLabel}
+																	selectedOption={selectedBankOption}
+																	onSelect={handleSelectBank}
+																	onEndReached={() => void loadMoreBanks()}
+																	isDisabled={isBankSelectDisabled}
+																	isDarkMode={isDarkMode}
+																	bodyTextClassName={bodyText}
+																	helperTextClassName={helperText}
+																	triggerClassName={fieldBankContainerClassName}
+																	placeholder="Selecione o banco vinculado"
+																	sheetTitle="Escolha o banco do ganho"
+																	emptyMessage="Nenhum banco disponível."
+																	triggerHint={bankHelperMessage}
+																	disabledHint={bankHelperMessage}
+																	accessibilityLabel="Selecionar banco do ganho"
+																/>
+															)}
+														</VStack>
+													) : null}
 												</VStack>
 
 												<VStack className={webExpenseClassNames.fieldFull}>
@@ -1199,9 +1124,6 @@ export default function AddRegisterGainScreen() {
 															selectedLabel={selectedTagLabel}
 															selectedOption={selectedTagOption}
 															onSelect={handleSelectTag}
-												onOpen={() => { if (!tags.length && hasMoreTags) void loadMoreTags(); }}
-												onLoadMore={hasMoreTags ? () => void loadMoreTags() : undefined}
-												isLoadingMore={isLoadingMoreTags}
 															isDisabled={isTagSelectDisabled}
 															isDarkMode={isDarkMode}
 															bodyTextClassName={bodyText}

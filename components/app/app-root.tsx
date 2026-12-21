@@ -1,9 +1,12 @@
 import FeatureUnavailableNotice from '@/components/app/feature-unavailable';
+import { AppBootstrapScreen } from '@/components/app/startup-status';
 import { APP_ROUTE_PATHS } from '@/utils/navigation';
 import { FontAwesome6, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
-import { View } from 'react-native';
+import { hide } from 'expo-splash-screen';
+import { Fragment, useEffect, useState, type ComponentProps, type PropsWithChildren } from 'react';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -11,7 +14,6 @@ import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { WebNotifierAlertHost } from '@/components/uiverse/feedback/notifier-alert';
 import NotifierBoundary from '@/components/uiverse/feedback/notifier-boundary';
 import WebAppShell from '@/components/uiverse/navigation/web-app-shell';
-import Loader from '@/components/uiverse/shared/loader';
 import { PostSubmitBehaviorProvider } from '@/contexts/PostSubmitBehaviorContext';
 import { RouteVisibilityProvider, useRouteVisibility } from '@/contexts/RouteVisibilityContext';
 import { ThemeProvider, useAppTheme } from '@/contexts/ThemeContext';
@@ -22,17 +24,23 @@ import { useSession } from '@/hooks/useSession';
 
 import { APP_ROUTE_GUARD_ENTRIES, isAppRouteAllowed } from '@/utils/appRouteGuards';
 
-const AppBootstrapScreen = () => {
-	return (
-		<SafeAreaView className="flex-1 bg-white dark:bg-slate-950">
-			<View className="flex-1 items-center justify-center bg-white dark:bg-slate-950">
-				<Loader />
-			</View>
-		</SafeAreaView>
-	);
+const stackRoutes = Platform.OS === 'web'
+	? APP_ROUTE_GUARD_ENTRIES
+	: APP_ROUTE_GUARD_ENTRIES.filter(entry => entry.isActivePlatform);
+type BootstrapProps = { fontsPending: boolean; retry: () => void };
+
+function PrivateScreen({ children }: PropsWithChildren) {
+	const { user, context } = useSession();
+	const scopeKey = context?.kind === 'group' ? `group:${context.groupId}` : 'personal';
+	return <Fragment key={`${user?.uid ?? ''}:${scopeKey}`}>{children}</Fragment>;
+}
+
+const layoutScreen: NonNullable<ComponentProps<typeof Stack>['screenLayout']> = ({ children, route }) => {
+	const isEntry = route.name === 'index' || stackRoutes.some(entry => entry.isLogin && entry.name === route.name);
+	return isEntry ? <>{children}</> : <PrivateScreen>{children}</PrivateScreen>;
 };
 
-const PresentationStack = () => {
+const PresentationStack = ({ fontsPending, retry }: BootstrapProps) => {
 	const pathname = usePathname();
 	const showWorkspace = pathname !== APP_ROUTE_PATHS.login && pathname !== '/';
 	const { isLoadingTheme } = useAppTheme();
@@ -41,18 +49,18 @@ const PresentationStack = () => {
 	const message = contextError || error || contextNotice || (context?.kind === 'group'
 		? context.role === 'member' ? 'Conta compartilhada · somente consulta' : 'Conta compartilhada'
 		: null);
-	if (isLoadingTheme || isLoadingRouteVisibility || initializing) return <AppBootstrapScreen />;
+	if (fontsPending || isLoadingTheme || isLoadingRouteVisibility || initializing) return <AppBootstrapScreen retry={retry} />;
 	return (
-		<View className="flex-1">
+		<View className="flex-1" onLayout={hide}>
 			{showWorkspace && message && (
                 <SafeAreaView edges={['top']} className="bg-background-0">
                     <FeatureUnavailableNotice showWorkspace message={message} />
                 </SafeAreaView>
             )}
 			<WebAppShell showWorkspace={showWorkspace}>
-				<Stack screenOptions={{ headerShown: false }}>
+				<Stack screenOptions={{ headerShown: false }} screenLayout={layoutScreen}>
 					<Stack.Screen name="index" />
-					{APP_ROUTE_GUARD_ENTRIES.map((entry) => (
+					{stackRoutes.map((entry) => (
 						<Stack.Protected key={entry.name} guard={isAppRouteAllowed(entry, isRouteVisible, !!user)}>
 							<Stack.Screen name={entry.name} />
 						</Stack.Protected>
@@ -63,7 +71,7 @@ const PresentationStack = () => {
 	);
 };
 
-const LayoutWithTheme = () => {
+const LayoutWithTheme = (bootstrap: BootstrapProps) => {
 	const { themeMode } = useAppTheme();
 
 	return (
@@ -71,31 +79,23 @@ const LayoutWithTheme = () => {
 			<GluestackUIProvider mode={themeMode}>
 				<NotifierBoundary>
 					<WebNotifierAlertHost />
-					<PresentationStack />
+					<PresentationStack {...bootstrap} />
 				</NotifierBoundary>
 			</GluestackUIProvider>
 		</GestureHandlerRootView>
 	);
 };
 
-function FinancialWorkspace() {
-	const { user, context } = useSession();
-	const pathname = usePathname();
-	const group = context?.kind === 'group' ? context.groupId : '';
-	const workspace = pathname !== '/' && pathname !== APP_ROUTE_PATHS.login;
-	return <BankAccountsProvider key={workspace ? `${user?.uid ?? ''}:${group}` : 'login'}>
-		<LayoutWithTheme />
-	</BankAccountsProvider>;
-}
-
-export default function AppRoot() {
+function AppProviders({ retry }: { retry: () => void }) {
 	// [[Gerenciamento de Tags]]: category glyphs need their font families ready before any screen renders.
 	const [iconFontsLoaded, iconFontsError] = useFonts({
 		...Ionicons.font,
 		...MaterialCommunityIcons.font,
 		...FontAwesome6.font,
 	});
-	if (!iconFontsLoaded && !iconFontsError) return <AppBootstrapScreen />;
+	useEffect(() => {
+		if (iconFontsError) console.warn('[Lumus] startup: icon-fonts-unavailable');
+	}, [iconFontsError]);
 
 	return (
 		<ThemeProvider>
@@ -103,11 +103,18 @@ export default function AppRoot() {
 				<PostSubmitBehaviorProvider>
 					<RouteVisibilityProvider>
 						<SessionProvider>
-							<FinancialWorkspace />
+							<BankAccountsProvider>
+								<LayoutWithTheme fontsPending={!iconFontsLoaded && !iconFontsError} retry={retry} />
+							</BankAccountsProvider>
 						</SessionProvider>
 					</RouteVisibilityProvider>
 				</PostSubmitBehaviorProvider>
 			</ValueVisibilityProvider>
 		</ThemeProvider>
 	);
+}
+
+export default function AppRoot() {
+	const [attempt, setAttempt] = useState(0);
+	return <AppProviders key={attempt} retry={() => setAttempt(value => value + 1)} />;
 }

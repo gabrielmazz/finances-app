@@ -97,18 +97,16 @@ Conflitos, tentativas, leituras dependentes das Rules e consultas por índices p
 
 Node >=22.13, Java >=21, npm. SDK Firebase 12.19.0 e Rules Unit Testing 5.0.0 foram escolhidos por compatibilidade com Node 22 e Expo; SDK 13/Rules Testing 6 exigem Node >=24.12. O CLI local é fixado em 15.35.0. Não é necessário login administrativo para desenvolvimento demo.
 
+No Ubuntu/WSL, instale `openjdk-21-jre-headless` se `java -version` não encontrar Java 21 ou superior: `sudo apt-get update && sudo apt-get install -y openjdk-21-jre-headless`. O seed só deve rodar depois que Auth e Firestore Emulator estiverem ativos.
+
 ```bash
 npm ci
-# Terminal 1: somente Auth e Firestore no projeto demo
-npm run emulators:start
-# Terminal 2: fixtures sintéticas, sem limpar banco local já existente
-npm run emulators:seed
-npm run dev:local:web
-# Ou Expo Go/mobile:
+# Emuladores, fixtures e servidor Expo Go/Web:
 npm run dev:local
+# No terminal Expo, pressione w para abrir a Web ou leia o QR com Expo Go.
 ```
 
-Fixtures: `legacy@lumus.test`, `incomplete@lumus.test`, `outsider@lumus.test`, `missing@lumus.test`; senha **somente sintética** `Lumus-local-2026!`. O seed cria dados ausentes, sem sobrescrever edições existentes. Emuladores não persistem ao encerrar, por padrão. Ports: Auth 9098, Firestore 8089, hub 4402, logging 4502; bind loopback. Android emulator usa `.env.local` com `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=10.0.2.2`. Dispositivo físico exige configurar separadamente bind/host numa rede local confiável; não exponha o emulador à internet.
+Fixtures: `demo@lumus.test` é a conta de exploração financeira; contém três bancos com abertura e saldo, ganhos, gastos, categorias e vários modelos mensais de gasto e ganho com vencimentos distribuídos pelo mês. `Conta de testes` começa com abertura positiva de R$ 10.000,00 e não recebe movimentos de exemplo, ficando disponível para testar lançamentos bancários. O ciclo atual de aluguel e recebimento de aulas é criado como pago/recebido quando sua data já passou; os demais modelos continuam pendentes. `demo-mae@lumus.test` representa `Mãe da demonstração` e já vem vinculada à conta demo, com consulta bilateral e permissões de gravação inicialmente vazias. `legacy@lumus.test` mantém os dados de compatibilidade; `incomplete@lumus.test`, `outsider@lumus.test` e `missing@lumus.test` servem aos outros cenários. A senha das contas é **somente sintética** `Lumus-local-2026!`. O seed cria dados ausentes, sem sobrescrever edições existentes. Emuladores não persistem ao encerrar, por padrão. Ports: Auth 9098, Firestore 8089, hub 4402, logging 4502. O modo manual `npm run emulators:start` mantém bind loopback. O comando unificado usa `firebase.local.device.json`, que liga Auth/Firestore em todas as interfaces. O cliente Web usa loopback quando aberto em `localhost`; o Expo Go acessa o IP da rede local configurado pelo comando. Metro usa a porta 8082. Em Windows/WSL, o telefone exige rede espelhada e firewall limitada à sub-rede confiável; não exponha o emulador à internet. Android emulator ainda pode usar `10.0.2.2` com `.env.local` em fluxos manuais.
 
 ```bash
 npm run check

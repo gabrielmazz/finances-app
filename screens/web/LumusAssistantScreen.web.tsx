@@ -661,7 +661,7 @@ export default function LumusAssistantScreenWeb() {
 										disabled={isSubmitDisabled}
 										className={ASSISTANT_CLASS_NAMES.sendButton}
 									>
-										<Icon as={Send} size="md" className="text-lumus-on-accent" />
+										<Icon as={Send} size="md" className="text-white" />
 									</PromptInputSubmit>
 								</PromptInputTools>
 								{recorderState.isRecording ? <Text className={`${ASSISTANT_CLASS_NAMES.composerHint} text-error-600 dark:text-error-400`}>Gravando… {Math.min(60, Math.round(recorderState.durationMillis / 1000))}s de 60s. Clique no microfone para parar.</Text> : null}

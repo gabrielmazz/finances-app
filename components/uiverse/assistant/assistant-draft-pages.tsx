@@ -134,7 +134,7 @@ export const AssistantPaginationDock = ({
 												onPress={() => onSelect(group.id, action.clientActionId)}
 												className={selected ? ASSISTANT_CLASS_NAMES.draftPagerButtonActive : ASSISTANT_CLASS_NAMES.draftPagerButton}
 											>
-												<Text bold className={selected ? 'text-lumus-on-accent' : ASSISTANT_CLASS_NAMES.choiceText}>{index + 1}{statusMark}</Text>
+												<Text bold className={selected ? 'text-white' : ASSISTANT_CLASS_NAMES.choiceText}>{index + 1}{statusMark}</Text>
 											</Pressable>
 										);
 									})}

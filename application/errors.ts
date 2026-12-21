@@ -5,7 +5,18 @@ export function errorMessage(error: unknown): string {
 			: error instanceof Error
 				? error.message
 				: '';
+	if (code === 'context/record-owner-mismatch') return 'Selecione um banco e uma categoria do mesmo titular.';
 	if (code === 'read-only/operation') return 'Esta versão permite apenas consultas. Nenhuma alteração foi realizada.';
+	const relationshipErrors: Record<string, string> = {
+		'relationships/operation-denied': 'O titular precisa liberar esta ação em Meu perfil.',
+		'relationships/permissions-changed': 'As permissões mudaram em outra sessão. Feche o painel e abra novamente.',
+		'relationships/invalid-target': 'Informe o ID de outra pessoa, disponível em Meu perfil.',
+		'relationships/not-found': 'Conta não encontrada. Confira o ID informado.',
+		'relationships/changed': 'O vínculo mudou. Volte à lista e confira a solicitação atual.',
+		'relationships/incompatible': 'Este vínculo antigo precisa de revisão.',
+		'relationships/quota': 'Limite de convites e aceites atingido. Tente novamente em um minuto.',
+	};
+	if (relationshipErrors[code]) return relationshipErrors[code];
 	const bankErrors: Record<string, string> = {
 		'banks/not-released': 'Bancos e saldo inicial ainda estão em homologação. Use o ambiente de testes.',
 		'banks/invalid-context': 'Não foi possível identificar um contexto financeiro autorizado.',
@@ -33,6 +44,7 @@ export function errorMessage(error: unknown): string {
 		'banks/reference-before-migration': 'Informe um saldo do banco com data e horário a partir da captura do histórico.',
 		'banks/reference-archive-unavailable': 'Esta conta de referência ainda não pode ser arquivada.',
 		'banks/nonzero-archive': 'Só é possível arquivar uma conta com saldo zero. O saldo não foi alterado.',
+		'banks/open-credit-invoice': 'Quite as compras no crédito antes de arquivar esta conta.',
 		'banks/archived': 'Esta conta está arquivada e não permite alterações.',
 		'banks/intent-storage-unavailable': 'Não foi possível guardar o identificador do cadastro neste navegador. Use um navegador atualizado e permita o armazenamento local.',
 	};
@@ -62,6 +74,8 @@ export function errorMessage(error: unknown): string {
 		'movements/before-opening': 'A data deve ser igual ou posterior à abertura da conta.',
 		'movements/invalid-account': 'Selecione uma conta ativa com saldo disponível.',
 		'movements/cash-history-unavailable': 'O histórico em dinheiro está indisponível nesta versão.',
+		'movements/cash-not-released': 'Lançamentos em dinheiro ainda estão indisponíveis neste ambiente. Os dados continuam no formulário.',
+		'movements/mandatory-cash-unavailable': 'A confirmação deste lançamento obrigatório exige uma conta bancária.',
 		'movements/same-account': 'Selecione contas diferentes para a transferência.',
 		'movements/insufficient-balance': 'O saldo da conta é insuficiente. Atualize o saldo e confira o valor.',
 		'movements/unsupported-edit': 'Esta movimentação não permite edição.',
@@ -69,12 +83,16 @@ export function errorMessage(error: unknown): string {
 		'movements/invalid-category': 'Selecione uma categoria ativa compatível com o lançamento.',
 		'movements/conflict': 'O lançamento foi alterado em outro acesso. Atualize e tente novamente.',
 		'movements/operation-conflict': 'O envio anterior tem outros dados. Confira o extrato e abra um novo formulário para outra movimentação.',
-		'movements/incomplete-operation': 'Não foi possível confirmar as duas pontas da transferência. Confira os extratos antes de continuar.',
+		'movements/incomplete-operation': 'Não foi possível confirmar todas as partes da operação. Confira os extratos antes de continuar.',
+		'movements/invalid-credit-purchase': 'Esta compra não está disponível para quitação ou pertence a outra conta.',
+		'movements/credit-payment-first': 'Cancele a quitação no Bank Movement antes de editar ou cancelar esta compra.',
 		'movements/invalid-explanation': 'Informe uma observação com até 500 caracteres.',
 		'mandatory/not-found': 'Modelo obrigatório indisponível. Atualize a lista e tente novamente.',
 		'mandatory/invalid-id': 'Modelo obrigatório inválido. Abra o registro pela lista.',
 		'mandatory/invalid-date': 'Informe uma data válida para o início das parcelas.',
 		'mandatory/invalid-content': 'Confira o nome e a descrição do modelo.',
+		'mandatory/invalid-payment-method': 'Crédito só pode ser definido em um gasto obrigatório vinculado a uma conta bancária.',
+		'mandatory/payment-method-conflict': 'A modalidade deste gasto mudou. Atualize o modelo e tente novamente.',
 		'mandatory/invalid-amount': 'Informe um valor válido para o modelo.',
 		'mandatory/invalid-due-day': 'Confira o dia de vencimento informado.',
 		'mandatory/invalid-installments': 'Confira a quantidade e o valor das parcelas.',

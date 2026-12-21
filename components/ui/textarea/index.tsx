@@ -8,6 +8,7 @@ import {
   useStyleContext,
 } from '@gluestack-ui/utils/nativewind-utils';
 import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
+import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
 
 const SCOPE = 'TEXTAREA';
 const UITextarea = createTextarea({
@@ -16,7 +17,7 @@ const UITextarea = createTextarea({
 });
 
 const textareaStyle = tva({
-  base: 'h-25 w-full rounded-control border border-slate-200 bg-white web:border web:border-slate-200 data-[focus=true]:border-lumus-accent native:data-[focus=true]:border-2 data-[focus=true]:web:ring-2 data-[focus=true]:web:ring-lumus-accent data-[invalid=true]:border-error-700 native:data-[invalid=true]:border-2 data-[disabled=true]:opacity-40 dark:border-slate-800 dark:bg-slate-950 dark:web:border-slate-800',
+  base: `h-25 w-full rounded-control border border-slate-200 bg-white web:border web:border-slate-200 ${LUMUS_CLASS_NAMES.inputInteraction} data-[focus=true]:border-lumus-accent native:data-[focus=true]:border-2 data-[focus=true]:web:ring-2 data-[focus=true]:web:ring-lumus-accent data-[invalid=true]:border-error-700 native:data-[invalid=true]:border-2 data-[disabled=true]:opacity-40 dark:border-slate-800 dark:bg-slate-950 dark:web:border-slate-800`,
 
   variants: {
     variant: {

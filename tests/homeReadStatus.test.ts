@@ -9,10 +9,10 @@ jest.mock('../contexts/BankAccountsContext', () => ({ useBankAccounts: jest.fn()
 jest.mock('../hooks/useRecentMovements', () => ({ useRecentMovements: () => ({ items: [], cashIncomplete: false, incomplete: false, loading: false, error: null, refresh: jest.fn() }) }));
 const { useBankAccounts } = require('../contexts/BankAccountsContext');
 
-async function readHome() {
+async function readHome(loadHistory = false) {
   const renderer = createRoot();
   let overview!: ReturnType<typeof useHomeScreenData>['overview'];
-  function Home() { overview = useHomeScreenData().overview; return null; }
+  function Home() { overview = useHomeScreenData(undefined, loadHistory).overview; return null; }
   await act(async () => { renderer.render(React.createElement(Home)); });
   await act(async () => { renderer.unmount(); });
   return overview;
@@ -23,7 +23,7 @@ it('distinguishes incomplete historical access from an empty account list', asyn
   useBankAccounts.mockReturnValue(base);
   expect((await readHome()).warning).toBeNull();
   useBankAccounts.mockReturnValue({ ...base, active: { ...base.active, issues: 1, contextUnverified: true } });
-  expect((await readHome()).warning).toContain('Encontramos contas antigas');
+  expect((await readHome()).warning).toBeNull();
   useBankAccounts.mockReturnValue({ ...base, active: { ...base.active, unavailable: true } });
   expect((await readHome()).warning).toContain('Nenhuma conta pessoal antiga ativa');
   useBankAccounts.mockReturnValue({ ...base, sharedReadStatus: 'authorized', active: { ...base.active, unavailable: true } });
@@ -41,7 +41,7 @@ it('distinguishes incomplete historical access from an empty account list', asyn
   expect((await readHome()).data.bankBalances).toHaveLength(1);
   expect((await readHome()).historyError).toBeNull();
   useBankAccounts.mockReturnValue({ ...base, scope: { uid: 'owner', kind: 'personal', id: 'owner' }, active: { ...base.active, complete: false } });
-  expect((await readHome()).historyError).toContain('verificar todas as contas');
+  expect((await readHome(true)).historyError).toContain('verificar todas as contas');
   useBankAccounts.mockReturnValue({ ...base, active: { ...base.active, error: 'Acesso negado' } });
   expect((await readHome()).error).toBe('Acesso negado');
 });

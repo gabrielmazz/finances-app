@@ -15,7 +15,7 @@ import { useUserProfile } from '@/hooks/useUserProfile';
 import { cn } from '@/lib/utils';
 import { APP_ROUTE_PATHS,createAppHref } from '@/utils/navigation';
 import { Link } from 'expo-router';
-import { Copy,UsersRound } from 'lucide-react';
+import { Copy,UsersRound } from 'lucide-react-native';
 import React from 'react';
 import { Image,useWindowDimensions,View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,9 +48,8 @@ export default function PerfilPersonScreen() {
 			: state.accessSummary.monitoredRecordsCount;
 	const handleCopyId = async () => {
 		const copied = await state.copyId();
-		const isCurrent = beginFeedback();
-		if (copied && isCurrent()) {
-			showNotifierAlert({ description: 'ID copiado para a área de transferência.', type: 'success', isDarkMode });
+		if (copied) {
+			showNotifierAlert({ title: 'ID copiado', description: 'Seu ID foi copiado para a área de transferência.', type: 'success', isDarkMode });
 		}
 	};
 
@@ -117,7 +116,7 @@ export default function PerfilPersonScreen() {
 						</div>
 										</div>
 									<HStack className="mt-6 w-full grow gap-3">
-										<button type="submit" disabled={state.saving || !state.dirty} aria-busy={state.saving} className={cn(ui.primaryButton, 'min-h-12 flex-1 px-5 font-bold text-lumus-on-accent')}>
+										<button type="submit" disabled={state.saving || !state.dirty} aria-busy={state.saving} className={cn(ui.primaryButton, 'min-h-12 flex-1 px-5 font-bold text-white')}>
 											{state.saving ? 'Salvando…' : 'Salvar alterações'}
 										</button>
 										{state.dirty && <button type="button" disabled={state.saving} onClick={state.reset} className={cn(ui.secondaryButton, ui.focusRing, 'min-h-12 flex-1 px-5 disabled:opacity-50')}>Descartar alterações</button>}
@@ -154,7 +153,7 @@ export default function PerfilPersonScreen() {
 										className={cn(form.input.replace(` ${ui.focusRing}`, ''), 'pointer-events-none min-w-0 flex-1 select-text opacity-40')} />
 									<button type="button" onClick={() => void handleCopyId()} aria-label="Copiar meu ID" className={cn(ui.iconButton, ui.surface, 'inline-flex shrink-0 items-center justify-center bg-transparent p-0 text-yellow-600 dark:text-yellow-300')}><Copy size={18} aria-hidden /></button>
 								</HStack>
-								{isRouteVisible('addUserRelation') && <Link href={createAppHref(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, ui.focusRing, 'mt-3 flex min-h-12 w-full items-center justify-center gap-2 px-4 text-base font-bold no-underline')}><UsersRound size={18} aria-hidden />Relacionar usuário</Link>}
+								{isRouteVisible('addUserRelation') && <Link href={createAppHref(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, ui.focusRing, 'mt-3 flex min-h-12 w-full items-center justify-center gap-2 px-4 text-base font-bold no-underline')}><UsersRound size={18} aria-hidden />Gerenciar vínculos</Link>}
 							</section>
 						</div>
 					) : null}

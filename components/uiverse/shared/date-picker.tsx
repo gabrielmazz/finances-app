@@ -1,1 +1,1 @@
-export { DatePickerField as default, DatePickerField } from './date-picker.native';
+export { DatePickerField as default, DatePickerField, DateRangePickerField } from './date-picker.native';

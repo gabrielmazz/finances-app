@@ -4,7 +4,7 @@ import { getFirebaseClient } from '../firebase/client';
 import { createBank, readBank, updateBank } from '../firebase/banks';
 import { beginAnotherBank, pendingBankIntent } from '../application/bankIntents';
 import { errorMessage } from '../application/errors';
-import type { AccountType, BankAccount, BankRef } from '../domain/banks';
+import { canManagePersonalScope, canUseRecordPermission, ownBankScope, type AccountType, type BankAccount, type BankRef } from '../domain/banks';
 import { useBankAccounts } from '../contexts/BankAccountsContext';
 import { useSession } from './useSession';
 import { usePostSubmitBehavior } from './usePostSubmitBehavior';
@@ -22,8 +22,8 @@ export function useBankAccountForm() {
 	const accounts = useBankAccounts(),
 		session = useSession(),
 		applyPostSubmit = usePostSubmitBehavior('addRegisterBank');
-	const scope = accounts.scope,
-		identity = scope ? `${scope.uid}:${scope.kind}:${scope.id}:${source}:${id || 'create'}` : null;
+	const scope = React.useMemo(() => accounts.scope && (ref ? accounts.scope : ownBankScope(accounts.scope)), [accounts.scope, ref]);
+	const identity = scope ? `${scope.uid}:${scope.kind}:${scope.id}:${source}:${id || 'create'}` : null;
 	const latestIdentity = React.useRef(identity);
 	latestIdentity.current = identity;
 	const owner = React.useRef<string | null>(null),
@@ -46,8 +46,8 @@ export function useBankAccountForm() {
 		[nameValidationError, setNameValidationError] = React.useState<string | null>(null);
 	const referenceRequired = loaded?.migrated === true && loaded.openingDate === null;
 	const canWrite =
-		!!scope &&
-		(scope.kind === 'personal' || (session.context?.kind === 'group' && session.context.role === 'admin'));
+		!!scope && (!ref || canUseRecordPermission(scope, ref.id, 'banks')) &&
+		(canManagePersonalScope(scope) || (session.context?.kind === 'group' && session.context.role === 'admin'));
 	function fill(bank: BankAccount) {
 		setNameBank(bank.name);
 		setSelectedColor(bank.colorHex);

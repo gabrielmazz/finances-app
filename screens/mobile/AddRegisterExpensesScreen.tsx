@@ -3,7 +3,7 @@ import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useMovementFormEntry } from '@/hooks/useMovementFormEntry';
-import { movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
+import { categoryMatchesBank, movementCategorySelection, useMovementOptions } from '@/hooks/useMovementOptions';
 import { useMovementSubmit } from '@/hooks/useMovementSubmit';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import { errorMessage } from '@/application/errors';
@@ -27,17 +27,15 @@ ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
 import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
-import {
-Radio,
-RadioGroup,
-RadioIcon,
-RadioIndicator,
-RadioLabel,
-} from '@/components/ui/radio';
 import { Text } from '@/components/ui/text';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
 import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components/uiverse/banks/bank-actionsheet-selector';
+import {
+	EXPENSE_PAYMENT_FORMAT_OPTIONS,
+	EXPENSE_PAYMENT_METHOD_OPTIONS,
+	PaymentChoiceCard,
+} from '@/components/uiverse/transactions/payment-choice-card';
 import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import DatePickerField from '@/components/uiverse/shared/date-picker';
@@ -64,14 +62,13 @@ import {
 type TagUsageType
 } from '@/utils/tagUsage';
 
-import { CircleIcon } from '@/components/ui/icon';
 import type { TagIconFamily,TagIconSelection,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
 import { Info } from 'lucide-react-native';
 
 import AddExpenseIllustration from '../../assets/UnDraw/addRegisterExpanseScreen.svg';
 
-import { LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { LUMUS_FORM_CLASS_NAMES, LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 
@@ -202,10 +199,8 @@ export default function AddRegisterExpensesScreen() {
 		heroHeight,
 		infoCardStyle,
 		insets,
-		switchRadioClassName,
 		switchRadioIndicatorClassName,
 		switchRadioIconClassName,
-		switchRadioLabelClassName,
 	} = useScreenStyles();
 
 	const [expenseName, setExpenseName] = React.useState('');
@@ -278,6 +273,7 @@ export default function AddRegisterExpensesScreen() {
 		templateTagIconName?: string | string[];
 		templateTagIconStyle?: string | string[];
 		templateMandatoryExpenseId?: string | string[];
+		templateMandatoryExpensePaymentMethod?: string | string[];
 		templateMandatoryExpenseSettlement?: string | string[];
 		templateMandatoryExpenseInstallmentsCount?: string | string[];
 		templateLockTag?: string | string[];
@@ -291,7 +287,6 @@ export default function AddRegisterExpensesScreen() {
 	}, [params.expenseId]);
 	const isEditing = Boolean(editingExpenseId);
 	const { movement: editableMovement, record: existingMovement, loading: isLoadingExisting, ready: isMovementReady, error: movementLoadError, retry: retryMovementLoad } = useMovementFormEntry(editingExpenseId);
-	const { banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, loadMoreTags, hasMoreTags, isLoadingMoreTags, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement);
 
 	const templateData = React.useMemo(() => {
 		const decodeParam = (value?: string | string[]) => {
@@ -326,6 +321,7 @@ export default function AddRegisterExpensesScreen() {
 		const dueDay = parseNumberParam(params.templateDueDay);
 		const usesBusinessDaysParam = decodeParam(params.templateUsesBusinessDays);
 		const mandatoryExpenseId = decodeParam(params.templateMandatoryExpenseId);
+		const mandatoryExpensePaymentMethod = decodeParam(params.templateMandatoryExpensePaymentMethod);
 		const mandatoryExpenseSettlement = decodeParam(params.templateMandatoryExpenseSettlement);
 		const installmentsToSettle = parseNumberParam(params.templateMandatoryExpenseInstallmentsCount);
 		const lockTagParam = decodeParam(params.templateLockTag);
@@ -364,6 +360,7 @@ export default function AddRegisterExpensesScreen() {
 			dueDay,
 			usesBusinessDays: usesBusinessDaysParam === '1',
 			mandatoryExpenseId,
+			paymentMethod: mandatoryExpensePaymentMethod === 'credit' ? 'credit' as const : undefined,
 			isMandatoryExpenseSettlement: mandatoryExpenseSettlement === '1',
 			installmentsToSettle,
 			lockTag: lockTagParam === '1',
@@ -382,6 +379,7 @@ export default function AddRegisterExpensesScreen() {
 		params.templateTagIconStyle,
 		params.templateLockTag,
 		params.templateMandatoryExpenseId,
+		params.templateMandatoryExpensePaymentMethod,
 		params.templateMandatoryExpenseSettlement,
 		params.templateMandatoryExpenseInstallmentsCount,
 		params.templateName,
@@ -389,6 +387,7 @@ export default function AddRegisterExpensesScreen() {
 		params.templateTagName,
 		params.templateValueInCents,
 	]);
+	const { scope: movementScope, banks, tags, optionsError, isLoadingBanks, isLoadingTags, loadMoreBanks, reloadTags, reloadBanks } = useMovementOptions('expense', editableMovement, selectedBankId, templateData?.mandatoryExpenseId);
 
 	const linkedMandatoryExpenseId = React.useMemo(
 		() => (templateData?.mandatoryExpenseId ? templateData.mandatoryExpenseId : null),
@@ -463,7 +462,7 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 	const openInlineCategory = useInlineCategory('expense', APP_ROUTE_PATHS.addRegisterExpenses, category => {
 		handleSelectTag({ ...category, id: category.source + ':' + category.id });
-	});
+	}, selectedBankId);
 	const handleOpenAddTagScreen = React.useCallback(() => {
 		if (isAddTagButtonDisabled) {
 			return;
@@ -473,9 +472,10 @@ export default function AddRegisterExpensesScreen() {
 	}, [openInlineCategory, isAddTagButtonDisabled]);
 
 	const handleSelectBank = React.useCallback((bank: BankActionsheetOption) => {
+		if (!categoryMatchesBank(movementScope, selectedTagId, bank.id)) setSelectedTagId(null);
 		setSelectedBankId(bank.id);
 		setSelectedMovementBankName(bank.name);
-	}, []);
+	}, [movementScope, selectedTagId]);
 
 	React.useEffect(() => {
 		setValuesRadioMoneyFormat(moneyFormat ? 'Pagamento em Dinheiro' : 'Pagamento em Banco');
@@ -507,6 +507,7 @@ export default function AddRegisterExpensesScreen() {
 		if (templateData.name) {
 			setExpenseName(templateData.name);
 		}
+		if (templateData.mandatoryExpenseId) setPaymentMethod(templateData.paymentMethod ?? 'debit');
 
 		if (typeof templateData.valueInCents === 'number' && templateData.valueInCents > 0) {
 			setExpenseValueCents(templateData.valueInCents);
@@ -550,17 +551,23 @@ export default function AddRegisterExpensesScreen() {
 	}, []);
 
 	const handleSubmit = React.useCallback(async (_options: SubmitOptions = {}) => {
-		if ((moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) || params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (params.investmentIdForAdjustment) { showFeatureUnavailable(); return; }
+		if (linkedMandatoryExpenseId && templateData?.paymentMethod === 'credit' && !supportsNewPaymentFields) { showFeatureUnavailable(); return; }
+		if (moneyFormat && (!supportsNewPaymentFields || linkedMandatoryExpenseId)) {
+			showNotifierAlert({ type: 'info', description: errorMessage(new Error(linkedMandatoryExpenseId
+				? 'movements/mandatory-cash-unavailable' : 'movements/cash-not-released')) });
+			return;
+		}
 		if ((!moneyFormat && !selectedBankId) || !selectedTagId || !expenseValueCents) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
 		const [day, month, year] = expenseDate.split('/');
 		try {
-			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) && paymentMethod ? { paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToSettle ?? 1, expectedCents: plannedAmount } : undefined))) return;
+			if (!(await submit({ name: expenseName, type: 'expense', amountCents: expenseValueCents, accountId: moneyFormat ? null : selectedBankId, ...category, date: `${year}-${month}-${day}`, explanation: explanationExpense ?? '', paymentFormats: [], ...(!moneyFormat && (isTemplateLocked ? templateData?.paymentMethod === 'credit' : (supportsNewPaymentFields || editableMovement?.paymentMethod) && !!paymentMethod) ? { paymentMethod: isTemplateLocked ? 'credit' : paymentMethod } : {}) }, editableMovement, linkedMandatoryExpenseId ? { id: linkedMandatoryExpenseId, installments: templateData?.installmentsToSettle ?? 1, expectedCents: plannedAmount } : undefined))) return;
 			showNotifierAlert({ type: 'success', description: isEditing ? 'Despesa atualizada.' : 'Despesa cadastrada.' });
 			navigateToHomeDashboard();
 		} catch (error) { showNotifierAlert({ type: 'error', description: errorMessage(error) }); }
-	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToSettle, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
+	}, [moneyFormat, paymentMethod, isTemplateLocked, supportsNewPaymentFields, plannedAmount, linkedMandatoryExpenseId, templateData?.installmentsToSettle, templateData?.paymentMethod, params.investmentIdForAdjustment, selectedBankId, selectedTagId, expenseValueCents, expenseDate, expenseName, explanationExpense, editableMovement, submit, isEditing]);
 
 	const handleCloseMandatoryExpenseSuggestionModal = React.useCallback(() => {
 		setMandatoryExpenseSuggestion(null);
@@ -692,13 +699,11 @@ export default function AddRegisterExpensesScreen() {
 	}, [mandatoryExpenseSuggestion]);
 
 	const screenTitle = 'Registro de Despesa';
-	const bankHelperMessage = moneyFormat
-		? 'Pagamentos em dinheiro não ficam vinculados a banco.'
-		: isLoadingBanks
-			? 'Carregando bancos disponíveis...'
-			: banks.length === 0
-				? 'Cadastre um banco para vincular esta despesa.'
-				: 'Selecione onde essa saída foi lançada.';
+	const bankHelperMessage = isLoadingBanks
+		? 'Carregando bancos disponíveis...'
+		: banks.length === 0
+			? 'Cadastre um banco para vincular esta despesa.'
+			: 'Selecione onde essa saída foi lançada.';
 	const selectedTagIconColor = isDarkMode ? '#FCD34D' : '#D97706';
 	const selectedTagIconContainerClassName = isDarkMode
 		? 'border border-slate-800 bg-slate-900'
@@ -826,9 +831,9 @@ export default function AddRegisterExpensesScreen() {
 													accessibilityRole="button"
 													accessibilityLabel="Informações sobre a observação da despesa"
 												>
-													<Info
-														size={14}
-														color={isDarkMode ? '#94A3B8' : '#64748B'}
+										<Info
+											size={14}
+											color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted}
 														style={{ marginLeft: 4 }}
 													/>
 												</Pressable>
@@ -878,9 +883,9 @@ export default function AddRegisterExpensesScreen() {
 													accessibilityRole="button"
 													accessibilityLabel="Informações sobre o formato de pagamento"
 												>
-													<Info
-														size={14}
-														color={isDarkMode ? '#94A3B8' : '#64748B'}
+										<Info
+											size={14}
+											color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted}
 														style={{ marginLeft: 4 }}
 													/>
 												</Pressable>
@@ -899,84 +904,85 @@ export default function AddRegisterExpensesScreen() {
 											</PopoverContent>
 										</Popover>
 									</HStack>
-									<View className={`${fieldContainerCardClassName} px-4 py-3 pt-4 pb-4`}>
-										<RadioGroup
-											value={valuesRadioMoneyFormat}
-											onChange={handleRadioMoneyFormatChange}
+									<PaymentChoiceCard
+										accessibilityLabel="Formato de pagamento"
+										value={valuesRadioMoneyFormat}
+										onChange={handleRadioMoneyFormatChange}
+										options={EXPENSE_PAYMENT_FORMAT_OPTIONS}
+										indicatorClassName={switchRadioIndicatorClassName}
+										iconClassName={switchRadioIconClassName}
+										isDisabled={isMoneyFormatSelectionDisabled}
+									/>
+									{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
+						<VStack className="mt-3">
+							<HStack className="mb-2 ml-1 items-center gap-2">
+								<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Modalidade do pagamento</Text>
+								<Popover
+									placement="bottom"
+									size="md"
+									offset={0}
+									shouldFlip
+									focusScope={false}
+									trapFocus={false}
+									trigger={triggerProps => (
+										<Pressable
+											{...triggerProps}
+											hitSlop={8}
+											accessibilityRole="button"
+											accessibilityLabel="Informações sobre a modalidade do pagamento"
 										>
-											<HStack space="2xl">
-												<Radio
-													value="Pagamento em Banco" accessibilityLabel="Pagamento em Banco"
-													className={switchRadioClassName}
-													isDisabled={isMoneyFormatSelectionDisabled}
-												>
-													<RadioIndicator className={switchRadioIndicatorClassName}>
-														<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-													</RadioIndicator>
-													<RadioLabel className={`${switchRadioLabelClassName} text-sm`}>
-														Pagamento em Banco
-													</RadioLabel>
-												</Radio>
-												<Radio
-													value="Pagamento em Dinheiro" accessibilityLabel="Pagamento em Dinheiro"
-													className={switchRadioClassName}
-													isDisabled={isMoneyFormatSelectionDisabled}
-												>
-													<RadioIndicator className={switchRadioIndicatorClassName}>
-														<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-													</RadioIndicator>
-													<RadioLabel className={`${switchRadioLabelClassName} text-sm`}>
-														Pagamento em Dinheiro
-													</RadioLabel>
-												</Radio>
-											</HStack>
-										</RadioGroup>
-										{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
-											<VStack className="mt-3 gap-2">
-												<Text className={bodyText}>Modalidade do pagamento</Text>
-												<RadioGroup accessibilityLabel="Modalidade do pagamento" value={paymentMethod ?? ''} onChange={value => {
-													if (value === 'debit' || value === 'credit') setPaymentMethod(value);
-												}}>
-													<HStack className="flex-wrap gap-4">
-														{(['debit', 'credit'] as const).map(method => (
-															<Radio key={method} value={method} accessibilityLabel={method === 'debit' ? 'Débito' : 'Crédito'} className="min-h-touch gap-2" isDisabled={isFormBusy}>
-																<RadioIndicator className={switchRadioIndicatorClassName}>
-																	<RadioIcon as={CircleIcon} className={switchRadioIconClassName} />
-																</RadioIndicator>
-																<RadioLabel className={bodyText}>{method === 'debit' ? 'Débito' : 'Crédito'}</RadioLabel>
-															</Radio>
-														))}
-													</HStack>
-												</RadioGroup>
-												{paymentMethod === 'credit' ? <Text className={helperText}>A compra entra nas despesas sem debitar o banco. A fatura não é controlada pelo Lumus.</Text> : null}
-											</VStack>
-										) : null}
+										<Info size={14} color={isDarkMode ? LUMUS_RUNTIME_COLORS.dark.textMuted : LUMUS_RUNTIME_COLORS.light.textMuted} />
+										</Pressable>
+									)}
+								>
+									<PopoverBackdrop className="bg-transparent" />
+									<PopoverContent className="max-w-[260px] rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+										<PopoverBody className="px-3 py-3">
+											<Text className={`${bodyText} text-xs leading-5`}>
+												Débito: o valor sai do saldo da conta ao registrar a despesa. Crédito: a compra entra na fatura e só reduz o saldo quando for quitada no Bank Movement.
+											</Text>
+										</PopoverBody>
+									</PopoverContent>
+								</Popover>
+							</HStack>
+											<PaymentChoiceCard
+												accessibilityLabel="Modalidade do pagamento"
+												value={paymentMethod ?? ''}
+												onChange={setPaymentMethod}
+												options={EXPENSE_PAYMENT_METHOD_OPTIONS}
+												indicatorClassName={switchRadioIndicatorClassName}
+												iconClassName={switchRadioIconClassName}
+												isDisabled={isFormBusy}
+											/>
+										</VStack>
+									) : isTemplateLocked && templateData?.paymentMethod === 'credit' ? (
+										<Text className={`${helperText} mt-3`}>Esta despesa será registrada no crédito da conta selecionada. O saldo só diminui quando você quitar a compra no Bank Movement.</Text>
+									) : null}
 
-										{valuesRadioMoneyFormat === 'Pagamento em Banco' && (
-											<VStack className="mt-4">
-												<Text className={LUMUS_FORM_CLASS_NAMES.label}>Banco</Text>
-												<BankActionsheetSelector
-													options={banks}
-													selectedId={selectedBankId}
-													selectedLabel={selectedBankLabel}
-													selectedOption={selectedBankOption}
-													onSelect={handleSelectBank}
+									{valuesRadioMoneyFormat === 'Pagamento em Banco' && (
+										<VStack className="mt-4">
+											<Text className={LUMUS_FORM_CLASS_NAMES.label}>Banco</Text>
+											<BankActionsheetSelector
+												options={banks}
+												selectedId={selectedBankId}
+												selectedLabel={selectedBankLabel}
+												selectedOption={selectedBankOption}
+												onSelect={handleSelectBank}
 												onEndReached={() => void loadMoreBanks()}
-													isDisabled={isBankSelectDisabled}
-													isDarkMode={isDarkMode}
-													bodyTextClassName={bodyText}
-													helperTextClassName={helperText}
-													triggerClassName={fieldBankContainerClassName}
-													placeholder="Selecione o banco vinculado"
-													sheetTitle="Escolha o banco da despesa"
-													emptyMessage="Nenhum banco disponível."
-													triggerHint={bankHelperMessage}
-													disabledHint={bankHelperMessage}
-													accessibilityLabel="Selecionar banco da despesa"
-												/>
-											</VStack>
-										)}
-									</View>
+												isDisabled={isBankSelectDisabled}
+												isDarkMode={isDarkMode}
+												bodyTextClassName={bodyText}
+												helperTextClassName={helperText}
+												triggerClassName={fieldBankContainerClassName}
+												placeholder="Selecione o banco vinculado"
+												sheetTitle="Escolha o banco da despesa"
+												emptyMessage="Nenhum banco disponível."
+												triggerHint={bankHelperMessage}
+												disabledHint={bankHelperMessage}
+												accessibilityLabel="Selecionar banco da despesa"
+											/>
+										</VStack>
+									)}
 								</VStack>
 
 								<VStack className="mb-4">
@@ -1007,9 +1013,6 @@ export default function AddRegisterExpensesScreen() {
 											selectedLabel={selectedTagLabel}
 											selectedOption={selectedTagOption}
 											onSelect={handleSelectTag}
-												onOpen={() => { if (!tags.length && hasMoreTags) void loadMoreTags(); }}
-												onLoadMore={hasMoreTags ? () => void loadMoreTags() : undefined}
-												isLoadingMore={isLoadingMoreTags}
 											isDisabled={isTagSelectDisabled}
 											isDarkMode={isDarkMode}
 											bodyTextClassName={bodyText}

@@ -8,6 +8,6 @@ versao: 3.0.0
 
 # Componentes por Sistema
 
-`components/uiverse` conserva caminhos lógicos; `components/mobile` e `components/web` mantêm as implementações específicas. Os sistemas visuais são navigation, shared, feedback, banks, categories, recurring, dashboard, reports, investments, annotations e assistant.
+`components/uiverse` conserva caminhos lógicos; `components/mobile` e `components/web` mantêm as implementações específicas. Os sistemas visuais são navigation, shared, feedback, banks, categories, recurring, transactions, dashboard, reports, investments, annotations e assistant. `transactions` inclui o `PaymentChoiceCard`: usado nos grupos de formato e modalidade de pagamento das despesas e nos grupos de formato do ganho e recebimento das receitas, nas variantes Web e Mobile. Campos de formulário reutilizam o contrato `inputInteraction` de `design-system/tokens.ts`; os adaptadores Mantine o compõem em `design-system/mantine.ts`. Os dropdowns Web reaproveitam `components/web/shared/web-select-field.tsx`; seletores de conta e outros formulários mantêm implementação nativa Gluestack e Web adaptada por plataforma.
 
 Gráficos/editor com `'use dom'` mantêm a fronteira Expo DOM e propriedades serializáveis. Componentes nativos não são convertidos para DOM. `recurring-contracts.tsx` conserva o formulário visual sem executor, consulta ou recuperação financeira. [[Componentes UI]] e [[Remoção do Backend]] descrevem os limites atuais.

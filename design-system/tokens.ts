@@ -65,6 +65,53 @@ export const LUMUS_FINANCIAL_GRADIENTS = {
 	positive: ['#065F46', '#10B981'],
 } as const;
 
+export const LUMUS_MANDATORY_MOVEMENT_COLORS = {
+	gain: {
+		light: { accent: '#4D7C0F', surface: '#F7FEE7', border: '#D9F99D', line: 'rgba(77, 124, 15, 0.28)' },
+		dark: { accent: '#A3E635', surface: 'rgba(163, 230, 53, 0.12)', border: 'rgba(163, 230, 53, 0.3)', line: 'rgba(163, 230, 53, 0.3)' },
+		gradient: ['#365314', '#84CC16'] as [string, string],
+	},
+	expense: {
+		light: { accent: '#BE123C', surface: '#FFF1F2', border: '#FECDD3', line: 'rgba(190, 18, 60, 0.28)' },
+		dark: { accent: '#FDA4AF', surface: 'rgba(251, 113, 133, 0.12)', border: 'rgba(251, 113, 133, 0.3)', line: 'rgba(251, 113, 133, 0.3)' },
+		gradient: ['#881337', '#FB7185'] as [string, string],
+	},
+} as const;
+
+export const LUMUS_MANDATORY_PENDING_COLORS = {
+	gain: {
+		light: { accent: '#0369A1', surface: '#F0F9FF', border: '#BAE6FD', line: 'rgba(14, 165, 233, 0.3)' },
+		dark: { accent: '#38BDF8', surface: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.3)', line: 'rgba(56, 189, 248, 0.3)' },
+		gradient: ['#075985', '#38BDF8'] as [string, string],
+	},
+	expense: {
+		light: { accent: '#C2410C', surface: '#FFF7ED', border: '#FED7AA', line: 'rgba(249, 115, 22, 0.3)' },
+		dark: { accent: '#FB923C', surface: 'rgba(251, 146, 60, 0.12)', border: 'rgba(251, 146, 60, 0.3)', line: 'rgba(251, 146, 60, 0.3)' },
+		gradient: ['#9A3412', '#F97316'] as [string, string],
+	},
+} as const;
+
+export function getLumusMandatoryMovementTone(
+	type: 'expense' | 'gain',
+	isDarkMode: boolean,
+	status: 'pending' | 'confirmed' = 'confirmed',
+) {
+	const movementColors = status === 'pending'
+		? LUMUS_MANDATORY_PENDING_COLORS[type]
+		: LUMUS_MANDATORY_MOVEMENT_COLORS[type];
+	const palette = isDarkMode ? movementColors.dark : movementColors.light;
+	return {
+		accentColor: palette.accent,
+		amountColor: palette.accent,
+		lineColor: palette.line,
+		iconGradient: movementColors.gradient,
+		cardGradient: movementColors.gradient,
+		gradient: movementColors.gradient,
+		backgroundColor: palette.surface,
+		borderColor: palette.border,
+	};
+}
+
 // [[Ajuste de Saldo]]: magenta distingue correções de todos os movimentos existentes.
 export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
 	accentColor: '#EC4899',
@@ -72,6 +119,14 @@ export const LUMUS_BALANCE_ADJUSTMENT_TONE = {
 	lineColor: 'rgba(236, 72, 153, 0.3)',
 	iconGradient: ['#9D174D', '#F472B6'] as [string, string],
 	cardGradient: ['#831843', '#DB2777'] as [string, string],
+};
+
+export const LUMUS_CREDIT_MOVEMENT_TONE = {
+	accentColor: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1],
+	amountColor: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient[1],
+	lineColor: LUMUS_BALANCE_ADJUSTMENT_TONE.lineColor,
+	iconGradient: LUMUS_BALANCE_ADJUSTMENT_TONE.iconGradient,
+	cardGradient: LUMUS_BALANCE_ADJUSTMENT_TONE.cardGradient,
 };
 
 export const LUMUS_LAYOUT_TOKENS = {
@@ -180,6 +235,10 @@ export const LUMUS_CLASS_NAMES = {
 	helper: 'text-slate-500 dark:text-slate-400',
 	label: 'text-slate-700 dark:text-slate-300',
 	inputText: 'text-slate-900 placeholder:text-slate-500 dark:text-slate-100 dark:placeholder:text-slate-500',
+	inputInteraction:
+		'web:transition web:duration-fast web:hover:border-lumus-accent web:hover:ring-2 web:hover:ring-lumus-accent dark:web:hover:border-lumus-accent-dark dark:web:hover:ring-lumus-accent-dark disabled:web:hover:border-slate-200 disabled:web:hover:ring-0 dark:disabled:web:hover:border-slate-800',
+	inputHoverState:
+		'web:border-lumus-accent web:ring-2 web:ring-lumus-accent dark:web:border-lumus-accent-dark dark:web:ring-lumus-accent-dark',
 	focusRing:
 		'web:focus:border-lumus-accent web:focus:ring-2 web:focus:ring-lumus-accent web:focus-visible:border-lumus-accent web:focus-visible:ring-2 web:focus-visible:ring-lumus-accent data-[focus=true]:border-lumus-accent data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-accent',
 	control:
@@ -195,8 +254,8 @@ export const LUMUS_CLASS_NAMES = {
 	modal: 'rounded-modal border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	drawer: 'rounded-l-modal border-l border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950',
 	primaryButton:
-		'min-h-touch rounded-control border border-transparent bg-lumus-accent text-lumus-on-accent data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed focus-visible:ring-2 focus-visible:ring-lumus-focus focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
-	primaryButtonText: 'font-bold text-lumus-on-accent',
+		'min-h-touch rounded-control border-0 bg-lumus-accent text-white data-[hover=true]:bg-lumus-accent-hover data-[active=true]:bg-lumus-accent-pressed focus-visible:ring-2 focus-visible:ring-lumus-focus focus-visible:ring-offset-2 disabled:opacity-50 data-[disabled=true]:opacity-50',
+	primaryButtonText: 'font-bold text-white',
 	secondaryButton:
 		'min-h-touch rounded-control border border-slate-300 bg-slate-200 text-slate-700 data-[hover=true]:bg-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:data-[hover=true]:bg-slate-700',
 	errorText: 'text-red-600 dark:text-red-400',
@@ -205,15 +264,15 @@ export const LUMUS_CLASS_NAMES = {
 	incomeText: 'text-lumus-income-light dark:text-lumus-income-dark',
 	expenseText: 'text-lumus-expense-light dark:text-lumus-expense-dark',
 	iconButton:
-		'h-touch w-touch items-center justify-center rounded-control focus-visible:ring-2 focus-visible:ring-lumus-focus',
+		'h-touch w-touch items-center justify-center rounded-control border-0 focus-visible:ring-2 focus-visible:ring-lumus-focus',
 	divider: 'border-slate-200 dark:border-slate-800',
 } as const;
 
 export const LUMUS_FORM_CLASS_NAMES = {
 	label: `mb-2 ml-1 text-xs font-bold uppercase tracking-label ${LUMUS_CLASS_NAMES.label}`,
 	inlineLabel: `text-xs font-bold uppercase tracking-label ${LUMUS_CLASS_NAMES.label}`,
-	input: `${LUMUS_CLASS_NAMES.control} ${LUMUS_CLASS_NAMES.inputText} ${LUMUS_CLASS_NAMES.focusRing} px-3 web:h-control web:bg-transparent`,
-	textarea: `${LUMUS_CLASS_NAMES.textarea} ${LUMUS_CLASS_NAMES.inputText} ${LUMUS_CLASS_NAMES.focusRing}`,
+	input: `${LUMUS_CLASS_NAMES.control} ${LUMUS_CLASS_NAMES.inputText} ${LUMUS_CLASS_NAMES.inputInteraction} ${LUMUS_CLASS_NAMES.focusRing} px-3 web:h-control web:bg-transparent`,
+	textarea: `${LUMUS_CLASS_NAMES.textarea} ${LUMUS_CLASS_NAMES.inputText} ${LUMUS_CLASS_NAMES.inputInteraction} ${LUMUS_CLASS_NAMES.focusRing}`,
 	helper: `mt-2 text-sm ${LUMUS_CLASS_NAMES.helper}`,
 	error: `mt-2 text-sm ${LUMUS_CLASS_NAMES.errorText}`,
 	section: `${LUMUS_CLASS_NAMES.card} px-4 py-4`,

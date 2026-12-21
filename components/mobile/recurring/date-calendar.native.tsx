@@ -30,6 +30,7 @@ import {
 } from '@/utils/businessCalendar';
 import { Heading } from '@/components/ui/heading';
 import { NATIVE_LIBRARY_STYLES } from '@/design-system/native-styles';
+import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
 
 export type DateCalendarItem = {
 	id: string;
@@ -67,7 +68,8 @@ type DateCalendarProps = {
 	getStatusText: (item: DateCalendarItem) => string;
 	getStatusClassName: (item: DateCalendarItem) => string;
 	getDueDayColorClass: (dueDay: number, item?: DateCalendarItem) => string;
-	onAction: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	onAction?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => void;
+	canAct?: (action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', id: string) => boolean;
 	valueLabel?: string;
 	dueLabel?: string;
 	completedLabel?: string;
@@ -118,47 +120,6 @@ const formatLongDate = (value: Date) =>
 		month: 'long',
 		year: 'numeric',
 	}).format(value);
-
-type DateCalendarTonePalette = {
-	accentColor: string;
-	amountColor: string;
-	iconGradient: [string, string];
-	cardGradient: [string, string];
-};
-
-const DATE_CALENDAR_TONES: Record<
-	NonNullable<DateCalendarProps['valueTone']>,
-	{ pending: DateCalendarTonePalette; completed: DateCalendarTonePalette }
-> = {
-	gain: {
-		pending: {
-			accentColor: '#0EA5E9',
-			amountColor: '#34D399',
-			iconGradient: ['#0C4A6E', '#38BDF8'],
-			cardGradient: ['#075985', '#67E8F9'],
-		},
-		completed: {
-			accentColor: '#10B981',
-			amountColor: '#34D399',
-			iconGradient: ['#047857', '#34D399'],
-			cardGradient: ['#065F46', '#10B981'],
-		},
-	},
-	expense: {
-		pending: {
-			accentColor: '#F59E0B',
-			amountColor: '#F59E0B',
-			iconGradient: ['#B45309', '#FACC15'],
-			cardGradient: ['#991B1B', '#FACC15'],
-		},
-		completed: {
-			accentColor: '#10B981',
-			amountColor: '#34D399',
-			iconGradient: ['#047857', '#34D399'],
-			cardGradient: ['#065F46', '#10B981'],
-		},
-	},
-};
 
 function CalendarDayCircle({
 	day,
@@ -291,6 +252,7 @@ function DateCalendar({
 	formatCurrency,
 	getStatusText,
 	onAction,
+	canAct,
 	dueLabel = 'Vencimento',
 	completedLabel = 'pagos',
 	pendingLabel = 'pend.',
@@ -374,7 +336,7 @@ function DateCalendar({
 		(action: 'register' | 'settle' | 'edit' | 'delete' | 'reclaim', item: DateCalendarItem) => {
 			setExpandedDayItemIds([]);
 			setSelectedDayItems(null);
-			onAction(action, item);
+			onAction?.(action, item);
 		},
 		[onAction],
 	);
@@ -386,24 +348,21 @@ function DateCalendar({
 	const selectedDayCount = selectedDayItems?.items.length ?? 0;
 	const modalSummaryBadgeClassName =
 		valueTone === 'gain'
-			? 'border border-emerald-500/30 bg-emerald-500/10'
-			: 'border border-amber-500/30 bg-amber-500/10';
+			? 'border border-lime-500/30 bg-lime-500/10'
+			: 'border border-rose-500/30 bg-rose-500/10';
 	const modalSummaryBadgeTextClassName =
-		valueTone === 'gain' ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300';
+		valueTone === 'gain' ? 'text-lime-800 dark:text-lime-400' : 'text-rose-700 dark:text-rose-300';
 	const holidayBadgeClassName = 'border border-violet-500/30 bg-violet-500/10';
 	const holidayBadgeTextClassName = 'text-violet-700 dark:text-violet-300';
 	const getItemTonePalette = React.useCallback(
-		(item: DateCalendarItem) =>
-			item.isCompletedForCurrentCycle
-				? DATE_CALENDAR_TONES[valueTone].completed
-				: DATE_CALENDAR_TONES[valueTone].pending,
-		[valueTone],
+		(item: DateCalendarItem) => getLumusMandatoryMovementTone(
+			valueTone,
+			isDarkMode,
+			item.isCompletedForCurrentCycle ? 'confirmed' : 'pending',
+		),
+		[valueTone, isDarkMode],
 	);
-	const calendarActiveColor = React.useMemo(
-		() => (valueTone === 'gain' ? (isDarkMode ? '#34D399' : '#10B981') : isDarkMode ? '#FDE047' : '#FACC15'),
-		[isDarkMode, valueTone],
-	);
-	const calendarActiveTextColor = valueTone === 'gain' ? '#FFFFFF' : '#0F172A';
+	const calendarActiveTextColor = isDarkMode ? '#0F172A' : '#FFFFFF';
 	const holidayCircleColor = isDarkMode ? HOLIDAY_PURPLE_DARK : HOLIDAY_PURPLE_LIGHT;
 	const calendarDayBorderColor = isDarkMode ? '#0F172A' : '#FFFFFF';
 	const emptyDayClassName = 'bg-slate-100 dark:bg-slate-900';
@@ -499,10 +458,19 @@ function DateCalendar({
 							const canSelectDay = hasItems || hasHoliday;
 							const completedCount = dayItems.filter(item => item.isCompletedForCurrentCycle).length;
 							const pendingCount = dayItems.length - completedCount;
+							const calendarActiveColor = getLumusMandatoryMovementTone(
+								valueTone,
+								isDarkMode,
+								pendingCount > 0 ? 'pending' : 'confirmed',
+							).accentColor;
 							const badgeBg =
 								pendingCount > 0
-									? 'bg-orange-100 dark:bg-orange-900/70 border border-orange-200 dark:border-orange-800'
-									: 'bg-emerald-100 dark:bg-emerald-900/70 border border-emerald-200 dark:border-emerald-800';
+									? valueTone === 'gain'
+										? 'bg-sky-100 dark:bg-sky-900/70 border border-sky-200 dark:border-sky-800'
+										: 'bg-orange-100 dark:bg-orange-900/70 border border-orange-200 dark:border-orange-800'
+									: valueTone === 'gain'
+										? 'bg-lime-100 dark:bg-lime-900/70 border border-lime-200 dark:border-lime-800'
+										: 'bg-rose-100 dark:bg-rose-900/70 border border-rose-200 dark:border-rose-800';
 							const holidaySplitId = `holiday-split-${valueTone}-${day}`;
 
 							return (
@@ -879,10 +847,10 @@ function DateCalendar({
 															</VStack>
 														) : null}
 
-														<View className="flex-row flex-wrap gap-x-4 gap-y-2 pt-0.5">
+														{onAction && <View className="flex-row flex-wrap gap-x-4 gap-y-2 pt-0.5">
 															<Pressable
 																onPress={() => handleDayAction('register', item)}
-																disabled={item.isCompletedForCurrentCycle}
+																disabled={item.isCompletedForCurrentCycle || canAct?.('register', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Registrar pagamento de ${item.name}`}
 																style={{
@@ -890,7 +858,7 @@ function DateCalendar({
 																	alignItems: 'center',
 																	gap: 8,
 																	paddingVertical: 8,
-																	opacity: item.isCompletedForCurrentCycle ? 0.45 : 1,
+																	opacity: item.isCompletedForCurrentCycle || canAct?.('register', item.id) === false ? 0.45 : 1,
 																}}
 															>
 																<Icon as={AddIcon} size="sm" className="text-white" />
@@ -900,6 +868,7 @@ function DateCalendar({
 															{typeof item.installmentTotal === 'number' && !item.isInstallmentComplete ? (
 																<Pressable
 																	onPress={() => handleDayAction('settle', item)}
+																	disabled={canAct?.('settle', item.id) === false}
 																	accessibilityRole="button"
 																	accessibilityLabel={`Quitar parcelas restantes de ${item.name}`}
 																	style={{
@@ -916,6 +885,7 @@ function DateCalendar({
 
 															<Pressable
 																onPress={() => handleDayAction('edit', item)}
+																disabled={canAct?.('edit', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Editar ${item.name}`}
 																style={{
@@ -932,6 +902,7 @@ function DateCalendar({
 															{item.isCompletedForCurrentCycle && item.canReclaimCurrentCycle !== false ? (
 																<Pressable
 																	onPress={() => handleDayAction('reclaim', item)}
+																	disabled={canAct?.('reclaim', item.id) === false}
 																	accessibilityRole="button"
 																	accessibilityLabel={`Desfazer pagamento de ${item.name}`}
 																	style={{
@@ -948,6 +919,7 @@ function DateCalendar({
 
 															<Pressable
 																onPress={() => handleDayAction('delete', item)}
+																disabled={canAct?.('delete', item.id) === false}
 																accessibilityRole="button"
 																accessibilityLabel={`Excluir ${item.name}`}
 																style={{
@@ -960,7 +932,7 @@ function DateCalendar({
 																<Icon as={TrashIcon} size="sm" className="text-white" />
 																<Text className="text-xs font-semibold text-white">Excluir</Text>
 															</Pressable>
-														</View>
+														</View>}
 													</VStack>
 												</LinearGradient>
 											) : null}

@@ -37,7 +37,7 @@ cssInterop(PrimitiveIcon, {
 });
 
 const buttonStyle = tva({
-  base: 'group/button min-h-touch rounded-control flex-row items-center justify-center gap-2 data-[focus-visible=true]:web:outline-none data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-focus data-[focus-visible=true]:web:ring-offset-2 data-[disabled=true]:opacity-40',
+  base: 'group/button min-h-touch rounded-control border-0 flex-row items-center justify-center gap-2 data-[focus-visible=true]:web:outline-none data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-focus data-[focus-visible=true]:web:ring-offset-2 data-[disabled=true]:opacity-40',
   variants: {
     action: {
       primary:
@@ -154,7 +154,7 @@ const buttonTextStyle = tva({
       variant: 'solid',
       action: 'primary',
       class:
-        'text-lumus-on-accent data-[hover=true]:text-lumus-on-accent data-[active=true]:text-lumus-on-accent',
+        'text-white data-[hover=true]:text-white data-[active=true]:text-white',
     },
     {
       variant: 'solid',
@@ -247,7 +247,7 @@ const buttonIconStyle = tva({
       variant: 'solid',
       action: 'primary',
       class:
-        'text-lumus-on-accent data-[hover=true]:text-lumus-on-accent data-[active=true]:text-lumus-on-accent',
+        'text-white data-[hover=true]:text-white data-[active=true]:text-white',
     },
     {
       variant: 'solid',

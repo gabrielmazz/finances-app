@@ -72,6 +72,7 @@ export const AssistantInlineField = ({
 		id: String(choice.value),
 		name: choice.label,
 		description: choice.description,
+		usageType: choice.usageType,
 	}));
 	const selectedOption = selectedChoice
 		? {

@@ -1,15 +1,24 @@
 import { Input, InputField } from '@/components/ui/input';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import LegacyRecordLookup from '@/components/uiverse/shared/legacy-record-lookup';
 import { useConfigurationBanks } from '@/hooks/useConfigurationBanks';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import type { TagReferenceSummary } from '@/types/presentation/tag';
 import type { Category, CategorySource } from '@/domain/categories';
 import { useCategories } from '@/hooks/useCategories';
+import { normalizeCategorySearch } from '@/utils/categorySearch';
 import { errorMessage } from '@/application/errors';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 
 import React from 'react';
 import { Pressable,Text as RNText,ScrollView } from 'react-native';
+import {
+	MANTINE_MOVEMENT_TABS_CLASS_NAMES,
+	MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+	getMantineTabsStyles,
+} from '@/design-system/mantine';
+import { MantineProvider,Tabs as MantineTabs } from '@mantine/core';
+import '@mantine/core/styles.css';
 
 // Importações relacionadas ao Gluestack UI
 import {
@@ -52,8 +61,6 @@ import { Text } from '@/components/ui/text';
 
 // Componentes do Uiverse
 import CategoryAvailabilitySelector from '@/components/uiverse/categories/category-availability-selector';
-import type { TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
-import TagActionsheetSelector from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
 
@@ -198,7 +205,7 @@ type PendingAction =
 		payload: { tagName: string; references: TagReferenceSummary };
 	};
 
-type TablePaginationKey = 'banks' | 'tags';
+type TablePaginationKey = 'banks';
 type CategoryFilterValue = 'all' | 'expense' | 'mandatory-expense' | 'gain' | 'mandatory-gain';
 
 type PaginatedTableResult<T> = {
@@ -826,7 +833,6 @@ export default function ConfigurationsScreen() {
 		tableActionsHeaderClassName,
 		tableActionsCellClassName,
 		tableDoubleActionColumnClassName,
-		tableTagsMinWidthClassName,
 		tableIconButtonClassName,
 		tablePrimaryIconClassName,
 		tablePaginationContainerClassName,
@@ -844,6 +850,7 @@ export default function ConfigurationsScreen() {
 		switchTrackColor,
 		switchThumbColor,
 		switchIosBackgroundColor,
+		webExpenseClassNames,
 		webDashboardClassNames,
 	} = useScreenStyles();
 
@@ -857,25 +864,6 @@ export default function ConfigurationsScreen() {
 		gain: 'Ganhos do dia a dia',
 		'mandatory-gain': 'Ganhos recorrentes',
 	};
-	const tagFilterOptions = React.useMemo(
-		(): TagActionsheetOption[] =>
-			[
-				{ id: 'all' satisfies CategoryFilterValue, name: 'Todas', description: 'Exibe todas as categorias cadastradas.' },
-				{ id: 'expense' satisfies CategoryFilterValue, name: 'Despesas do dia a dia', description: 'Categorias disponíveis em despesas comuns.' },
-				{
-					id: 'mandatory-expense' satisfies CategoryFilterValue,
-					name: 'Despesas recorrentes',
-					description: 'Categorias disponíveis em despesas recorrentes.',
-				},
-				{ id: 'gain' satisfies CategoryFilterValue, name: 'Ganhos do dia a dia', description: 'Categorias disponíveis em ganhos comuns.' },
-				{
-					id: 'mandatory-gain' satisfies CategoryFilterValue,
-					name: 'Ganhos recorrentes',
-					description: 'Categorias disponíveis em ganhos recorrentes.',
-				},
-			],
-		[],
-	);
 	const [pendingAction, setPendingAction] = React.useState<PendingAction | null>(null);
 	const [isProcessingAction, setIsProcessingAction] = React.useState(false);
 	const [isCheckingTagUsageId] = React.useState<string | null>(null);
@@ -884,16 +872,26 @@ export default function ConfigurationsScreen() {
 	const [categoryName, setCategoryName] = React.useState('');
 	const [categorySearch, setCategorySearch] = React.useState('');
 	const [categoryStatus, setCategoryStatus] = React.useState<'active' | 'archived' | 'all'>('active');
+	React.useEffect(() => {
+		const timeoutId = setTimeout(() => setCategorySearch(categoryName.trim()), 300);
+		return () => clearTimeout(timeoutId);
+	}, [categoryName]);
 	const categories = useCategories(openConfigurationSection === 'item-3', {
-		destination: tagFilter, status: categoryStatus, name: categorySearch,
+		destination: tagFilter, status: categoryStatus, name: '',
 	});
 	const tagData = categories.items;
 	const [tablePages, setTablePages] = React.useState<Record<TablePaginationKey, number>>({
 		banks: 1,
-		tags: 1,
 	});
 	const { shouldHideValues, setShouldHideValues, isLoadingPreference } = useValueVisibility();
 	const { isDarkMode, setThemeMode, isLoadingTheme } = useAppTheme();
+	const categoryStatusTabsStyles = React.useMemo(
+		() => ({
+			...getMantineTabsStyles(isDarkMode),
+			root: MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+		}),
+		[isDarkMode],
+	);
 	const trustedDeviceCache = { enabled: false };
  const isCacheHydrated = true;
  const setTrustedDeviceCache = (_value: boolean) => showFeatureUnavailable();
@@ -927,17 +925,16 @@ export default function ConfigurationsScreen() {
 			? 'Dados financeiros poderão permanecer neste dispositivo por até 10 minutos.'
 			: 'Dados financeiros não serão gravados neste dispositivo.';
 
-	const filteredTags = tagData;
+	const categorySearchKey = normalizeCategorySearch(categorySearch);
+	const filteredTags = React.useMemo(() => tagData.filter(tag =>
+		normalizeCategorySearch(tag.name).includes(categorySearchKey),
+	), [categorySearchKey, tagData]);
 
 	const banksTable = React.useMemo(() => {
 		const page = paginateTableItems(bankData, tablePages.banks);
 		return configurationBanks.hasMore ? { ...page, totalPages: page.totalPages + 1, hasPagination: true, hasMore: true } : page;
 	}, [bankData, tablePages.banks, configurationBanks.hasMore]);
 
-	const tagsTable = React.useMemo(() => {
-		const page = paginateTableItems(filteredTags, tablePages.tags);
-		return categories.hasMore ? { ...page, totalPages: page.totalPages + 1, hasPagination: true, hasMore: true } : page;
-	}, [filteredTags, tablePages.tags, categories.hasMore]);
 	React.useEffect(() => {
 		if (categories.error && categories.items.length) showNotifierAlert({ type: 'error', description: categories.error });
 	}, [categories.error, categories.items.length]);
@@ -949,9 +946,6 @@ export default function ConfigurationsScreen() {
 			if (!configurationBanks.hasMore) return;
 			await configurationBanks.loadMore();
 		}
-		if (tableKey === 'tags' && page > Math.ceil(filteredTags.length / CONFIGURATIONS_TABLE_PAGE_SIZE)) {
-			if (!await categories.loadMore()) return;
-		}
 		setTablePages(previousPages =>
 			previousPages[tableKey] === page
 				? previousPages
@@ -960,40 +954,13 @@ export default function ConfigurationsScreen() {
 					[tableKey]: page,
 				},
 		);
-	}, [categories.loadMore, filteredTags.length, bankData.length, configurationBanks.hasMore, configurationBanks.loadMore]);
+	}, [bankData.length, configurationBanks.hasMore, configurationBanks.loadMore]);
 
 	React.useEffect(() => {
 		setTablePages(previousPages => {
-			const normalizedPages = {
-				banks: banksTable.currentPage,
-				tags: tagsTable.currentPage,
-			};
-
-			if (
-				previousPages.banks === normalizedPages.banks &&
-				previousPages.banks === normalizedPages.banks &&
-				previousPages.tags === normalizedPages.tags
-			) {
-				return previousPages;
-			}
-
-			return normalizedPages;
+			return previousPages.banks === banksTable.currentPage ? previousPages : { banks: banksTable.currentPage };
 		});
-	}, [
-		banksTable.currentPage,
-		tagsTable.currentPage,
-	]);
-
-	React.useEffect(() => {
-		setTablePages(previousPages =>
-			previousPages.tags === 1
-				? previousPages
-				: {
-					...previousPages,
-					tags: 1,
-				},
-		);
-	}, [tagFilter, categorySearch, categoryStatus]);
+	}, [banksTable.currentPage]);
 
 	const handleBankRemoval = React.useCallback(
 		async (bankId: string, _bankName: string, _archived = false, source?: string) => {
@@ -1333,7 +1300,7 @@ export default function ConfigurationsScreen() {
 							/>
 						) : (
 
-							<VStack className={`mt-4 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
+							<VStack className={`pt-7 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
 
 								{visibleAccordionItems.some(item => item.group === 'relations') ? (
 									<Heading className="text-lg uppercase tracking-widest" size="lg">
@@ -1391,11 +1358,11 @@ export default function ConfigurationsScreen() {
 																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 															<TableRow className={tableHeaderRowClassName}>
-																<TableHead className={tableHeadTextClassName}>Banco</TableHead>
+																<TableHead className={`${tableHeadTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}>Nome do banco</TableHead>
 																<TableActionsHeader
 																	widthClassName="w-40"
 																	headerClassName={tableActionsHeaderClassName}
-																	textClassName={tableActionsHeaderTextClassName}
+																	textClassName={`${tableActionsHeaderTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}
 																/>
 															</TableRow>
 																		</TableHeader>
@@ -1508,53 +1475,79 @@ export default function ConfigurationsScreen() {
 																action: renderSectionAction(item.action),
 															})}
 															<Box className={`${notTintedCardClassName} px-4 py-4`}>
-																<VStack className="gap-2">
-																	<Text className="text-sm font-semibold">Filtrar categorias por tipo</Text>
-																	<Input className="w-full">
-																		<InputField accessibilityLabel="Buscar categoria por nome" placeholder="Buscar por nome"
-																			value={categoryName} onChangeText={setCategoryName} onSubmitEditing={() => setCategorySearch(categoryName.trim())} returnKeyType="search" />
-																	</Input>
-																	<Button variant="outline" onPress={() => setCategorySearch(categoryName.trim())}><ButtonText>Pesquisar categorias</ButtonText></Button>
-																	<HStack className="flex-wrap gap-2">
-																		{(['active', 'archived', 'all'] as const).map(status => (
-																			<Button key={status} variant={status === categoryStatus ? 'solid' : 'outline'}
-																				accessibilityState={{ selected: status === categoryStatus }} onPress={() => setCategoryStatus(status)}>
-																				<ButtonText>{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas as situações'}</ButtonText>
-																			</Button>
-																		))}
+																<VStack className="gap-3">
+																	<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
+																		<MantineTabs
+																			value={categoryStatus}
+																			onChange={value => {
+																				if (value === 'active' || value === 'archived' || value === 'all') {
+																					setCategoryStatus(value);
+																				}
+																			}}
+																			variant="pills"
+																			radius="md"
+																			color="yellow"
+										classNames={MANTINE_MOVEMENT_TABS_CLASS_NAMES}
+																			styles={categoryStatusTabsStyles}
+																		>
+																			<MantineTabs.List grow aria-label="Situação das categorias">
+																				{(['active', 'archived', 'all'] as const).map(status => (
+																					<MantineTabs.Tab
+																						key={status}
+																						value={status}
+																						aria-label={status === 'all' ? 'Todas as situações' : undefined}
+																					>
+																						{status === 'active' ? 'Ativas' : status === 'archived' ? 'Arquivadas' : 'Todas'}
+																					</MantineTabs.Tab>
+																				))}
+																			</MantineTabs.List>
+																		</MantineTabs>
+																	</MantineProvider>
+																	<HStack className="w-full items-start gap-3">
+																		<VStack className="min-w-0 flex-1">
+																			<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Buscar categoria por nome</Text>
+																			<Input className="w-full">
+																				<InputField
+																					accessibilityLabel="Buscar categoria por nome"
+																					placeholder="Buscar por nome"
+																					value={categoryName}
+																					onChangeText={setCategoryName}
+																				/>
+																			</Input>
+																		</VStack>
+																		<VStack className="min-w-0 flex-1">
+																			<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Filtrar categorias por tipo</Text>
+																			<WebSelectField
+																				options={[
+																					{ value: 'all', label: 'Todas' },
+																					{ value: 'expense', label: 'Despesas do dia a dia' },
+																					{ value: 'mandatory-expense', label: 'Despesas recorrentes' },
+																					{ value: 'gain', label: 'Ganhos do dia a dia' },
+																					{ value: 'mandatory-gain', label: 'Ganhos recorrentes' },
+																				]}
+																				value={tagFilter}
+																				onChange={value => setTagFilter(value as CategoryFilterValue)}
+																				accessibilityLabel="Filtrar categorias por tipo"
+																			/>
+																		</VStack>
 																	</HStack>
-																	<TagActionsheetSelector
-																		options={tagFilterOptions}
-																		selectedId={tagFilter}
-																		selectedLabel={tagFilterLabels[tagFilter]}
-																		onSelect={option => setTagFilter(option.id as CategoryFilterValue)}
-																		isDarkMode={isDarkMode}
-																		bodyTextClassName={bodyText}
-																		helperTextClassName={helperText}
-																		triggerClassName={fieldContainerCardClassName}
-																		placeholder="Selecione um filtro"
-																		sheetTitle="Filtrar categorias"
-																		emptyMessage="Nenhum filtro disponível."
-																		triggerHint="Toque para escolher um tipo de categoria."
-																		accessibilityLabel="Filtrar categorias por tipo"
-																	/>
 																</VStack>
 															</Box>
-															{tagsTable.totalItems > 0 ? (
+														{filteredTags.length > 0 ? (
 																<Box className={`${notTintedCardClassName} overflow-hidden`}>
-																	<ScrollView horizontal nestedScrollEnabled className="w-full" contentContainerClassName="min-w-full" accessibilityLabel="Tabela de categorias. Role horizontalmente para acessar as ações."><Table className={`${tableBaseClassName} ${tableTagsMinWidthClassName}`}>
+																	<Table className={tableBaseClassName}>
 																		<TableHeader>
 																			<TableRow className={tableHeaderRowClassName}>
-																				<TableHead className={tableHeadTextClassName}>Categoria</TableHead>
+																				<TableHead className={`${tableHeadTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}>Nome da categoria</TableHead>
 																				<TableActionsHeader
 																					widthClassName={tableDoubleActionColumnClassName}
 																					headerClassName={tableActionsHeaderClassName}
-																					textClassName={tableActionsHeaderTextClassName}
+																					textClassName={`${tableActionsHeaderTextClassName} ${webExpenseClassNames.fieldInlineLabel}`}
 																				/>
 																			</TableRow>
 																		</TableHeader>
 																		<TableBody>
-																			{tagsTable.items.map(tag => (
+																	{filteredTags.map(tag => (
 																				<TableRow
 																					key={`${tag.source}:${tag.id}`}
 																					className={tableRowClassName}
@@ -1613,15 +1606,13 @@ export default function ConfigurationsScreen() {
 																			))}
 																		</TableBody>
 																		<TableCaption className={tableCaptionClassName}>
-																			{categories.hasMore ? '' : `${tagsTable.totalItems} categoria(s) encontradas para o filtro atual.`}
+																	{`${filteredTags.length} categoria(s) encontradas para o filtro atual.`}
 																		</TableCaption>
-																	</Table></ScrollView>
-																	{renderTablePagination('tags', tagsTable)}
+																	</Table>
 																</Box>
 															) : (
 														<Box>
-															{renderEmptyTableState(categories.loading ? 'Carregando categorias...' : categories.error ?? (categories.hasMore ? 'Nenhuma categoria nesta parte da lista.' : 'Nenhuma categoria encontrada.'))}
-															{categories.hasMore && renderTablePagination('tags', tagsTable)}
+																{renderEmptyTableState(categories.loading ? 'Carregando categorias...' : categories.error ?? 'Nenhuma categoria encontrada.')}
 														</Box>
 															)}
 														{categories.error && <LegacyRecordLookup kind="category" />}

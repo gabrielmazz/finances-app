@@ -21,7 +21,6 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
 	const initialThemeMode: ThemeMode = colorScheme === 'dark' ? 'dark' : 'light';
 	const [themeMode, setThemeModeState] = React.useState<ThemeMode>(initialThemeMode);
 	const [isLoadingTheme, setIsLoadingTheme] = React.useState(true);
-	const hasHydratedTheme = React.useRef(false);
 	const initialColorScheme = React.useRef<ThemeMode>(initialThemeMode);
 
 	const persistThemeMode = React.useCallback(async (mode: ThemeMode) => {
@@ -54,12 +53,6 @@ export const ThemeProvider: React.FC<React.PropsWithChildren> = ({ children }) =
 	}, [persistThemeMode, setColorScheme]);
 
 	React.useEffect(() => {
-		if (hasHydratedTheme.current) {
-			return;
-		}
-
-		hasHydratedTheme.current = true;
-
 		let isMounted = true;
 
 		const loadThemePreference = async () => {

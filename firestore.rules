@@ -101,14 +101,67 @@ service cloud.firestore {
     function activeGroup(id) {
       return get(/databases/$(database)/documents/financialGroups/$(id)).data.status == 'active';
     }
+    function validRelationshipUid(uid) {
+      return uid is string && uid.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function validSparkOperationId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{8,160}$');
+    }
+    function relationshipPath(other) {
+      let uid = request.auth.uid;
+      let pairId = uid < other ? uid + ':' + other : other + ':' + uid;
+      return /databases/$(database)/documents/financialUserLinks/$(pairId);
+    }
+    function activeRelationship(data, other) {
+      return data.schemaVersion == 1 && data.status == 'linked' && data.acceptedAt is timestamp
+        && data.createdAt is timestamp && data.createdAt <= data.acceptedAt
+        && data.acceptedAt < data.createdAt + duration.value(7, 'd')
+        && data.participants == (request.auth.uid < other ? [request.auth.uid, other] : [other, request.auth.uid])
+        && data.senderId in data.participants && data.get('acceptedBy', data.lastActorId) in data.participants
+        && data.get('acceptedBy', data.lastActorId) != data.senderId
+        && data.revision is int && data.revision >= 2;
+    }
+    function hasAcceptedRelationship(other) {
+      let pair = get(relationshipPath(other));
+      return pair != null && activeRelationship(pair.data, other);
+    }
+    function mayReadLinkedContext(key) {
+      return isAuthenticated() && validContext(key) && key.matches('^personal:.*')
+        && contextId(key) != request.auth.uid && hasAcceptedRelationship(contextId(key));
+    }
     function mayReadContext(key) {
       return isAuthenticated() && validContext(key) &&
         ((key.split(':')[0] == 'personal' && isOwner(contextId(key))) ||
          (key.split(':')[0] == 'group' && hasGroupAccess(contextId(key)) && activeGroup(contextId(key))));
     }
-    function mayWriteContext(key) {
-      return isAuthenticated() && validContext(key)
-        && (key == 'personal:' + request.auth.uid || (key.matches('^group:.*') && hasActiveGroupAdmin(contextId(key))));
+    function permissionField(owner, linked) {
+      return owner < linked ? 'permissionsFromFirst' : 'permissionsFromSecond';
+    }
+    function hasLinkedPermission(owner, permission) {
+      let pair = get(relationshipPath(owner));
+      return pair != null && activeRelationship(pair.data, owner)
+        && permission in pair.data.get(permissionField(owner, request.auth.uid), []);
+    }
+    function mayWriteOwnContext(key) {
+      return isAuthenticated()
+        && ((key == 'personal:' + request.auth.uid && validRelationshipUid(request.auth.uid)) || (key.matches('^group:[A-Za-z0-9_-]{1,128}$') && hasActiveGroupAdmin(contextId(key))));
+    }
+    function mayWriteContext(key, permission) {
+      return mayWriteOwnContext(key) || (isAuthenticated()
+        && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), permission));
+    }
+    function mayWriteMovement(key,data,action) {
+      return mayWriteOwnContext(key) || (isAuthenticated()
+        && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), movementPermission(data,action)));
+    }
+    function movementPermission(data, action) {
+      let operation = data.get('operation', '');
+      return operation != '' ? (operation in ['cash-withdrawal','credit-card-payment'] ? 'withdrawals' : 'transfers')
+        : data.type + '-' + action;
+    }
+    function maySettleCredit(key) {
+      return mayWriteOwnContext(key) || (isAuthenticated()
+        && key.matches('^personal:[A-Za-z0-9_-]{1,128}$') && hasLinkedPermission(contextId(key), 'withdrawals'));
     }
     function hasActiveGroupAdmin(id) {
       let grant = authorization();
@@ -208,14 +261,16 @@ service cloud.firestore {
         && data.createdAt is timestamp && data.updatedAt is timestamp;
     }
     match /financialContexts/{key}/categories/{id} {
+      allow get: if mayReadLinkedContext(key);
+      allow list: if mayReadLinkedContext(key) && request.query.limit <= 20;
       allow get: if mayReadContext(key);
       allow list: if mayReadContext(key) && request.query.limit <= 20;
-      allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$') && validCategory(request.resource.data,key)
+      allow create: if mayWriteContext(key,'categories') && id.matches('^[A-Za-z0-9]{20}$') && validCategory(request.resource.data,key)
         && !request.resource.data.keys().hasAny(['nameKey'])
         && request.resource.data.status == 'active' && request.resource.data.revision == 0
         && request.resource.data.createdBy == request.auth.uid && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
-      allow update: if mayWriteContext(key) && validCategory(request.resource.data,key)
+      allow update: if mayWriteContext(key,'categories') && validCategory(request.resource.data,key)
         && resource.data.status == 'active' && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','usageType','isMandatoryExpense','isMandatoryGain','showInBothLists','iconFamily','iconName','iconStyle','status','revision','updatedBy','updatedAt'])
@@ -224,7 +279,7 @@ service cloud.firestore {
     function validMandatoryTemplate(data) {
       return data.keys().hasOnly(['type','name','valueInCents','categoryId','categorySource','description','dueDay','usesBusinessDays',
           'installmentTotal','installmentTotalValueInCents','installmentStartDate','installmentsCompleted','lastCycle',
-          'lastMovementDate','lastAmountCents','lastInstallments','isActive','revision','updatedBy','updatedAt'])
+          'lastMovementDate','lastAmountCents','lastInstallments','isActive','revision','updatedBy','updatedAt','paymentMethod'])
         && data.type in ['gain','expense'] && isValidName(data)
         && validAmount(data.valueInCents) && data.valueInCents > 0
         && data.description is string && data.description.size() <= 500
@@ -233,6 +288,7 @@ service cloud.firestore {
         && data.usesBusinessDays is bool && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= (data.usesBusinessDays ? 23 : 31)
         && data.isActive is bool && data.revision is int && data.revision >= 0 && data.revision <= 1000000000
         && data.installmentsCompleted is int && data.installmentsCompleted >= 0
+        && (!data.keys().hasAny(['paymentMethod']) || (data.type == 'expense' && data.paymentMethod == 'credit'))
         && validMandatoryInstallments(data)
         && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
     }
@@ -267,11 +323,12 @@ service cloud.firestore {
       let count = movement.installmentCount;
       let completed = before.installmentsCompleted + count;
       return after.lastMovementDate == movement.date && after.lastAmountCents == movement.amountCents
+        && (before.get('paymentMethod','debit') == 'credit' ? movement.get('paymentMethod','') == 'credit' : movement.get('paymentMethod','debit') == 'debit')
         && count is int && count > 0 && after.lastInstallments == count
         && (before.lastCycle == null || cycleNumber(after.lastCycle) >= cycleNumber(before.lastCycle))
         && (before.installmentTotal == null
-          ? count == 1 && after.installmentsCompleted == 0 && movement.amountCents == before.valueInCents
-            && !movement.keys().hasAny(['plannedInstallmentCents'])
+          ? count == 1 && after.installmentsCompleted == 0
+            && validInstallmentAmount(movement,count,before.valueInCents)
           : completed <= before.installmentTotal && after.installmentsCompleted == completed
             && validInstallmentAmount(movement,count,completed == before.installmentTotal
               ? before.installmentTotalValueInCents - before.installmentsCompleted * before.valueInCents
@@ -281,38 +338,42 @@ service cloud.firestore {
       let movementId = id + '-' + after.lastCycle;
       let path = /databases/$(database)/documents/financialContexts/$(key)/movements/$(movementId);
       let movement = getAfter(path).data;
-      let existing = exists(path);
+      let prior = get(path);
+      let existing = prior != null;
       return after.diff(before).affectedKeys().hasOnly(['revision','updatedBy','updatedAt','lastCycle','lastMovementDate','lastAmountCents','lastInstallments','installmentsCompleted'])
-        && movement.recurringTemplateId == id && after.lastCycle == cycleKey(movement.date)
-        && (existing ? movement.revision == get(path).data.revision + 1 : movement.revision == 0)
+        && movement.recurringTemplateId == id
+        && (existing ? movement.revision == prior.data.revision + 1 : movement.revision == 0)
         && (movement.status == 'posted'
-          ? (!existing || get(path).data.status == 'cancelled') && validMandatoryConfirmation(before,after,movement)
-          : existing && get(path).data.status == 'posted' && movement.status == 'cancelled'
+          ? (!existing || prior.data.status == 'cancelled') && validMandatoryConfirmation(before,after,movement)
+            : existing && prior.data.status == 'posted' && movement.status == 'cancelled' && !movement.keys().hasAny(['creditPaymentMovementId'])
             && before.lastCycle == after.lastCycle && before.lastMovementDate == movement.date
             && after.lastMovementDate == null && after.lastAmountCents == null && after.lastInstallments == 0
             && after.installmentsCompleted == before.installmentsCompleted - (before.installmentTotal == null ? 0 : before.lastInstallments));
     }
     match /financialContexts/{key}/mandatoryTemplates/{id} {
+      allow get: if mayReadLinkedContext(key);
+      allow list: if mayReadLinkedContext(key) && request.query.limit <= 20;
       allow get: if mayReadContext(key);
       allow list: if mayReadContext(key) && request.query.limit <= 20;
-      allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$')
+      allow create: if mayWriteContext(key, request.resource.data.type + '-template-create') && id.matches('^[A-Za-z0-9]{20}$')
         && validMandatoryTemplate(request.resource.data) && mandatoryCategory(request.resource.data,key)
         && request.resource.data.revision == 0 && request.resource.data.isActive && request.resource.data.installmentsCompleted == 0
         && request.resource.data.lastCycle == null && request.resource.data.lastMovementDate == null
         && request.resource.data.lastAmountCents == null && request.resource.data.lastInstallments == 0;
       allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastCycle','lastMovementDate'])
-        && mayWriteContext(key) && resource.data.isActive && validMandatoryTemplate(request.resource.data)
+        && mayWriteContext(key, resource.data.type + '-template-manage') && resource.data.isActive && validMandatoryTemplate(request.resource.data)
         && request.resource.data.type == resource.data.type && request.resource.data.revision == resource.data.revision + 1
         && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','revision','updatedBy','updatedAt']) && !request.resource.data.isActive
           || request.resource.data.isActive &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','valueInCents','categoryId','categorySource','description',
-              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','revision','updatedBy','updatedAt'])
+              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','paymentMethod','revision','updatedBy','updatedAt'])
             && (resource.data.installmentsCompleted == 0 || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['installmentTotal','installmentTotalValueInCents','installmentStartDate']))
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['categoryId','categorySource'])
               || mandatoryCategory(request.resource.data,key)));
-      // Only the ledger mutation in the same commit can authorize a cycle change.
+      // A cycle requires the holder’s permission and the matching ledger mutation in the same commit.
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasAny(['lastCycle','lastMovementDate'])
-        && isAuthenticated() && resource.data.isActive && request.resource.data.revision == resource.data.revision + 1
+        && mayWriteContext(key, resource.data.type + (request.resource.data.lastMovementDate == null ? '-cycle-reverse' : '-cycle-confirm'))
+        && resource.data.isActive && request.resource.data.revision == resource.data.revision + 1
         && request.resource.data.revision <= 1000000000 && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.updatedAt == request.time && validMandatoryCycleChange(resource.data,request.resource.data,key,id);
     }
@@ -350,48 +411,105 @@ service cloud.firestore {
     function validMovementExtension(data) {
       let adjusted = data.keys().hasAny(['plannedInstallmentCents','reversalHistory']);
       return adjusted
-        ? data.keys().hasAll(['recurringTemplateId','installmentCount']) && !data.keys().hasAny(['paymentMethod'])
+        ? data.keys().hasAll(['recurringTemplateId','installmentCount'])
+          && (!data.keys().hasAny(['paymentMethod']) || (data.type == 'expense' && data.paymentMethod in ['debit','credit']
+            && (data.paymentMethod != 'credit' || !data.keys().hasAny(['referenceTreatment']))))
           && (!data.keys().hasAny(['reversalHistory']) || resource.data.status == 'cancelled')
         : data.type == 'expense' && data.paymentMethod in ['debit','credit']
-          && !data.keys().hasAny(['operation','recurringTemplateId'])
+          && !data.keys().hasAny(['operation'])
           && (data.paymentMethod != 'credit' || !data.keys().hasAny(['referenceTreatment']));
     }
     function validMovement(data,key) {
-      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','operation','transferId','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory'])
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt','isFromMandatory','recurringTemplateId','installmentCount','plannedInstallmentCents','paymentMethod','reversalHistory','creditPaymentMovementId'])
         && data.keys().hasAll(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId','date','explanation','paymentFormats','status','revision','createdBy','updatedBy','createdAt','updatedAt'])
         && data.schemaVersion == 1 && data.scopeKind in ['personal','group'] && key == data.scopeKind + ':' + data.scopeId
         && isValidName(data) && data.type in ['gain','expense'] && validAmount(data.amountCents) && data.amountCents > 0
         && (data.accountId == null ? !data.keys().hasAny(['operation','recurringTemplateId','referenceTreatment','paymentMethod'])
           : data.accountId is string && data.accountId.matches('^[A-Za-z0-9]{20}$'))
         && (!data.keys().hasAny(['paymentMethod','plannedInstallmentCents','reversalHistory']) || validMovementExtension(data))
+        && (!data.keys().hasAny(['creditPaymentMovementId']) || (data.paymentMethod == 'credit' && data.creditPaymentMovementId is string && data.creditPaymentMovementId.matches('^[A-Za-z0-9]{20}$')))
         && data.date is timestamp && data.date >= timestamp.date(1900,1,1) && data.date <= (request.time - duration.value(3,'h')).date() && validOccurrence(data)
         && (!data.keys().hasAny(['referenceTreatment']) || data.referenceTreatment in ['historical','included','after'])
         && data.explanation is string && data.explanation.size() <= 500 && data.explanation.matches('[^\\x00-\\x1F\\x7F]*')
         && data.paymentFormats is list && data.paymentFormats.size() <= 1 && data.paymentFormats.hasOnly(['Variable','External'])
         && (data.type != 'expense' || data.paymentFormats.size() == 0)
         && data.status in ['posted','cancelled'] && data.revision is int && data.revision >= 0 && data.revision <= 1000000000
-        && (data.keys().hasAny(['operation']) ? !data.keys().hasAny(['categoryId','categorySource','isFromMandatory','recurringTemplateId','installmentCount']) && data.paymentFormats.size() == 0 && data.date == data.date.date()
-          : !data.keys().hasAny(['transferId']) && (!data.keys().hasAny(['isFromMandatory']) || data.isFromMandatory == true) && data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() <= 1500
+        && ((!data.keys().hasAny(['isFromMandatory']) || data.isFromMandatory == true) && data.categoryId is string && data.categoryId.size() > 0 && data.categoryId.size() <= 1500
             && !data.categoryId.matches('.*/.*') && data.categorySource in ['new','legacy','group-root','group-legacy']);
+    }
+    function validBankOperationMovement(data,key) {
+      return data.keys().hasOnly(['schemaVersion','scopeKind','scopeId','name','type','amountCents','accountId',
+          'date','occurredAt','referenceTreatment','explanation','paymentFormats','status','revision',
+          'createdBy','updatedBy','createdAt','updatedAt','operation','transferId','counterpartyOwnerId','creditPurchaseId'])
+        && data.schemaVersion == 1 && key == data.scopeKind + ':' + data.scopeId
+        && isValidName(data) && data.accountId is string && data.accountId.matches('^[A-Za-z0-9]{20}$')
+        && validAmount(data.amountCents) && data.amountCents > 0
+        && data.date == data.date.date() && data.date >= timestamp.date(1900,1,1)
+        && data.date <= (request.time - duration.value(3,'h')).date() && validOccurrence(data)
+        && (!data.keys().hasAny(['referenceTreatment']) || data.referenceTreatment in ['historical','included','after'])
+        && data.paymentFormats == [] && data.explanation is string && data.explanation.size() <= 500
+        && data.explanation.matches('[^\\x00-\\x1F\\x7F]*')
+        && (!('counterpartyOwnerId' in data) ||
+          (data.scopeKind == 'personal' && validRelationshipUid(data.counterpartyOwnerId) && data.counterpartyOwnerId != data.scopeId
+            && data.operation in ['transfer-in','transfer-out']));
     }
     function validTransferPair(data,key,id,outgoing,creating) {
       let counterpartId = outgoing ? data.transferId + '-credit' : data.transferId;
-      let pair = /databases/$(database)/documents/financialContexts/$(key)/movements/$(counterpartId);
+      let peer = data.get('counterpartyOwnerId', null);
+      let counterpartKey = peer == null ? key : 'personal:' + peer;
+      let pair = /databases/$(database)/documents/financialContexts/$(counterpartKey)/movements/$(counterpartId);
       let other = getAfter(pair).data;
       return data.transferId is string && data.transferId.matches('^[A-Za-z0-9]{20}$')
         && id == (outgoing ? data.transferId : data.transferId + '-credit')
         && data.type == (outgoing ? 'expense' : 'gain')
         && other.operation == (outgoing ? 'transfer-in' : 'transfer-out') && other.status == data.status
         && (creating ? !exists(pair) : get(pair).data.status == 'posted' && other.revision == get(pair).data.revision + 1)
-        && other.transferId == data.transferId && other.accountId != data.accountId
-        && other.amountCents == data.amountCents && other.date == data.date && other.explanation == data.explanation
-        && other.get('occurredAt',null) == data.get('occurredAt',null);
+        && other.transferId == data.transferId
+        && (peer == null ? other.accountId != data.accountId && !('counterpartyOwnerId' in other)
+          : other.get('counterpartyOwnerId', null) == contextId(key))
+        && (!outgoing || (other.amountCents == data.amountCents && other.date == data.date
+          && other.explanation == data.explanation && other.get('occurredAt',null) == data.get('occurredAt',null)));
+    }
+    function validCreditPaymentPair(data,key,id,settling) {
+      let purchasePath = /databases/$(database)/documents/financialContexts/$(key)/movements/$(data.creditPurchaseId);
+      let before = exists(purchasePath) ? get(purchasePath).data : {};
+      let after = getAfter(purchasePath).data;
+      return data.operation == 'credit-card-payment' && data.type == 'expense'
+        && data.creditPurchaseId is string && data.creditPurchaseId.matches('^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2]))?$')
+        && exists(purchasePath) && before.status == 'posted' && before.get('paymentMethod','') == 'credit'
+        && before.accountId == data.accountId && before.amountCents == data.amountCents
+        && after.status == 'posted'
+        && (settling
+          ? !before.keys().hasAny(['creditPaymentMovementId']) && after.creditPaymentMovementId == id
+          : before.get('creditPaymentMovementId','') == id && !after.keys().hasAny(['creditPaymentMovementId']));
+    }
+    function validMandatoryCreditPurchase(data,id) {
+      return data.get('isFromMandatory',false) == true && data.recurringTemplateId is string
+        && data.recurringTemplateId.matches('^[A-Za-z0-9]{20}$') && data.installmentCount is int
+        && data.installmentCount > 0 && data.installmentCount <= 360 && data.paymentMethod == 'credit'
+        && data.date is timestamp && id == data.recurringTemplateId + '-' + cycleKey(data.date);
+    }
+    function validCreditPurchaseLinkUpdate(before,after,key,movementId) {
+      let paymentId = after.get('creditPaymentMovementId',before.get('creditPaymentMovementId',''));
+      let paymentPath = /databases/$(database)/documents/financialContexts/$(key)/movements/$(paymentId);
+      let paymentBefore = exists(paymentPath) ? get(paymentPath).data : {};
+      let paymentAfter = getAfter(paymentPath).data;
+      return before.status == 'posted' && after.status == 'posted' && before.get('paymentMethod','') == 'credit'
+        && before.accountId == after.accountId && before.amountCents == after.amountCents
+        && paymentId is string && paymentId.matches('^[A-Za-z0-9]{20}$')
+        && paymentAfter.operation == 'credit-card-payment' && paymentAfter.creditPurchaseId == movementId
+        && paymentAfter.accountId == before.accountId && paymentAfter.amountCents == before.amountCents
+        && (before.keys().hasAny(['creditPaymentMovementId'])
+          ? before.creditPaymentMovementId == paymentId && !after.keys().hasAny(['creditPaymentMovementId'])
+            && exists(paymentPath) && paymentBefore.status == 'posted' && paymentAfter.status == 'cancelled'
+          : !exists(paymentPath) && after.creditPaymentMovementId == paymentId && paymentAfter.status == 'posted');
     }
     function validMovementOperation(data,key,id) {
       return !data.keys().hasAny(['operation'])
         ? (data.keys().hasAny(['recurringTemplateId','installmentCount'])
           ? linkedMandatoryMovement(data,key,id) : id.matches('^[A-Za-z0-9]{20}$') && movementCategory(data,key))
         : data.operation == 'cash-withdrawal' ? id.matches('^[A-Za-z0-9]{20}$') && data.type == 'expense' && !data.keys().hasAny(['transferId'])
+        : data.operation == 'credit-card-payment' ? id.matches('^[A-Za-z0-9]{20}$') && validCreditPaymentPair(data,key,id,true)
         : data.operation in ['transfer-in','transfer-out'] && validTransferPair(data,key,id,data.operation == 'transfer-out',true);
     }
     function categoryMatchesMovement(category,data) {
@@ -439,15 +557,20 @@ service cloud.firestore {
         : treatment == 'included' ? data.date >= day && data.date <= latestDay && (occurred == null || occurred <= opening)
         : treatment == 'after' && data.date == latestDay && (occurred == null || occurred > opening);
     }
+    function accountForMovement(key,data) {
+      return data.accountId == null ? {} : get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
+    }
     function validMovementAccountDate(key,data) {
-      let account = data.accountId == null ? {} : get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
+      return validMovementDate(data, accountForMovement(key,data));
+    }
+    function validMovementDate(data,account) {
       return data.date == data.date.date() && (data.accountId == null || data.get('paymentMethod','') == 'credit'
         || ((account.keys().hasAny(['legacyBankId'])
           ? validReferenceDay(data,account.openingDate)
           : !data.keys().hasAny(['referenceTreatment']) && data.date >= account.openingDate.date())));
     }
     function readableMovementAccount(key,data) {
-      return data.accountId == null || readableMovementBank(key,data);
+      return data.get('accountId',null) == null || readableMovementBank(key,data);
     }
     function readableMovementBank(key,data) {
       let account = get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
@@ -457,7 +580,9 @@ service cloud.firestore {
       return data.accountId == null || unusedHistoricalBankId(key,data,id);
     }
     function unusedHistoricalBankId(key,data,id) {
-      let account = get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
+      return unusedHistoricalAccountId(accountForMovement(key,data),id);
+    }
+    function unusedHistoricalAccountId(account,id) {
       return !account.keys().hasAny(['legacyBankId']) || (!exists(/databases/$(database)/documents/gains/$(id))
         && !exists(/databases/$(database)/documents/expenses/$(id)) && !exists(/databases/$(database)/documents/cashRescues/$(id))
         && !exists(/databases/$(database)/documents/bankTransfers/$(id)));
@@ -472,7 +597,7 @@ service cloud.firestore {
     function referenceAuthority(id,data) {
       let legacy = get(/databases/$(database)/documents/banks/$(id)).data;
       let binding = /databases/$(database)/documents/_bankScopes/$(id);
-      return data.legacyBankId == id && data.scopeKind == 'personal' && request.auth.uid == data.scopeId
+      return data.legacyBankId == id && data.scopeKind == 'personal'
         && legacy.personId == data.scopeId
         && (exists(binding) ? matchingLegacyBinding(get(binding).data,'personal',data.scopeId)
           : legacy.keys().hasAll(['groupId','financialGroupId','ledgerGroupId']))
@@ -484,12 +609,23 @@ service cloud.firestore {
       let after = getAfter(path).data;
       return after.lastMovementId == movementId && after.balanceRevision != get(path).data.get('balanceRevision',0);
     }
+    function validMovementBankCreate(key,data,id) {
+      let account = accountForMovement(key,data);
+      return validMovementDate(data,account)
+        && (data.accountId == null || validNewBankBalance(key,data,id,account));
+    }
+    function validNewBankBalance(key,data,id,before) {
+      let after = getAfter(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(data.accountId)).data;
+      return after.lastMovementId == id && after.balanceRevision == before.get('balanceRevision',0) + 1
+        && unusedHistoricalAccountId(before,data.get('transferId',id));
+    }
     function validMovementBalanceUpdate(key,accountId) {
       let id = request.resource.data.lastMovementId;
       let path = /databases/$(database)/documents/financialContexts/$(key)/movements/$(id);
       let after = getAfter(path).data;
-      let existing = exists(path);
-      let before = existing ? get(path).data : {};
+      let prior = get(path);
+      let existing = prior != null;
+      let before = existing ? prior.data : {};
       let removesEffect = existing && before.status == 'posted' && before.accountId == accountId;
       let postsEffect = after.status == 'posted' && after.accountId == accountId;
       let oldEffect = removesEffect ? movementEffect(before) : 0;
@@ -503,19 +639,19 @@ service cloud.firestore {
         && request.resource.data.balanceCents == resource.data.get('balanceCents',resource.data.initialBalanceCents) + newEffect - oldEffect;
     }
     match /financialContexts/{key}/movements/{id} {
-      allow get: if mayReadContext(key) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/movements/$(id)) || readableMovementAccount(key,resource.data));
-      allow list: if mayReadContext(key) && request.query.limit <= 20 && readableMovementAccount(key,resource.data);
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key)) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/movements/$(id)) || readableMovementAccount(key,resource.data));
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20 && readableMovementAccount(key,resource.data);
       // A linked entry requires an authorized bank balance update in the same
-      // transaction. The bank rule checks the caller and the amount delta.
-      allow create: if (request.resource.data.keys().hasAll(['recurringTemplateId','installmentCount']) ? isAuthenticated() : mayWriteContext(key))
-        && validMovement(request.resource.data,key)
+      // transaction. The movement rule checks permission and the bank rule checks the delta.
+      allow create: if (request.resource.data.keys().hasAny(['recurringTemplateId'])
+          ? isAuthenticated() : mayWriteMovement(key,request.resource.data,'create'))
+        && (request.resource.data.keys().hasAny(['operation']) ? validBankOperationMovement(request.resource.data,key)
+          : validMovement(request.resource.data,key))
         && request.resource.data.status == 'posted' && request.resource.data.revision == 0
         && request.resource.data.createdBy == request.auth.uid && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
-        && validMovementOperation(request.resource.data,key,id) && validMovementAccountDate(key,request.resource.data)
-        && unusedHistoricalId(key,request.resource.data,request.resource.data.get('transferId',id))
-        && (request.resource.data.accountId == null || accountChangedForMovement(key,request.resource.data.accountId,id));
-      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId']) && mayWriteContext(key) && validMovementAccountDate(key,request.resource.data)
+        && validMovementOperation(request.resource.data,key,id) && validMovementBankCreate(key,request.resource.data,id);
+      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId','creditPaymentMovementId']) && mayWriteMovement(key,resource.data,'manage') && validMovementAccountDate(key,request.resource.data)
         && unusedHistoricalIdForUpdate(key,resource.data,request.resource.data,id)
         && validMovement(request.resource.data,key) && resource.data.status == 'posted'
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
@@ -528,16 +664,24 @@ service cloud.firestore {
         && (resource.data.accountId == null || accountChangedForMovement(key,resource.data.accountId,id))
         && (request.resource.data.accountId == null || request.resource.data.accountId == resource.data.accountId
           || accountChangedForMovement(key,request.resource.data.accountId,id));
+      allow update: if !resource.data.keys().hasAny(['operation','recurringTemplateId','historicalSourcePath'])
+        && maySettleCredit(key)
+        && request.resource.data.status == 'posted' && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditPaymentMovementId','revision','updatedBy','updatedAt'])
+        && validCreditPurchaseLinkUpdate(resource.data,request.resource.data,key,id);
       allow update: if resource.data.keys().hasAny(['operation']) && !resource.data.keys().hasAny(['historicalSourcePath'])
-        && mayWriteContext(key) && resource.data.status == 'posted' && request.resource.data.status == 'cancelled'
+        && mayWriteMovement(key,resource.data,'manage') && resource.data.status == 'posted' && request.resource.data.status == 'cancelled'
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.revision <= 1000000000
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
         && (resource.data.operation == 'cash-withdrawal' ||
+          (resource.data.operation == 'credit-card-payment' && validCreditPaymentPair(request.resource.data,key,id,false)) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
         && validMovementAccountDate(key,resource.data) && accountChangedForMovement(key,resource.data.accountId,id);
-      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath']) && isAuthenticated()
+      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath','creditPaymentMovementId'])
+        && isAuthenticated()
         && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.revision <= 1000000000
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
         && linkedMandatoryMovement(request.resource.data,key,id)
@@ -545,30 +689,37 @@ service cloud.firestore {
           ? request.resource.data.status == 'cancelled' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])
           : resource.data.status == 'cancelled' && request.resource.data.status == 'posted'
             && validMovement(request.resource.data,key) && preservesMandatoryReversal(resource.data,request.resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt','name','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','installmentCount','plannedInstallmentCents','reversalHistory'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt','name','amountCents','accountId','categoryId','categorySource','date','occurredAt','referenceTreatment','explanation','paymentFormats','paymentMethod','installmentCount','plannedInstallmentCents','reversalHistory'])
             && validMovementAccountDate(key,request.resource.data)) && unusedHistoricalId(key,request.resource.data,id)
         && accountChangedForMovement(key,request.resource.data.accountId,id);
+      allow update: if resource.data.keys().hasAny(['recurringTemplateId']) && !resource.data.keys().hasAny(['historicalSourcePath'])
+        && maySettleCredit(key) && validMandatoryCreditPurchase(request.resource.data,id)
+        && request.resource.data.status == 'posted' && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creditPaymentMovementId','revision','updatedBy','updatedAt'])
+        && validCreditPurchaseLinkUpdate(resource.data,request.resource.data,key,id);
     }
     match /financialContexts/{key}/bankAccounts/{id} {
       // Namespace authority comes from the path; missing-document reads are scoped too.
-      allow get: if mayReadContext(key) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id))
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key)) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id))
         || !resource.data.keys().hasAny(['legacyBankId']) || referenceAuthority(id,resource.data));
       // Resolve IDs through authorized openings or bindings, then use get.
       allow list: if false;
-      allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$')
+      allow create: if mayWriteContext(key,'banks') && id.matches('^[A-Za-z0-9]{20}$')
         && validAccount(request.resource.data,key) && !request.resource.data.keys().hasAny(['balanceCents','balanceRevision','lastMovementId'])
         && request.resource.data.status == 'active' && request.resource.data.revision == 0
         && request.resource.data.createdBy == request.auth.uid && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
         && (request.resource.data.keys().hasAny(['legacyBankId'])
-          ? referenceAuthority(id,request.resource.data) && request.resource.data.name == get(/databases/$(database)/documents/banks/$(id)).data.name && getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.type == 'reference'
+          ? key == 'personal:' + request.auth.uid && referenceAuthority(id,request.resource.data) && request.resource.data.name == get(/databases/$(database)/documents/banks/$(id)).data.name && getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.type == 'reference'
           : getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.type == 'opening'
-            && (request.resource.data.scopeKind != 'personal' || !exists(/databases/$(database)/documents/banks/$(id)) || get(/databases/$(database)/documents/banks/$(id)).data.personId != request.auth.uid))
+            && (request.resource.data.scopeKind != 'personal' || !exists(/databases/$(database)/documents/banks/$(id)) || get(/databases/$(database)/documents/banks/$(id)).data.personId != request.resource.data.scopeId))
         && !exists(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id))
         && getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.accountId == id
         && getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.amountCents == request.resource.data.initialBalanceCents
         && getAfter(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id)).data.date == request.resource.data.openingDate;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasAny(['revision']) && mayWriteContext(key) && resource.data.status == 'active' && request.resource.data.revision == resource.data.revision + 1
+      allow update: if request.resource.data.revision == resource.data.revision + 1
+        && mayWriteContext(key,'banks') && resource.data.status == 'active'
         && (!resource.data.keys().hasAny(['legacyBankId']) || referenceAuthority(id,resource.data))
         && validAccount(request.resource.data,key)
         && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
@@ -577,20 +728,26 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasAny(['name','institutionKey','institutionName','accountType','colorHex']))
         || (request.resource.data.status == 'archived' && !resource.data.keys().hasAny(['legacyBankId']) && resource.data.get('balanceCents',resource.data.initialBalanceCents) == 0
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','revision','updatedBy','updatedAt'])));
-      allow update: if mayWriteContext(key) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balanceCents','balanceRevision','lastMovementId']) && resource.data.status == 'active'
+      allow update: if isAuthenticated() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balanceCents','balanceRevision','lastMovementId']) && resource.data.status == 'active'
         && (!resource.data.keys().hasAny(['legacyBankId']) || referenceAuthority(id,resource.data))
         && validAmount(request.resource.data.balanceCents) && request.resource.data.balanceRevision is int
         && request.resource.data.balanceRevision > 0 && request.resource.data.balanceRevision <= 1000000000
         && request.resource.data.lastMovementId is string && request.resource.data.lastMovementId.matches('^[A-Za-z0-9]{20}(-credit|-[0-9]{4}-(0[1-9]|1[0-2]))?$')
         && validMovementBalanceUpdate(key,id);
     }
+    // Investimentos são projeções sanitizadas do acervo sob titularidade comprovada.
+    match /financialContexts/{key}/investments/{id} {
+      allow get: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key));
+      allow list: if key.matches('^personal:.*') && (mayReadContext(key) || mayReadLinkedContext(key))
+        && request.query.limit <= 20;
+    }
     match /financialContexts/{key}/accountOpenings/{id} {
-      allow get: if mayReadContext(key) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id))
+      allow get: if (mayReadContext(key) || mayReadLinkedContext(key)) && (!exists(/databases/$(database)/documents/financialContexts/$(key)/accountOpenings/$(id))
         || resource.data.type != 'reference' || referenceAuthority(id,get(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id)).data));
       // Normal openings are immutable and identify accounts that never used a
       // revocable legacy reference. Reference openings remain individual reads.
-      allow list: if mayReadContext(key) && request.query.limit <= 20 && resource.data.type == 'opening';
-      allow create: if mayWriteContext(key) && id.matches('^[A-Za-z0-9]{20}$') && validOpening(request.resource.data,key,id)
+      allow list: if (mayReadContext(key) || mayReadLinkedContext(key)) && request.query.limit <= 20 && resource.data.type == 'opening';
+      allow create: if mayWriteContext(key,'banks') && id.matches('^[A-Za-z0-9]{20}$') && validOpening(request.resource.data,key,id)
         && !exists(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id))
         && getAfter(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id)).data.initialBalanceCents == request.resource.data.amountCents
         && getAfter(/databases/$(database)/documents/financialContexts/$(key)/bankAccounts/$(id)).data.openingDate == request.resource.data.date;
@@ -613,21 +770,172 @@ service cloud.firestore {
         && resource.data.groupId == null && resource.data.financialGroupId == null && resource.data.ledgerGroupId == null
         && personalLegacyBindingSafe('_categoryScopes',id,resource.data.personId);
       allow update: if validLegacyCategoryScope(resource.data, verifiedCategoryScope(id))
-        && mayWriteContext(verifiedCategoryScope(id).scopeKind + ':' + verifiedCategoryScope(id).scopeId)
+        && (verifiedCategoryScope(id).scopeKind == 'personal' ? isOwner(verifiedCategoryScope(id).scopeId)
+          : mayWriteContext('group:' + verifiedCategoryScope(id).scopeId,'categories'))
         && legacyCategoryUpdate();
     }
     match /financialGroups/{groupId}/accounts/{id} {
-      allow update: if mayWriteContext('group:'+groupId)
+      allow update: if mayWriteContext('group:'+groupId,'categories')
         && resource.data.get('groupId',null) in [null,groupId]
         && resource.data.get('financialGroupId',null) in [null,groupId]
         && resource.data.get('ledgerGroupId',null) in [null,groupId] && legacyMetadataUpdate();
     }
     match /financialGroups/{groupId}/tags/{id} {
-      allow update: if mayWriteContext('group:'+groupId)
+      allow update: if mayWriteContext('group:'+groupId,'categories')
         && resource.data.get('groupId',null) in [null,groupId]
         && resource.data.get('financialGroupId',null) in [null,groupId]
         && resource.data.get('ledgerGroupId',null) in [null,groupId] && legacyCategoryUpdate();
     }
+    // [[Gerenciamento de Usuários]]: consentimento de consulta e gestão por par.
+    function relationshipParticipant(first, second) {
+      return isAuthenticated() && first < second && validRelationshipUid(first) && validRelationshipUid(second)
+        && request.auth.uid in [first, second];
+    }
+    function relationshipName() {
+      let name = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('name', null);
+      return name is string && name.size() > 0 && name.size() <= 100 ? name : 'Conta sem nome';
+    }
+    function validLinkedPermissions(permissions) {
+      return permissions is list && permissions.size() == permissions.toSet().size()
+        && permissions.hasOnly(['expense-create','expense-manage','gain-create','gain-manage',
+          'expense-template-create','expense-template-manage','gain-template-create','gain-template-manage',
+          'expense-cycle-confirm','expense-cycle-reverse','gain-cycle-confirm','gain-cycle-reverse',
+          'banks','categories','transfers','withdrawals']);
+    }
+    function validRelationshipPair(data, first, second) {
+      return data.keys().hasOnly(['schemaVersion', 'participants', 'senderId', 'senderName', 'status', 'revision', 'inviteId', 'createdAt', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'acceptedBy', 'management', 'permissionsFromFirst', 'permissionsFromSecond'])
+        && (!('acceptedBy' in data) || (data.acceptedBy in [first, second] && data.acceptedBy != data.senderId))
+        && (!('recipientName' in data) || boundedText(data.recipientName,100))
+        && data.schemaVersion == 1 && data.participants == [first, second]
+        && data.senderId in [first, second] && data.senderName is string && data.senderName.size() <= 100
+        && data.status in ['invited', 'linked', 'revoked']
+        && data.revision is int && data.revision >= 1 && data.revision <= 1000000000
+        && validSparkOperationId(data.inviteId) && validSparkOperationId(data.lastOperationId)
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && (data.acceptedAt == null || data.acceptedAt is timestamp)
+        && data.lastActorId == request.auth.uid;
+    }
+    function currentRelationshipQuota(operationId) {
+      let quota = getAfter(/databases/$(database)/documents/financialUserLinkQuotas/$(request.auth.uid)).data;
+      return quota.lastOperationId == operationId && quota.updatedAt == request.time;
+    }
+    function relationshipReceipt(first, second, data) {
+      let receiptPath = /databases/$(database)/documents/financialUserLinkOperations/$(request.auth.uid)/receipts/$(data.lastOperationId);
+      let receipt = getAfter(receiptPath).data;
+      return !exists(receiptPath) && receipt.relatedUserId == (request.auth.uid == first ? second : first)
+        && receipt.revision == data.revision && receipt.createdAt == request.time
+        && receipt.action == (data.status == 'revoked' ? 'unlink' : 'link')
+        && receipt.status == (data.status == 'revoked' ? 'unlinked' : data.status)
+        && (data.status == 'revoked' || currentRelationshipQuota(data.lastOperationId));
+    }
+    function validRelationshipInvitation(data) {
+      return data.status == 'invited' && data.senderId == request.auth.uid
+        && data.senderName == relationshipName() && data.createdAt == request.time && data.acceptedAt == null
+        && data.inviteId == data.lastOperationId && !data.keys().hasAny(['recipientName', 'acceptedBy'])
+        && !data.keys().hasAny(['management','permissionsFromFirst','permissionsFromSecond']);
+    }
+    match /financialUserLinks/{pairId} {
+      function first() { return pairId.split(':')[0]; }
+      function second() { return pairId.split(':')[1]; }
+      function isParticipant() {
+        return pairId.split(':').size() == 2 && relationshipParticipant(first(), second());
+      }
+      function validPermissionUpdate() {
+        let other = request.auth.uid == first() ? second() : first();
+        let field = permissionField(request.auth.uid, other);
+        return activeRelationship(resource.data, other)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([field])
+          && validLinkedPermissions(request.resource.data.get(field, []));
+      }
+      allow update: if isParticipant() && validPermissionUpdate();
+      allow get: if isParticipant();
+      allow create: if isParticipant()
+        && exists(/databases/$(database)/documents/users/$(first())) && exists(/databases/$(database)/documents/users/$(second()))
+        && validRelationshipPair(request.resource.data, first(), second()) && request.resource.data.revision == 1
+        && relationshipReceipt(first(), second(), request.resource.data)
+        && validRelationshipInvitation(request.resource.data);
+      allow update: if isParticipant()
+        && validRelationshipPair(request.resource.data, first(), second())
+        && request.resource.data.revision == resource.data.revision + 1
+        && relationshipReceipt(first(), second(), request.resource.data)
+        && ((request.resource.data.status == 'revoked' && resource.data.status != 'revoked'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revision', 'updatedAt', 'lastActorId', 'lastOperationId', 'management', 'acceptedBy', 'permissionsFromFirst', 'permissionsFromSecond'])
+            && !request.resource.data.keys().hasAny(['permissionsFromFirst','permissionsFromSecond'])
+            && (!('management' in request.resource.data) || request.resource.data.management == resource.data.management)
+            && (!('acceptedBy' in request.resource.data) || request.resource.data.acceptedBy == resource.data.acceptedBy))
+          || (resource.data.status == 'invited' && request.resource.data.status == 'linked'
+            && request.auth.uid != resource.data.senderId
+            && request.time >= resource.data.createdAt && request.time < resource.data.createdAt + duration.value(7, 'd')
+            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.recipientName == relationshipName()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'revision', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'management'])
+            && !('management' in request.resource.data))
+          || ((resource.data.status == 'revoked' || (resource.data.status == 'invited' && request.time >= resource.data.createdAt + duration.value(7, 'd')))
+            && validRelationshipInvitation(request.resource.data) && request.resource.data.inviteId != resource.data.inviteId));
+      allow delete: if false;
+      allow list: if isAuthenticated() && request.query.limit <= 100 && request.auth.uid in resource.data.participants;
+    }
+    match /financialUserLinkQuotas/{uid} {
+      function legacyWindow(data) {
+        return data.keys().hasOnly(['windowStartInMillis', 'count', 'lastOperationId', 'updatedAt'])
+          && data.windowStartInMillis is int
+          && data.windowStartInMillis == (request.time.toMillis() - request.time.toMillis() % 60000)
+          && (resource == null ? data.count == 1
+            : !('windowStartedAt' in resource.data)
+              && ((resource.data.windowStartInMillis == data.windowStartInMillis && data.count == resource.data.count + 1)
+                || (resource.data.windowStartInMillis < data.windowStartInMillis && data.count == 1)));
+      }
+      function serverWindow(data) {
+        let previous = resource == null ? request.time : resource.data.get('windowStartedAt', resource.data.updatedAt);
+        return data.keys().hasOnly(['windowStartedAt', 'count', 'lastOperationId', 'updatedAt'])
+          && data.windowStartedAt is timestamp && (resource == null
+            ? data.count == 1 && data.windowStartedAt == request.time
+            : (request.time >= previous + duration.value(1, 'm')
+                ? data.count == 1 && data.windowStartedAt == request.time
+                : data.windowStartedAt == previous && data.count == resource.data.count + 1));
+      }
+      function followsReceipt(data) {
+        let path = /databases/$(database)/documents/financialUserLinkOperations/$(uid)/receipts/$(data.lastOperationId);
+        let receipt = getAfter(path).data;
+        return !exists(path) && receipt.action == 'link' && receipt.createdAt == request.time;
+      }
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.count is int && request.resource.data.count > 0 && request.resource.data.count <= 10
+        && request.resource.data.updatedAt == request.time && validSparkOperationId(request.resource.data.lastOperationId)
+        && ('windowStartedAt' in request.resource.data ? serverWindow(request.resource.data) : legacyWindow(request.resource.data))
+        && followsReceipt(request.resource.data);
+      allow list, delete: if false;
+    }
+    match /financialUserLinkOperations/{uid}/receipts/{operationId} {
+      function matchesResult(operationId, data) {
+        let pair = getAfter(relationshipPath(data.relatedUserId)).data;
+        return pair.lastOperationId == operationId && pair.lastActorId == uid && pair.revision == data.revision
+          && data.action == (pair.status == 'revoked' ? 'unlink' : 'link')
+          && data.status == (pair.status == 'revoked' ? 'unlinked' : pair.status);
+      }
+      allow get: if isAuthenticated() && request.auth.uid == uid;
+      allow create: if isAuthenticated() && request.auth.uid == uid && validSparkOperationId(operationId)
+        && validRelationshipUid(request.resource.data.relatedUserId) && request.resource.data.relatedUserId != uid
+        && request.resource.data.keys().hasOnly(['relatedUserId', 'action', 'expectedFingerprint', 'revision', 'status', 'createdAt'])
+        && request.resource.data.expectedFingerprint is string && request.resource.data.expectedFingerprint.size() <= 512
+        && request.resource.data.createdAt == request.time
+        && matchesResult(operationId, request.resource.data);
+      allow list, update, delete: if false;
+    }
+
+    // A conta pode publicar apenas o próprio nome para descoberta por UID exato.
+    match /relationshipLookup/{uid} {
+      allow get: if isAuthenticated() && validRelationshipUid(uid)
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && (resource == null || (resource.data.keys().hasOnly(['name']) && isValidName(resource.data)));
+      allow create, update: if isOwner(uid) && validRelationshipUid(uid)
+        && request.resource.data.keys().hasOnly(['name']) && isValidName(request.resource.data)
+        && request.resource.data.name == get(/databases/$(database)/documents/users/$(uid)).data.name;
+      allow delete: if isOwner(uid);
+    }
+
+
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow create: if isOwner(uid) && isValidUser(request.resource.data)

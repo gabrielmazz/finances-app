@@ -3,7 +3,7 @@ import { ownership, type OwnershipReview } from './authority';
 import { bankFields, categoryFields, movementFields, templateFields } from './convert';
 import { verifyCanonical } from './canonical';
 import {
-  b, canonicalId, cents, digest, flag, i, idOf, requiredDate, Review, s, scopeKey, state, target, text,
+  b, boundedText, canonicalId, cents, digest, flag, i, idOf, optionalDate, requiredDate, Review, s, scopeKey, state, target, text,
   type Destination, type Fields, type Identity, type MigrationDocument, type Scope,
 } from './records';
 
@@ -11,7 +11,7 @@ export type { MigrationDocument, Identity } from './records';
 
 export type Classification = 'AUTO_MIGRATABLE' | 'REQUIRES_REVIEW' | 'DUPLICATE_CANDIDATE' | 'ALREADY_MIGRATED' |
   'INVALID_SOURCE' | 'PRESERVED' | 'PRESERVED_EXCEPTION';
-type Kind = 'bank' | 'category' | 'movement' | 'template' | 'transfer' | 'protected' | 'archive' | 'canonical';
+type Kind = 'bank' | 'category' | 'movement' | 'template' | 'transfer' | 'investment' | 'protected' | 'archive' | 'canonical';
 type Entry = {
   path: string; sourceHash: string; kind: Kind; classification: Classification;
   reason: string; ownerUid?: string; context?: string; evidence?: string[]; destinations: string[];
@@ -40,6 +40,7 @@ function kindOf(record: MigrationDocument): Kind {
     if (['gains', 'expenses', 'cashRescues'].includes(path[0])) return 'movement';
     if (['mandatoryExpenses', 'mandatoryGains'].includes(path[0])) return 'template';
     if (path[0] === 'bankTransfers') return 'transfer';
+    if (path[0] === 'financeInvestments') return 'investment';
   }
   if (path[0] === 'financialGroups' && path.length === 4) {
     if (path[2] === 'accounts') return 'bank';
@@ -181,7 +182,7 @@ export function planMigration(documents: MigrationDocument[], identities: Identi
     for (const doc of docs) entry(doc, classification, error instanceof Error ? error.message : 'transformation-failed', [], association);
   }
 
-  function accept(docs: MigrationDocument[], expected: Destination[], association: Association, historicalCategory?: HistoricalCategory) {
+  function accept(docs: MigrationDocument[], expected: Destination[], association: Association, historicalCategory?: HistoricalCategory, prerequisites: string[] = []) {
     const missing: Destination[] = [];
     for (const dest of expected) {
       if (dest.path.includes('/movements/')) {
@@ -201,7 +202,7 @@ export function planMigration(documents: MigrationDocument[], identities: Identi
       else if (digest(existing.fields) !== digest(dest.fields)) throw new Duplicate('destination-content-differs');
     }
     if (missing.length !== expected.length && missing.length > 0) throw new Duplicate('partial-related-destination-exists');
-    const sourcePaths = docs.map(doc => doc.path);
+    const sourcePaths = [...docs.map(doc => doc.path), ...prerequisites];
     if (historicalCategory) {
       const { destination, sources } = historicalCategory;
       const existing = projected.get(destination.path) ?? records.get(destination.path);
@@ -270,6 +271,39 @@ export function planMigration(documents: MigrationDocument[], identities: Identi
         entry(doc, 'ALREADY_MIGRATED', 'existing-canonical-validated', [doc.path]);
       } catch (error) { reject([doc], error); }
     }
+  }
+
+  for (const doc of ordered.filter(record => kindOf(record) === 'investment')) {
+    let association: Association | undefined;
+    try {
+      const uid = text(doc, 'personId'), sourceBank = text(doc, 'bankId');
+      if (!validId(uid) || !validId(sourceBank)) throw new Review('missing-investment-owner-or-bank');
+      const personal: Scope = { kind: 'personal', id: uid };
+      const legacyBank = records.get('banks/' + sourceBank);
+      if (!legacyBank) throw new Review('missing-investment-bank');
+      const accountId = canonicalId(legacyBank);
+      const bank = records.get(target(personal, 'bankAccounts', accountId));
+      const verifiedBank = bank && text(bank, 'historicalSourcePath') === legacyBank.path;
+      if (verifiedBank) verifyCanonical(bank, records, identities);
+      association = authorize(doc, verifiedBank ? [personal] : []);
+      if (association.scope.kind !== 'personal' || !verifiedBank)
+        throw new Review('unverified-investment-bank');
+      const initial = cents(doc, 'initialValueInCents', 'initialInvestedInCents');
+      const current = doc.fields.currentValueInCents?.integerValue !== undefined ?
+        cents(doc, 'currentValueInCents') : cents(doc, 'lastManualSyncValueInCents');
+      if (initial < 0 || current < 0) throw new Review('negative-investment-value');
+      const fields = {
+        name: s(boundedText(text(doc, 'name'), 100)),
+        bankId: s(accountId),
+        initialValueInCents: i(initial), currentValueInCents: i(current),
+        valuationAt: optionalDate(doc, 'lastManualSyncAt') ?? requiredDate(doc, 'date'),
+        status: s(state(doc, 'archived') ? 'archived' : 'active'),
+      };
+      const path = target(association.scope, 'investments', canonicalId(doc));
+      const openingPath = target(personal, 'accountOpenings', accountId);
+      const prerequisites = [legacyBank.path, bank.path, ...(records.has(openingPath) ? [openingPath] : [])];
+      accept([doc], [namedDestination(doc, association, path, fields)], association, undefined, prerequisites);
+    } catch (error) { reject([doc], error, association); }
   }
 
   function standardMovement(doc: MigrationDocument, bank: Entity | null, category: Entity, actorUid: string): Fields {

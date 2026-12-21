@@ -11,11 +11,16 @@ import { cancelMandatoryCycle, confirmMandatoryCycle, createMovement, hasCashHis
 import { CASH_HISTORY_ID, type MovementInput } from '../../domain/movements';
 import type { AccountClient } from '../../firebase/profiles';
 
-for (const [projectId, rules] of [[LOCAL_PROJECT_ID, 'firestore.rules'], [STAGING_PROJECT_ID, 'security/financial-canonical.rules']]) {
-  test(`${rules}: credit, debit, cash, edited amount and partial settlement preserve balances and scope`, async () => {
+for (const [projectId, rules, supportsCash] of [
+  [LOCAL_PROJECT_ID, 'firestore.rules', true],
+  [STAGING_PROJECT_ID, 'security/financial-canonical.rules', true],
+  [STAGING_PROJECT_ID, 'security/financial-links-published.rules', false],
+] as const) {
+  test(`${rules}: bank and cash support match the release and preserve balances and scope`, async () => {
     const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8089, rules: readFileSync(rules, 'utf8') } });
     try {
-      const uid = 'payment-method-owner', scope = { uid, id: uid, kind: 'personal' as const };
+      const uid = supportsCash ? 'payment-method-owner' : 'published-payment-owner';
+      const scope = { uid, id: uid, kind: 'personal' as const };
       const db = env.authenticatedContext(uid).firestore();
       const client = { db, auth: { currentUser: { uid } } } as unknown as AccountClient;
       const bank = 'paymentsBank00000001', categoryId = 'paymentsType00000001', templateId = 'paymentsPlan00000001';
@@ -32,6 +37,21 @@ for (const [projectId, rules] of [[LOCAL_PROJECT_ID, 'firestore.rules'], [STAGIN
         name: 'Compra', type: 'expense', amountCents: 1057, accountId: bank, date: '2025-04-02',
         categoryId, categorySource: 'new', explanation: '', paymentFormats: [],
       };
+      const cashInput = { ...input, accountId: null };
+      const directCashId = 'paymentsCash00000001';
+      if (!supportsCash) {
+        const bankMovement = await createMovement(client, scope, 'paymentsItem00000001', input);
+        assert.equal(bankMovement.accountId, bank);
+        await assert.rejects(createMovement(client, scope, directCashId, cashInput), { code: 'permission-denied' });
+        assert.equal(await balance(), 18943);
+        assert.equal(await hasCashHistory(client, scope), false);
+        return;
+      }
+      const directCash = await createMovement(client, scope, directCashId, cashInput);
+      assert.equal(directCash.accountId, null);
+      assert.equal(await balance(), 20000);
+      await updateMovement(client, scope, directCash, null);
+
       const credit = await createMovement(client, scope, 'paymentsItem00000001', { ...input, paymentMethod: 'credit' });
       assert.equal(credit.paymentMethod, 'credit');
       assert.equal(await balance(), 20000);

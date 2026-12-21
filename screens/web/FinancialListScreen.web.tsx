@@ -1,6 +1,7 @@
+import { InvestmentHoldings } from '@/components/uiverse/investments/investment-holdings';
+import { useInvestmentHoldings } from '@/hooks/useInvestmentHoldings';
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import RetainedInvestments from '@/components/uiverse/investments/retained-investments';
-import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import type { FinanceInvestmentPortfolioActivity } from '@/types/presentation/finances';
 import { FEATURE_UNAVAILABLE_MESSAGE } from '@/utils/availability';
@@ -43,6 +44,7 @@ SettingsIcon,
 TrashIcon,
 } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
+import WebSelectField from '@/components/web/shared/web-select-field';
 import {
 Modal,
 ModalBackdrop,
@@ -53,18 +55,6 @@ ModalFooter,
 ModalHeader,
 ModalTitle,
 } from '@/components/ui/modal';
-import {
-Select,
-SelectBackdrop,
-SelectContent,
-SelectDragIndicator,
-SelectDragIndicatorWrapper,
-SelectIcon,
-SelectInput,
-SelectItem,
-SelectPortal,
-SelectTrigger,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
 Tabs,
@@ -381,6 +371,7 @@ export default function FinancialListScreenWeb() {
 	const { personId: readerId, cancelRequest } = useBankMovementsRequest('investment-portfolio');
 	const { cancelRequest: cancelActionRequest } = useBankMovementsRequest('investment-operation');
 	const actionLock = React.useRef<object | null>(null);
+	const holdings = useInvestmentHoldings();
 	const [loadError] = React.useState<string | null>(FEATURE_UNAVAILABLE_MESSAGE);
 	const [actionError, setActionError] = React.useState<string | null>(null);
 
@@ -576,7 +567,7 @@ export default function FinancialListScreenWeb() {
 		[bodyText, fieldContainerClassName, inputField],
 	);
 
-	const loadData = React.useCallback(async (asRefresh = false) => { showFeatureUnavailable(); }, []);
+	const loadData = React.useCallback(async (_asRefresh = false) => { holdings.reload(); }, [holdings.reload]);
 
 	const handleRefresh = React.useCallback(async () => {
 		await loadData(true);
@@ -754,7 +745,7 @@ setSyncInput('');
 					showsVerticalScrollIndicator={false}
 					refreshControl={
 						<RefreshControl
-							refreshing={isRefreshing}
+							refreshing={holdings.loading}
 							onRefresh={() => void handleRefresh()}
 							tintColor="#FACC15"
 						/>
@@ -805,8 +796,7 @@ setSyncInput('');
 									>
 										Visão da carteira
 									</Heading>
-									<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
-									<Button variant="outline" onPress={handleRefresh} isDisabled={isLoading || !!actionLock.current}><ButtonText>Atualizar carteira</ButtonText></Button>
+									<InvestmentHoldings {...holdings} />
 									{loadError ? null : isInitialLoading ? (
 										<VStack className="gap-4">
 											<View className="flex-row flex-wrap gap-3">
@@ -1669,92 +1659,28 @@ setSyncInput('');
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Prazo de resgate
 											</Text>
-											<Select
-												selectedValue={editTerm}
-												onValueChange={(value) =>
-													setEditTerm(value as RedemptionTerm)
-												}
-												isDisabled={true}
-											>
-												<SelectTrigger
-													variant="outline"
-													size="md"
-													className={fieldContainerClassName}
-												>
-													<SelectInput
-														value={redemptionTermLabels[editTerm]}
-														className={inputField}
-													/>
-													<SelectIcon />
-												</SelectTrigger>
-												<SelectPortal>
-													<SelectBackdrop />
-													<SelectContent>
-														<SelectDragIndicatorWrapper>
-															<SelectDragIndicator />
-														</SelectDragIndicatorWrapper>
-														{redemptionOptions.map((option) => (
-															<SelectItem
-																key={option.value}
-																label={option.label}
-																value={option.value}
-															/>
-														))}
-													</SelectContent>
-												</SelectPortal>
-											</Select>
+											<WebSelectField
+												options={redemptionOptions}
+												value={editTerm}
+												onChange={value => setEditTerm(value as RedemptionTerm)}
+												isDisabled
+												accessibilityLabel="Prazo de resgate"
+											/>
 										</VStack>
 										<VStack className="mb-4">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>
 												Banco
 											</Text>
-											<Select
-												selectedValue={editBankId ?? undefined}
-												onValueChange={(value) => setEditBankId(value)}
-												isDisabled={true}
-											>
-												<SelectTrigger
-													variant="outline"
-													size="md"
-													className={fieldContainerClassName}
-												>
-													<SelectInput
-														placeholder="Selecione o banco"
-														value={
-															editBankId
-																? (bankOptions.find(
-																		(bank) => bank.id === editBankId,
-																	)?.name ?? '')
-																: ''
-														}
-														className={inputField}
-													/>
-													<SelectIcon />
-												</SelectTrigger>
-												<SelectPortal>
-													<SelectBackdrop />
-													<SelectContent>
-														<SelectDragIndicatorWrapper>
-															<SelectDragIndicator />
-														</SelectDragIndicatorWrapper>
-														{bankOptions.length > 0 ? (
-															bankOptions.map((bank) => (
-																<SelectItem
-																	key={bank.id}
-																	label={bank.name}
-																	value={bank.id}
-																/>
-															))
-														) : (
-															<SelectItem
-																label="Nenhum banco disponível"
-																value="no-bank"
-																isDisabled
-															/>
-														)}
-													</SelectContent>
-												</SelectPortal>
-											</Select>
+											<WebSelectField
+												options={bankOptions.length > 0
+													? bankOptions.map(bank => ({ value: bank.id, label: bank.name }))
+													: [{ value: 'no-bank', label: 'Nenhum banco disponível', disabled: true }]}
+												value={editBankId ?? ''}
+												onChange={value => setEditBankId(value)}
+												placeholder="Selecione o banco"
+												isDisabled
+												accessibilityLabel="Banco"
+											/>
 										</VStack>
 										<VStack className="mb-1">
 											<Text className={`${bodyText} mb-1 ml-1 text-sm`}>

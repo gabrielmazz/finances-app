@@ -102,7 +102,7 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 			{form.descriptionError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.descriptionError}</Text>}
 		</VStack>
 		<Button className={`${LUMUS_FORM_CLASS_NAMES.submit} bg-lumus-accent`} onPress={() => void form.submit()} isDisabled={form.submitDisabled} accessibilityLabel={form.retryPending ? 'Confirmar ajuste anterior' : form.adjustmentId ? 'Salvar edição do ajuste de saldo' : 'Salvar ajuste de saldo'}>
-			{form.submitting && <ButtonSpinner className="text-lumus-on-accent" />}
+			{form.submitting && <ButtonSpinner className="text-white" />}
 			<ButtonText className={LUMUS_CLASS_NAMES.primaryButtonText}>{form.submitting ? 'Salvando ajuste…' : form.retryPending ? 'Confirmar ajuste anterior' : form.adjustmentId ? 'Salvar alterações' : 'Ajustar saldo'}</ButtonText>
 		</Button>
 	</VStack>;

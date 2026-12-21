@@ -13,17 +13,21 @@ import {
 	Timestamp,
 	where,
 	type QueryConstraint,
+	type QueryDocumentSnapshot,
+	type QuerySnapshot,
 } from 'firebase/firestore';
 import type { AccountClient } from './profiles';
 import { financialLedgerAllowsWrites, LOCAL_PROJECT_ID, STAGING_PROJECT_ID, OFFICIAL_PROJECT_ID, usesCanonicalFinance } from './config';
 import { measureRead } from './diagnostics';
 import {
+	canManagePersonalScope,
+	requireLinkedPermission,
 	parseBank,
 	validId,
 	validateCreation,
 	validateMetadata,
 	openingTimestamp,
-	type BankScope,
+	type BankScope, resolveScopedRecord,
 	type BankSource,
 	type BankRef,
 	type BankCreation,
@@ -31,7 +35,9 @@ import {
 } from '../domain/banks';
 
 export function requireBankEnvironment(client: AccountClient, scope: BankScope) {
+	if (scope.owners) throw Error('read-only/operation');
 	requireBankReadEnvironment(client, scope);
+	if (scope.kind === 'personal' && !canManagePersonalScope(scope)) throw Error('banks/invalid-context');
 	const projectId = client.db.app.options.projectId;
 	if (!financialLedgerAllowsWrites(projectId)) throw Error('read-only/operation');
 }
@@ -41,17 +47,19 @@ export function requireBankReadEnvironment(client: AccountClient, scope: BankSco
 	if (
 		!validId(scope.id) ||
 		!validId(scope.uid) ||
-		!['personal', 'group'].includes(scope.kind) ||
-		(scope.kind === 'personal' && scope.id !== scope.uid)
+		!['personal', 'group'].includes(scope.kind)
 	)
 		throw Error('banks/invalid-context');
+}
+export function usesCanonicalRead(client: AccountClient, scope: BankScope) {
+	return usesCanonicalFinance(client.db.app.options.projectId) || (scope.kind === 'personal' && scope.id !== scope.uid);
 }
 export const bankContextKey = (scope: BankScope) => `${scope.kind}:${scope.id}`;
 function reference(client: AccountClient, scope: BankScope, ref: BankRef) {
 	requireBankReadEnvironment(client, scope);
 	if (!validId(ref.id) || !['new', 'legacy', 'group-legacy'].includes(ref.source))
 		throw Error('banks/not-found');
-	if (ref.source !== 'new' && usesCanonicalFinance(client.db.app.options.projectId)) throw Error('banks/not-found');
+	if (ref.source !== 'new' && usesCanonicalRead(client, scope)) throw Error('banks/not-found');
 	if (ref.source === 'new')
 		return doc(client.db, 'financialContexts', bankContextKey(scope), 'bankAccounts', ref.id);
 	if (ref.source === 'legacy' && scope.kind === 'personal') return doc(client.db, 'banks', ref.id);
@@ -59,11 +67,31 @@ function reference(client: AccountClient, scope: BankScope, ref: BankRef) {
 		return doc(client.db, 'financialGroups', scope.id, 'accounts', ref.id);
 	throw Error('banks/invalid-context');
 }
+async function hasOpenCreditPurchases(client: AccountClient, scope: BankScope, accountId: string) {
+	const source = collection(client.db, 'financialContexts', bankContextKey(scope), 'movements');
+	let cursor: QueryDocumentSnapshot | null = null;
+	for (;;) {
+		const filters: QueryConstraint[] = [where('status', '==', 'posted'), where('accountId', '==', accountId), where('paymentMethod', '==', 'credit'), orderBy(documentId()), limit(20)];
+		const page: QuerySnapshot = await getDocsFromServer(query(source, ...filters, ...(cursor ? [startAfter(cursor)] : [])));
+		requireBankReadEnvironment(client, scope);
+		if (page.docs.some(item => {
+			const paymentId = item.data().creditPaymentMovementId;
+			return typeof paymentId !== 'string' || !/^[A-Za-z0-9]{20}$/.test(paymentId);
+		})) return true;
+		if (page.size < 20) return false;
+		cursor = page.docs[page.docs.length - 1];
+	}
+}
 export function newBankOperationId(client: AccountClient, scope: BankScope) {
 	requireBankEnvironment(client, scope);
 	return doc(collection(client.db, 'financialContexts', bankContextKey(scope), 'bankAccounts')).id;
 }
-export async function readBank(client: AccountClient, scope: BankScope, ref: BankRef) {
+export async function readBank(client: AccountClient, scope: BankScope, ref: BankRef): Promise<import('../domain/banks').BankAccount> {
+	if (scope.owners) {
+		const resolved = resolveScopedRecord(scope, ref.id);
+		const bank = await readBank(client, resolved.scope, { ...ref, id: resolved.id });
+		return { ...bank, id: ref.id };
+	}
 	const result = await measureRead(
 		'accounts.get',
 		() => getDocFromServer(reference(client, scope, ref)),
@@ -121,6 +149,8 @@ export async function readBankPage(
 		return { banks: page.docs.map(item => parseBank(item.id, 'new', item.data(), scope)), nextCursor: page.size === 20 ? page.docs.at(-1)!.id : null,
 			issues: 0, unavailable: false, contextUnverified: false };
 	}
+	if (source !== 'new' && scope.kind === 'personal' && scope.id !== scope.uid)
+		return { banks: [], nextCursor: null, issues: 0, unavailable: false, contextUnverified: false };
 	if (source === 'new' && client.db.app.options.projectId === OFFICIAL_PROJECT_ID)
 		return { banks: [], nextCursor: null as string | null, issues: 0, unavailable: true, contextUnverified: false };
 	if (source === 'new') {
@@ -207,7 +237,7 @@ export async function readBankPage(
 // legacy documents do not contain queryable group fields.
 export async function readBoundLegacyBankPage(client: AccountClient, scope: BankScope, status: 'active' | 'archived', cursor?: string | null) {
 	requireBankReadEnvironment(client, scope);
-	if (scope.kind !== 'personal' || status !== 'active' || client.db.app.options.projectId !== LOCAL_PROJECT_ID)
+	if (scope.kind !== 'personal' || scope.id !== scope.uid || status !== 'active' || client.db.app.options.projectId !== LOCAL_PROJECT_ID)
 		return { banks: [], nextCursor: null as string | null, issues: 0, unavailable: false };
 	if (cursor && !validId(cursor)) throw Error('banks/invalid-cursor');
 	const constraints: QueryConstraint[] = [where('scopeKind', '==', 'personal'), where('scopeId', '==', scope.uid), orderBy(documentId()), limit(20)];
@@ -238,6 +268,7 @@ export async function createBank(
 	input: BankCreation,
 ) {
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const value = validateCreation(input);
 	if (!/^[A-Za-z0-9]{20}$/.test(operationId)) throw Error('banks/invalid-operation');
 	const account = doc(client.db, 'financialContexts', bankContextKey(scope), 'bankAccounts', operationId),
@@ -335,7 +366,7 @@ function verifiedPersonalBinding(data: Record<string, any>, binding: Record<stri
 	return referenceGroupFields.every(key => data[key] == null) && !!binding && Object.keys(binding).sort().join(',') === 'scopeId,scopeKind' && binding.scopeKind === 'personal' && binding.scopeId === uid;
 }
 function validateReferenceInput(scope: BankScope, id: string, input: LegacyReferenceInput) {
-	if (scope.kind !== 'personal' || !/^[A-Za-z0-9]{20}$/.test(id) || input.confirmed !== true || input.pendingReviewed !== true)
+	if (scope.kind !== 'personal' || scope.uid !== scope.id || !/^[A-Za-z0-9]{20}$/.test(id) || input.confirmed !== true || input.pendingReviewed !== true)
 		throw Error('banks/reference-confirmation-required');
 	if (!(input.referenceAt instanceof Date) || !Number.isFinite(input.referenceAt.getTime()) || input.referenceAt.getTime() > Date.now() || input.referenceAt.getUTCFullYear() < 1900)
 		throw Error('banks/invalid-date');
@@ -459,7 +490,13 @@ export async function updateBank(
 	expectedRevision: number,
 	input: BankMetadata,
 ) {
+	if (scope.owners) {
+		const target = resolveScopedRecord(scope, ref.id);
+		await updateBank(client, target.scope, { ...ref, id: target.id }, expectedRevision, input);
+		return readBank(client, scope, ref);
+	}
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const value = validateMetadata(input),
 		target = reference(client, scope, ref);
 	await runTransaction(client.db, async (transaction) => {
@@ -501,9 +538,24 @@ export async function archiveBank(
 	ref: BankRef,
 	expectedRevision: number,
 ) {
+	if (scope.owners) {
+		const target = resolveScopedRecord(scope, ref.id);
+		await archiveBank(client, target.scope, { ...ref, id: target.id }, expectedRevision);
+		return readBank(client, scope, ref);
+	}
 	requireBankEnvironment(client, scope);
+	requireLinkedPermission(scope, 'banks');
 	const target = reference(client, scope, ref);
 	if (ref.source !== 'new') throw Error('banks/reconciliation-required');
+	const preflight = await getDocFromServer(target);
+	requireBankEnvironment(client, scope);
+	if (!preflight.exists()) throw Error('banks/not-found');
+	const preflightBank = parseBank(preflight.id, 'new', preflight.data(), scope);
+	if (preflightBank.legacyBankId) throw Error('banks/reference-archive-unavailable');
+	if (preflightBank.status === 'archived') return readBank(client, scope, ref);
+	if (preflightBank.balanceInCents !== 0) throw Error('banks/nonzero-archive');
+	const expectedBalanceRevision = preflight.data().balanceRevision ?? 0;
+	if (await hasOpenCreditPurchases(client, scope, ref.id)) throw Error('banks/open-credit-invoice');
 	await runTransaction(client.db, async (transaction) => {
 		const result = await transaction.get(target);
 		requireBankEnvironment(client, scope);
@@ -511,6 +563,7 @@ export async function archiveBank(
 		const bank = parseBank(result.id, 'new', result.data(), scope);
 		if (bank.legacyBankId) throw Error('banks/reference-archive-unavailable');
 		if (bank.status === 'archived') return;
+		if ((result.data().balanceRevision ?? 0) !== expectedBalanceRevision) throw Error('banks/conflict');
 		if (bank.balanceInCents !== 0) throw Error('banks/nonzero-archive');
 		if (bank.revision !== expectedRevision) throw Error('banks/conflict');
 		transaction.update(target, {

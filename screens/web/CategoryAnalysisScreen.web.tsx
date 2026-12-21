@@ -1,30 +1,30 @@
 import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import { useSession } from '@/hooks/useSession';
-import type { CategoryAnalysisBankBreakdown,CategoryAnalysisMetric,CategoryAnalysisMovementType,CategoryAnalysisReport,CategoryAnalysisStatus,CategoryAnalysisTagOption } from '@/types/presentation/category-analysis';
+import type { CategoryAnalysisBankBreakdown, CategoryAnalysisMetric, CategoryAnalysisMovementType, CategoryAnalysisReport, CategoryAnalysisStatus, CategoryAnalysisTagOption } from '@/types/presentation/category-analysis';
 import { useFocusEffect } from 'expo-router';
 // Implementação Web independente da análise por categoria.
 import {
-MANTINE_MOVEMENT_TABS_CLASS_NAMES,
-MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
-getMantineChartStrokeColor,
-getMantineTabsStyles,
+	MANTINE_MOVEMENT_TABS_CLASS_NAMES,
+	MANTINE_MOVEMENT_TABS_CSS_VARIABLES,
+	getMantineChartStrokeColor,
+	getMantineTabsStyles,
 } from '@/design-system/mantine';
-import { LUMUS_FINANCIAL_GRADIENTS,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
+import { LUMUS_FINANCIAL_GRADIENTS, LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { cn } from '@/lib/utils';
-import { Divider as MantineDivider,MantineProvider,Tabs as MantineTabs } from '@mantine/core';
+import { Divider as MantineDivider, MantineProvider, Tabs as MantineTabs } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Download,Info,TrendingDown,TrendingUp } from 'lucide-react-native';
+import { Download, Info, TrendingDown, TrendingUp } from 'lucide-react-native';
 import React from 'react';
 import {
-Pressable,
-Image as RNImage,
-RefreshControl,
-ScrollView,
-StatusBar,
-View,
-useWindowDimensions,
+	Pressable,
+	Image as RNImage,
+	RefreshControl,
+	ScrollView,
+	StatusBar,
+	View,
+	useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -33,22 +33,22 @@ import CategoryAnalysisPeriodFields from '@/components/uiverse/categories/catego
 import { useCategoryAnalysisData } from '@/hooks/useCategoryAnalysisData';
 import { getCategoryAnalysisMovementPage } from '@/utils/categoryAnalysis';
 
-import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
+import { Button, ButtonSpinner, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
-import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
+import { Popover, PopoverBackdrop, PopoverBody, PopoverContent } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 import CategoryAnalysisBankDonutChart from '@/components/uiverse/categories/category-analysis-bank-donut-chart';
 import CategoryAnalysisMonthlyLineChart from '@/components/uiverse/categories/category-analysis-monthly-line-chart';
-import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
+import TagActionsheetSelector, { type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
-import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
+import { HIDDEN_VALUE_PLACEHOLDER, useValueVisibility } from '@/contexts/ValueVisibilityContext';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
-import { TagIcon,type TagIconSelection } from '@/hooks/useTagIcons';
+import { TagIcon, type TagIconSelection } from '@/hooks/useTagIcons';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import CategoryAnalysisIllustration from '../../assets/UnDraw/analyzeGainExpensesTag.svg';
@@ -154,6 +154,7 @@ const getCategoryKindLabel = (tag: CategoryAnalysisTagOption | null | undefined)
 const toTagActionsheetOption = (tag: CategoryAnalysisTagOption): TagActionsheetOption => ({
 	id: tag.id,
 	name: tag.name,
+	usageType: tag.usageType,
 	description: getCategoryKindLabel(tag),
 	iconFamily: tag.icon?.iconFamily ?? null,
 	iconName: tag.icon?.iconName ?? null,
@@ -481,47 +482,47 @@ export default function CategoryAnalysisScreenWeb() {
 				barStyle={isDarkMode ? 'light-content' : 'dark-content'}
 			/>
 
-			<View className="flex-1" style={{ backgroundColor: surfaceBackground }}>
-				<View
-					className={`absolute top-0 left-0 right-0 ${cardBackground}`}
-					style={{ height: heroHeight }}
-				>
-					<RNImage
-						source={LoginWallpaper}
-						accessibilityLabel="Background da análise por categoria"
-						style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }}
-						resizeMode="cover"
+			<ScrollView
+				className="flex-1 w-full"
+				contentContainerStyle={{ flexGrow: 1, paddingBottom: 18 }}
+				showsVerticalScrollIndicator={false}
+				refreshControl={
+					<RefreshControl
+						refreshing={isRefreshing}
+						onRefresh={() => void loadAnalysis(true)}
+						tintColor={palette.warning}
 					/>
-					<WebScreenHero
-						title="Análise por categoria"
-						Illustration={CategoryAnalysisIllustration}
-						isDarkMode={isDarkMode}
-						topPadding={insets.top + 24}
-					/>
-				</View>
-
-				<View
-					className={cn(
-						categorySheetClassName,
-						cardBackground,
-						'web:relative web:z-[3]',
-					)}
-					style={{ marginTop: heroHeight - 64 }}
-				>
+				}
+			>
+				<View className="flex-1 w-full" style={{ backgroundColor: surfaceBackground }}>
 					<View
-						className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} flex-1`}
+						className={`absolute top-0 left-0 right-0 ${cardBackground}`}
+						style={{ height: heroHeight }}
 					>
-						<ScrollView
-							className="flex-1 w-full"
-							contentContainerStyle={{ paddingBottom: 18 }}
-							showsVerticalScrollIndicator={false}
-							refreshControl={
-								<RefreshControl
-									refreshing={isRefreshing}
-									onRefresh={() => void loadAnalysis(true)}
-									tintColor={palette.warning}
-								/>
-							}
+						<RNImage
+							source={LoginWallpaper}
+							accessibilityLabel="Background da análise por categoria"
+							style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }}
+							resizeMode="cover"
+						/>
+						<WebScreenHero
+							title="Análise por categoria"
+							Illustration={CategoryAnalysisIllustration}
+							isDarkMode={isDarkMode}
+							topPadding={insets.top + 24}
+						/>
+					</View>
+
+					<View
+						className={cn(
+							categorySheetClassName,
+							cardBackground,
+							'web:relative web:z-[3]',
+						)}
+						style={{ marginTop: heroHeight - 64 }}
+					>
+						<View
+							className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} flex-1`}
 						>
 							<View className="mb-5 mt-4">
 								<HStack className="items-center gap-2 px-1 pb-3">
@@ -563,10 +564,6 @@ export default function CategoryAnalysisScreenWeb() {
 									</Popover>
 								</HStack>
 
-								{/* Os filtros continuam acessíveis para corrigir períodos inválidos ou repetir uma consulta. */}
-								<Button variant="outline" onPress={() => void loadAnalysis(true)} isDisabled={isLoading || isRefreshing || isExportingPdf || Boolean(rangeError)}>
-									<ButtonText>Atualizar análise</ButtonText>
-								</Button>
 								<CategoryAnalysisPeriodFields
 									range={range} error={rangeError} disabled={isLoading || isRefreshing || isExportingPdf}
 									onStartChange={setStartDate} onEndChange={setEndDate}
@@ -660,16 +657,12 @@ export default function CategoryAnalysisScreenWeb() {
 											/>
 										</View>
 
-										<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
-											<MantineDivider size="sm" />
-										</MantineProvider>
-
 										<LinearGradient
-										colors={
-											selectedType === 'expense'
-												? LUMUS_FINANCIAL_GRADIENTS.negative
-												: LUMUS_FINANCIAL_GRADIENTS.positive
-										}
+											colors={
+												selectedType === 'expense'
+													? LUMUS_FINANCIAL_GRADIENTS.negative
+													: LUMUS_FINANCIAL_GRADIENTS.positive
+											}
 											start={{ x: 0, y: 0 }}
 											end={{ x: 1, y: 1 }}
 											style={{
@@ -840,17 +833,17 @@ export default function CategoryAnalysisScreenWeb() {
 																			<Text className={`${bodyText} text-sm font-bold`}>Total líquido: {formatCurrencyBRL(breakdownTotalInCents)}</Text>
 																			<Text className={`${helperText} text-sm`}>Os estornos reduzem os valores da categoria. Confira abaixo o resultado de cada conta.</Text>
 																		</VStack> : (
-																		<View className="items-center justify-center">
-																			<CategoryAnalysisBankDonutChart
-																				data={bankDonutData}
-																				size={chartSize}
-																				totalInCents={breakdownTotalInCents}
-																				isDarkMode={isDarkMode}
-																				shouldHideValues={shouldHideValues}
-																				strokeColor={getMantineChartStrokeColor(isDarkMode)}
-																				accessibilityLabel={`Distribuição por conta de ${getMovementTypeLabel(selectedType).toLowerCase()}`}
-																			/>
-																		</View>
+																			<View className="items-center justify-center">
+																				<CategoryAnalysisBankDonutChart
+																					data={bankDonutData}
+																					size={chartSize}
+																					totalInCents={breakdownTotalInCents}
+																					isDarkMode={isDarkMode}
+																					shouldHideValues={shouldHideValues}
+																					strokeColor={getMantineChartStrokeColor(isDarkMode)}
+																					accessibilityLabel={`Distribuição por conta de ${getMovementTypeLabel(selectedType).toLowerCase()}`}
+																				/>
+																			</View>
 																		)}
 
 																		<VStack className="gap-3">
@@ -1037,18 +1030,18 @@ export default function CategoryAnalysisScreenWeb() {
 									</VStack>
 								)}
 							</View>
-						</ScrollView>
-
-						<View
-							style={{
-								marginHorizontal: 0,
-								paddingBottom: 0,
-							}}
-						>
-							<Navigator defaultValue={0} />
 						</View>
 					</View>
 				</View>
+			</ScrollView>
+
+			<View
+				style={{
+					marginHorizontal: 0,
+					paddingBottom: 0,
+				}}
+			>
+				<Navigator defaultValue={0} />
 			</View>
 		</SafeAreaView>
 	);

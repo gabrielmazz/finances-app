@@ -1,14 +1,18 @@
 import { formatCents } from '@/domain/money';
+import { Checkbox,Group,MantineProvider } from '@mantine/core';
+import '@mantine/core/styles.css';
+import { DateRangePickerField } from '@/components/web/shared/date-picker.web';
 import HomeActivityHeatmap from "@/components/uiverse/dashboard/home-activity-heatmap";
 import HomeExpenseChart from "@/components/uiverse/dashboard/home-expense-chart";
 import HomeExpenseLineChart from "@/components/uiverse/dashboard/home-expense-line-chart";
 import HomeInvestmentChart from "@/components/uiverse/dashboard/home-investment-chart";
+import MovementDetailCard from "@/components/web/dashboard/movement-detail-card";
 import AnimatedContent from "@/components/web/motion/AnimatedContent";
 import Carousel from "@/components/web/visuals/Carousel";
 import Grainient from "@/components/web/visuals/Grainient";
 import StrokeText from "@/components/web/visuals/StrokeText";
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
-import { ArrowDownCircle,ArrowUpCircle,Info } from "lucide-react";
+import { ArrowDownCircle,ArrowUpCircle,Info } from "lucide-react-native";
 import React from "react";
 import {
 Pressable,
@@ -23,6 +27,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import BankMovementsScreen from './BankMovementsScreen.web';
 
 import { Button,ButtonText } from "@/components/ui/button";
+import { VStack } from "@/components/ui/vstack";
+import { ChevronDownIcon,ChevronUpIcon,Icon } from "@/components/ui/icon";
 import {
 Modal,
 ModalBackdrop,
@@ -51,9 +57,13 @@ import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from "@/contexts/ValueVis
 import { useSession } from "@/hooks/useSession";
 
 import { useHomeScreenData } from "@/hooks/useHomeScreenData";
-import { type HomeMandatoryItem } from "@/utils/homeMandatorySchedule";
+import { getHomeMandatoryRegistrationDestination, type HomeMandatoryItem } from "@/utils/homeMandatorySchedule";
 
-import { LUMUS_CHART_COLORS } from "@/design-system/tokens";
+import { getLumusMandatoryMovementTone,LUMUS_CHART_COLORS,LUMUS_FORM_CLASS_NAMES } from "@/design-system/tokens";
+import {
+	MANTINE_HOME_FILTER_CHECKBOX_CLASS_NAMES,
+	MANTINE_HOME_FILTER_GROUP_CLASS_NAMES,
+} from '@/design-system/mantine';
 import { WEB_DASHBOARD_CLASS_NAMES,WEB_DASHBOARD_DOM_STYLES } from "@/design-system/web-dashboard";
 import { useScreenStyles } from "@/hooks/useScreenStyle";
 
@@ -92,9 +102,18 @@ const formatDate = (date: Date | null) =>
 		}).format(date)
 		: "Sem data";
 
-const formatMandatoryDueDate = (item: HomeMandatoryItem) => {
-	if (item.isOverdue) return `Atrasado · ${formatDate(item.dueDate)}`;
+const toLocalDateKey = (date: Date) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+const getCurrentMonthDateBounds = () => {
+	const today = new Date();
+	return {
+		start: toLocalDateKey(new Date(today.getFullYear(), today.getMonth(), 1)),
+		end: toLocalDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0)),
+	};
+};
+
+const formatMandatoryDueDate = (item: HomeMandatoryItem) => {
 	const today = new Date();
 	const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 	const startOfDueDate = new Date(
@@ -116,15 +135,21 @@ const MandatoryScheduleColumn = ({
 	type,
 	palette,
 	hidden,
+	isDarkMode,
+	onRegister,
 }: {
 	items: HomeMandatoryItem[];
 	type: HomeMandatoryItem["type"];
 	palette: WebDashboardPalette;
 	hidden: boolean;
+	isDarkMode: boolean;
+	onRegister: (item: HomeMandatoryItem) => void;
 }) => {
 	const isExpense = type === "expense";
-	const accent = isExpense ? "#EF4444" : "#10B981";
-	const Icon = isExpense ? ArrowDownCircle : ArrowUpCircle;
+	const [expandedItemId, setExpandedItemId] = React.useState<string | null>(null);
+	const [renderedDetailItemId, setRenderedDetailItemId] = React.useState<string | null>(null);
+	const categoryTone = getLumusMandatoryMovementTone(type, isDarkMode);
+	const MovementIcon = isExpense ? ArrowDownCircle : ArrowUpCircle;
 
 	return (
 		<View
@@ -134,9 +159,9 @@ const MandatoryScheduleColumn = ({
 			<View className={webStyles.mandatoryColumnHeader}>
 				<View
 					className={webStyles.mandatoryColumnIcon}
-					style={{ backgroundColor: `${accent}1A` }}
+					style={{ backgroundColor: categoryTone.backgroundColor }}
 				>
-					<Icon size={18} color={accent} />
+					<MovementIcon size={18} color={categoryTone.accentColor} />
 				</View>
 				<View className={webStyles.mandatoryColumnCopy}>
 					<Text
@@ -150,7 +175,7 @@ const MandatoryScheduleColumn = ({
 						className={webStyles.mandatoryColumnHelper}
 						style={{ color: palette.secondaryText }}
 					>
-						{isExpense ? "Próximas saídas" : "Próximas entradas"}
+						{isExpense ? "Saídas do mês" : "Entradas do mês"}
 					</Text>
 				</View>
 			</View>
@@ -160,48 +185,148 @@ const MandatoryScheduleColumn = ({
 					className={webStyles.mandatoryEmptyText}
 					style={{ color: palette.secondaryText }}
 				>
-					Nenhum compromisso pendente.
+					Nenhum compromisso para os filtros escolhidos.
 				</Text>
 			) : (
 				<View className={webStyles.mandatoryItems}>
-					{items.map((item) => (
-						<View key={`${item.type}:${item.id}`} className={webStyles.mandatoryItem}>
-							<View
-								className={webStyles.mandatoryDateChip}
-								style={{ borderColor: `${accent}55` }}
-							>
-								<Text
-									className={webStyles.mandatoryDateText}
-									style={{ color: accent }}
+					{items.map((item) => {
+						const itemTone = getLumusMandatoryMovementTone(
+							item.type,
+							isDarkMode,
+							item.status === 'pending' ? 'pending' : 'confirmed',
+						);
+						const canRegister = item.status === 'pending' && item.canRegister;
+						const isExpanded = expandedItemId === item.id;
+						const isOverdue = item.status === 'pending' && item.isOverdue;
+						const statusLabel = item.status === 'paid'
+							? 'Pago'
+							: item.status === 'received'
+								? 'Recebido'
+								: item.isOverdue ? 'Atrasado' : 'Pendente';
+						const detailSummary = item.status === 'paid'
+							? 'Este gasto obrigatório já foi pago.'
+							: item.status === 'received'
+								? 'Este ganho obrigatório já foi recebido.'
+								: item.isOverdue
+									? 'Este compromisso está atrasado e aguarda confirmação.'
+									: 'Este compromisso aguarda confirmação.';
+						const detailItems = [
+							{ label: 'Tipo', value: isExpense ? 'Despesa obrigatória' : 'Ganho obrigatório' },
+							{ label: item.status === 'pending' ? 'Vencimento' : 'Data', value: formatDate(item.dueDate) },
+							{ label: 'Situação', value: statusLabel },
+							{ label: 'Ciclo', value: item.installmentLabel ?? 'Ciclo mensal' },
+							{ label: 'Valor', value: formatCurrency(item.valueInCents, hidden) },
+						];
+						const cycleLabel = item.installmentLabel ?? 'Ciclo mensal';
+						const rowMetadata = item.status === 'paid'
+							? `Pago · ${cycleLabel}`
+							: item.status === 'received'
+								? `Recebido · ${cycleLabel}`
+								: isOverdue ? `Atrasado · ${cycleLabel}` : cycleLabel;
+						return (
+							<View key={`${item.type}:${item.id}`} className="w-full">
+								<Pressable
+									accessibilityRole="button"
+									accessibilityLabel={`${isExpanded ? 'Recolher' : 'Expandir'} detalhes de ${item.name}${isOverdue ? ' · Atrasado' : ''}`}
+									accessibilityState={{ expanded: isExpanded }}
+									onPress={() => {
+										if (isExpanded) {
+											setExpandedItemId(null);
+											return;
+										}
+										setRenderedDetailItemId(item.id);
+										setExpandedItemId(item.id);
+									}}
+									className={`${webStyles.mandatoryItemToggle} cursor-pointer`}
 								>
-									{formatMandatoryDueDate(item)}
-								</Text>
-							</View>
-							<View className={webStyles.mandatoryItemCopy}>
-								<Text
-									numberOfLines={1}
-									className={`${webStyles.mandatoryItemName} truncate`}
-									style={{ color: palette.primaryText }}
-								>
-									{item.name}
-								</Text>
-								<View className={webStyles.mandatoryItemMeta}>
-									<Text
-										className={webStyles.mandatoryItemInstallment}
-										style={{ color: palette.secondaryText }}
+									<View
+										className={webStyles.mandatoryDateChip}
+										style={{ borderColor: itemTone.borderColor }}
 									>
-										{item.installmentLabel ?? "Ciclo mensal"}
-									</Text>
-									<Text
-										className={webStyles.mandatoryItemAmount}
-										style={{ color: accent }}
+										<Text
+											className={webStyles.mandatoryDateText}
+											style={{ color: itemTone.accentColor }}
+										>
+											{formatMandatoryDueDate(item)}
+										</Text>
+									</View>
+									<View className={webStyles.mandatoryItemCopy}>
+										<Text
+											numberOfLines={1}
+											className={`${webStyles.mandatoryItemName} truncate`}
+											style={{ color: palette.primaryText }}
+										>
+											{item.name}
+										</Text>
+										<View className={webStyles.mandatoryItemMeta}>
+											<Text
+												className={webStyles.mandatoryItemInstallment}
+												style={{ color: palette.secondaryText }}
+											>
+												{rowMetadata}
+											</Text>
+											<Text
+												className={webStyles.mandatoryItemAmount}
+												style={{ color: itemTone.accentColor }}
+											>
+												{formatCurrency(item.valueInCents, hidden)}
+											</Text>
+										</View>
+									</View>
+									<View className={webStyles.mandatoryItemDisclosure}>
+										<Icon
+											as={isExpanded ? ChevronUpIcon : ChevronDownIcon}
+											size="sm"
+											className="text-slate-500"
+										/>
+									</View>
+								</Pressable>
+								{renderedDetailItemId === item.id ? (
+									<MovementDetailCard
+										key={`${item.id}:detail`}
+										visible={isExpanded}
+										color1={itemTone.cardGradient[0]}
+										color2={itemTone.accentColor}
+										color3={itemTone.cardGradient[1]}
+										onDisappearanceComplete={() => setRenderedDetailItemId(current => current === item.id ? null : current)}
 									>
-										{formatCurrency(item.valueInCents, hidden)}
-									</Text>
-								</View>
+										<VStack className="gap-3">
+											<View className={webStyles.detailSection}>
+												<Text className={webStyles.detailLabel}>RESUMO</Text>
+												<Text className={webStyles.detailText}>{detailSummary}</Text>
+											</View>
+											<View className={webStyles.detailGrid}>
+												{detailItems.map(detail => (
+													<View key={`${item.type}:${item.id}:${detail.label}`} className={webStyles.detailItem}>
+														<Text className={webStyles.detailLabel}>{detail.label}</Text>
+														<Text className={webStyles.detailText}>{detail.value}</Text>
+													</View>
+												))}
+											</View>
+											{canRegister ? (
+												<View className={webStyles.detailActions}>
+													<Pressable
+														accessibilityRole="button"
+														accessibilityLabel={`${isExpense ? 'Pagar' : 'Receber'} ${item.name}`}
+														onPress={() => {
+															setExpandedItemId(null);
+															onRegister(item);
+														}}
+														className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 focus-visible:ring-2 focus-visible:ring-lumus-focus"
+													>
+														<MovementIcon size={16} color="white" />
+														<Text className="text-xs font-semibold text-white">
+															{isExpense ? 'Pagar' : 'Receber'}
+														</Text>
+													</Pressable>
+												</View>
+											) : null}
+										</VStack>
+									</MovementDetailCard>
+								) : null}
 							</View>
-						</View>
-					))}
+						);
+					})}
 				</View>
 			)}
 		</View>
@@ -302,6 +427,15 @@ const BankCard = ({
 								{monthlyExpenses === null ? 'Indisponível' : formatCurrency(monthlyExpenses, hidden)}
 							</Text>
 						</View>
+									{item.kind !== 'cash' ? (
+										<View>
+											<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>Fatura</Text>
+											<Text className={webStyles.bankFooterValue} style={{ color: palette.textPrimary }}>
+												{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
+													? 'Indisponível' : formatCurrency(item.creditOutstandingInCents, hidden)}
+											</Text>
+										</View>
+									) : null}
 						<View className={webStyles.bankFooterRight}>
 							<Text className={webStyles.cardKicker} style={{ color: palette.textSecondary }}>
 								Ganhos
@@ -334,12 +468,26 @@ export default function HomeScreen() {
 	const currentUserId = user?.uid ?? null;
 	const userName = profile?.name || user?.displayName || null;
 	const [bankSectionWidth, setBankSectionWidth] = React.useState<number | null>(null);
+	const [isExpenseHistoryExpanded, setIsExpenseHistoryExpanded] = React.useState(false);
+	const [isActivityHistoryExpanded, setIsActivityHistoryExpanded] = React.useState(false);
+	const shouldLoadHistory = isExpenseHistoryExpanded || isActivityHistoryExpanded;
 
-	const { overview, movements, investments, reload } =
-		useHomeScreenData(currentUserId);
+	const { overview, movements, investments, reload, requestHistory } =
+		useHomeScreenData(currentUserId, shouldLoadHistory);
 	const homeReadError = overview.error || overview.warning;
-	const isHomeLoading = overview.loading || movements.loading || investments.loading;
 	const [isRefreshing, setIsRefreshing] = React.useState(false);
+	const mandatoryMonthBounds = React.useMemo(getCurrentMonthDateBounds, []);
+	const [mandatoryScheduleDateRange, setMandatoryScheduleDateRange] = React.useState<[string | null, string | null]>([
+		mandatoryMonthBounds.start,
+		mandatoryMonthBounds.end,
+	]);
+	const [mandatoryStatusFilters, setMandatoryStatusFilters] = React.useState<HomeMandatoryItem['status'][]>([
+		'pending', 'paid', 'received',
+	]);
+	const handleRegisterMandatory = React.useCallback((item: HomeMandatoryItem) => {
+		const destination = getHomeMandatoryRegistrationDestination(item);
+		if (destination) navigateToRoute(destination.pathname, destination.params);
+	}, []);
 
 	const [isMonthlyBalanceModalOpen, setIsMonthlyBalanceModalOpen] =
 		React.useState(false);
@@ -392,10 +540,19 @@ export default function HomeScreen() {
 	);
 	const gainTrendData = expenseHistory.map((month) => month.totalGainsInCents);
 	const expenseTrendData = expenseHistory.map((month) => month.totalExpensesInCents);
-	const neutralTrendData = expenseHistory.map(() => 1);
+	const neutralTrendData = expenseHistory.length ? expenseHistory.map(() => 1) : [1, 1, 1];
 	const upcomingMandatoryItems = overview.data.upcomingMandatoryItems;
-	const upcomingMandatoryExpenses = upcomingMandatoryItems.filter((item) => item.type === "expense");
-	const upcomingMandatoryGains = upcomingMandatoryItems.filter((item) => item.type === "gain");
+	const filteredMandatoryItems = React.useMemo(() => {
+		const [selectedStart, selectedEnd] = mandatoryScheduleDateRange;
+		const start = selectedStart ?? mandatoryMonthBounds.start;
+		const end = selectedEnd ?? selectedStart ?? mandatoryMonthBounds.end;
+		return upcomingMandatoryItems.filter((item) => {
+			const itemDate = toLocalDateKey(item.dueDate);
+			return mandatoryStatusFilters.includes(item.status) && itemDate >= start && itemDate <= end;
+		});
+	}, [upcomingMandatoryItems, mandatoryStatusFilters, mandatoryScheduleDateRange, mandatoryMonthBounds]);
+	const upcomingMandatoryExpenses = filteredMandatoryItems.filter((item) => item.type === "expense");
+	const upcomingMandatoryGains = filteredMandatoryItems.filter((item) => item.type === "gain");
 	const activityHeatmap = overview.data.activityHeatmap;
 	const renderBankCard = React.useCallback(
 		({ item }: { item: WebBankItem }) => (
@@ -546,12 +703,11 @@ export default function HomeScreen() {
 					>
 						<View className={webDashboardClassNames.sheetInner}>
 							<View className={webDashboardClassNames.scrollContent}>
-								<View className="mb-4 gap-2">
-									{homeReadError ? <Text accessibilityRole="alert" className="text-sm text-error-600 dark:text-error-400">{homeReadError}</Text> : null}
-									{homeReadError ? (<Button className="min-h-touch self-end rounded-control lumus-focus" action="primary" isDisabled={isHomeLoading || isRefreshing} onPress={() => void handleRefresh()}>
-										<ButtonText className="text-lumus-on-accent">{isHomeLoading || isRefreshing ? 'Atualizando…' : 'Tentar novamente'}</ButtonText>
-									</Button>) : null}
-								</View>
+								{homeReadError ? (
+									<View className="mb-4">
+										<Text accessibilityRole="alert" className="text-sm text-error-600 dark:text-error-400">{homeReadError}</Text>
+									</View>
+								) : null}
 								<View
 									className={`${webStyles.topColumns} ${desktop ? webStyles.topColumnsDesktop : ''} ${desktop && !shouldShowInvestmentSection ? webStyles.topColumnsDesktopCentered : ''}`}
 								>
@@ -624,7 +780,7 @@ export default function HomeScreen() {
 												<InvestmentSkeleton base={skeletonBaseColor} />
 											) : portfolio.investmentCount === 0 ? (
 												<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>
-													Nenhum investimento registrado até o momento.
+													Nenhum investimento disponível para consulta neste contexto.
 												</Text>
 											) : distributionItems.length === 0 ? (
 												<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>
@@ -659,11 +815,11 @@ export default function HomeScreen() {
 																)}
 															</Text>
 														</View>
-														<View className={webStyles.totalRight}>
+														{investments.data.projectionStatus !== 'confirmed_only' && <View className={webStyles.totalRight}>
 															<Text
 																className={webStyles.totalLabel} style={{ color: webDashboardPalette.primaryText }}
 															>
-																{investments.data.projectionStatus === 'confirmed_only' ? 'Confirmado' : 'Simulado'}
+																Simulado
 															</Text>
 															<Text
 																className={`${webStyles.totalValue} ${webStyles.simulatedValue}`}
@@ -673,7 +829,7 @@ export default function HomeScreen() {
 																	shouldHideValues,
 																)}
 															</Text>
-														</View>
+														</View>}
 													</View>
 												</View>
 											)}
@@ -702,7 +858,7 @@ export default function HomeScreen() {
 												</Text>
 											</View>
 											<HomeExpenseChart
-												data={shouldHideValues || overview.loading || overview.error ? neutralTrendData : gainTrendData}
+												data={shouldHideValues || overview.loading || overview.error || !overview.historyLoaded || overview.historyLoading || overview.historyError ? neutralTrendData : gainTrendData}
 												label="Tendência de ganhos nos últimos três meses"
 												color="#10B981"
 												isDarkMode={isDarkMode}
@@ -733,7 +889,7 @@ export default function HomeScreen() {
 												</Text>
 											</View>
 											<HomeExpenseChart
-												data={shouldHideValues || overview.loading || overview.error ? neutralTrendData : expenseTrendData}
+												data={shouldHideValues || overview.loading || overview.error || !overview.historyLoaded || overview.historyLoading || overview.historyError ? neutralTrendData : expenseTrendData}
 												label="Tendência de gastos nos últimos três meses"
 												color="#EF4444"
 												isDarkMode={isDarkMode}
@@ -748,83 +904,6 @@ export default function HomeScreen() {
 								</View>
 
 								<View
-									className={webStyles.expenseChartSection}
-								>
-									<View className={webStyles.sectionHeading}>
-										<View className={webStyles.headingWithTip}>
-											<Text className={webStyles.sectionHeadingText} style={{ color: webDashboardPalette.primaryText }}>Gastos por dia</Text>
-											<InfoTip label="Informações sobre gastos por dia">
-												Cada linha representa um dos últimos três meses. Os pontos aparecem somente nos dias que tiveram gastos.
-											</InfoTip>
-										</View>
-									</View>
-									{overview.historyLoading ? (
-										<Skeleton
-											className={webStyles.expenseChartSkeleton}
-											baseColor={skeletonBaseColor}
-											highlightColor={skeletonHighlightColor}
-										/>
-									) : overview.error || overview.historyError ? (
-										<Text className={`${webStyles.inlineError} ${webStyles.errorText}`}>{overview.error || overview.historyError}</Text>
-									) : !hasExpenseHistory ? (
-										<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>Nenhum gasto registrado nos últimos três meses.</Text>
-									) : (
-										<HomeExpenseLineChart
-											months={expenseHistory}
-											isDarkMode={isDarkMode}
-											shouldHideValues={shouldHideValues}
-											dom={{
-												focusable: false,
-												scrollEnabled: false,
-												style: WEB_DASHBOARD_DOM_STYLES.expenseLineChart,
-											}}
-										/>
-									)}
-								</View>
-
-								<View
-									className={webStyles.activityHeatmapSection}
-								>
-									<View className={webStyles.sectionHeading}>
-										<View className={webStyles.headingWithTip}>
-											<Text className={webStyles.sectionHeadingText} style={{ color: webDashboardPalette.primaryText }}>
-												Atividade no ano
-											</Text>
-											<InfoTip label="Informações sobre atividade no ano">
-												Cada bloco representa um dia. A intensidade mostra quantos
-												lançamentos financeiros confirmados foram feitos nele.
-											</InfoTip>
-										</View>
-									</View>
-									<Text className={webStyles.activityHeatmapHelper} style={{ color: webDashboardPalette.secondaryText }}>
-										{overview.historyLoading || overview.error || overview.historyError ? null : `${activityHeatmap.totalActions} ações registradas em ${activityHeatmap.startDate.slice(0, 4)}`}
-									</Text>
-									{overview.historyLoading ? (
-										<Skeleton
-											className={webStyles.activityHeatmapSkeleton}
-											baseColor={skeletonBaseColor}
-											highlightColor={skeletonHighlightColor}
-										/>
-									) : overview.error || overview.historyError ? (
-										<Text className={`${webStyles.inlineError} ${webStyles.errorText}`}>{overview.error || overview.historyError}</Text>
-									) : !activityHeatmap.totalActions ? (
-										<Text className={webStyles.emptyText}>Nenhuma atividade registrada neste ano.</Text>
-									) : (
-										<HomeActivityHeatmap
-											data={activityHeatmap.dailyActionCounts}
-											startDate={activityHeatmap.startDate}
-											endDate={activityHeatmap.endDate}
-											isDarkMode={isDarkMode}
-											dom={{
-												focusable: false,
-												scrollEnabled: false,
-												style: WEB_DASHBOARD_DOM_STYLES.activityHeatmap,
-											}}
-										/>
-									)}
-								</View>
-
-								<View
 									className={webStyles.mandatorySection}
 								>
 									<View className={webStyles.sectionHeading}>
@@ -836,10 +915,41 @@ export default function HomeScreen() {
 												Próximos compromissos
 											</Text>
 											<InfoTip label="Informações sobre próximos compromissos">
-												Mostramos o próximo ciclo pendente de cada gasto ou ganho obrigatório.
+												Mostramos compromissos do mês, incluindo pagamentos e recebimentos confirmados, com filtros por data e situação.
 											</InfoTip>
 										</View>
 									</View>
+									<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
+										<Group
+											grow={!compact}
+											align="flex-end"
+											gap="md"
+											wrap={compact ? 'wrap' : 'nowrap'}
+											className={compact ? webStyles.mandatoryFiltersCompact : webStyles.mandatoryFilters}
+										>
+											<DateRangePickerField
+												label="Período deste mês"
+												labelClassName={LUMUS_FORM_CLASS_NAMES.label}
+												value={mandatoryScheduleDateRange}
+												onChange={setMandatoryScheduleDateRange}
+												minDate={mandatoryMonthBounds.start}
+												maxDate={mandatoryMonthBounds.end}
+												containerClassName="min-w-0 flex-1"
+											/>
+											<Checkbox.Group
+												label="Situação"
+												value={mandatoryStatusFilters}
+												onChange={values => setMandatoryStatusFilters(values as HomeMandatoryItem['status'][])}
+												classNames={MANTINE_HOME_FILTER_GROUP_CLASS_NAMES}
+											>
+												<Group grow gap="xs" className={webStyles.mandatoryStatusFilters}>
+													<Checkbox value="pending" label="Pendentes" color="yellow" classNames={MANTINE_HOME_FILTER_CHECKBOX_CLASS_NAMES} />
+													<Checkbox value="paid" label="Pagos" color="yellow" classNames={MANTINE_HOME_FILTER_CHECKBOX_CLASS_NAMES} />
+													<Checkbox value="received" label="Recebidos" color="yellow" classNames={MANTINE_HOME_FILTER_CHECKBOX_CLASS_NAMES} />
+												</Group>
+											</Checkbox.Group>
+										</Group>
+									</MantineProvider>
 									{overview.mandatoryLoading ? (
 										<View className={`${webStyles.mandatoryColumns} ${compact ? webStyles.mandatoryColumnsCompact : ''}`}>
 											<Skeleton
@@ -864,18 +974,117 @@ export default function HomeScreen() {
 												type="expense"
 												palette={webDashboardPalette}
 												hidden={shouldHideValues}
+												isDarkMode={isDarkMode}
+												onRegister={handleRegisterMandatory}
 											/>
 											<MandatoryScheduleColumn
 												items={upcomingMandatoryGains}
 												type="gain"
 												palette={webDashboardPalette}
 												hidden={shouldHideValues}
+												isDarkMode={isDarkMode}
+												onRegister={handleRegisterMandatory}
 											/>
 										</View>
 									)}
 									{overview.mandatoryIncomplete ? (
 										<Text className={webStyles.inlineError}>Abra Ganhos obrigatórios ou Gastos obrigatórios para consultar todos.</Text>
 									) : null}
+								</View>
+
+								<View
+									className={webStyles.expenseChartSection}
+								>
+									<View className={webStyles.sectionHeading}>
+										<Pressable
+											className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 lumus-focus"
+											accessibilityRole="button"
+											accessibilityState={{ expanded: isExpenseHistoryExpanded }}
+											onPress={() => {
+												if (!isExpenseHistoryExpanded) requestHistory();
+												setIsExpenseHistoryExpanded(value => !value);
+											}}
+										>
+											<Text className={webStyles.sectionHeadingText} style={{ color: webDashboardPalette.primaryText }}>Gastos por dia</Text>
+											<Icon as={isExpenseHistoryExpanded ? ChevronUpIcon : ChevronDownIcon} className={isDarkMode ? "text-slate-400" : "text-slate-500"} />
+										</Pressable>
+										<InfoTip label="Informações sobre gastos por dia">
+											Cada linha representa um dos últimos três meses. Os pontos aparecem somente nos dias que tiveram gastos.
+										</InfoTip>
+									</View>
+									{isExpenseHistoryExpanded ? (overview.historyLoading ? (
+										<Skeleton
+											className={webStyles.expenseChartSkeleton}
+											baseColor={skeletonBaseColor}
+											highlightColor={skeletonHighlightColor}
+										/>
+									) : overview.error || overview.historyError ? (
+										<Text className={`${webStyles.inlineError} ${webStyles.errorText}`}>{overview.error || overview.historyError}</Text>
+									) : !hasExpenseHistory ? (
+										<Text className={webStyles.emptyText} style={{ color: webDashboardPalette.primaryText }}>Nenhum gasto registrado nos últimos três meses.</Text>
+									) : (
+										<HomeExpenseLineChart
+											months={expenseHistory}
+											isDarkMode={isDarkMode}
+											shouldHideValues={shouldHideValues}
+											dom={{
+												focusable: false,
+												scrollEnabled: false,
+												style: WEB_DASHBOARD_DOM_STYLES.expenseLineChart,
+											}}
+										/>
+									)) : null}
+								</View>
+
+								<View
+									className={webStyles.activityHeatmapSection}
+								>
+									<View className={webStyles.sectionHeading}>
+										<Pressable
+										className="min-h-touch flex-1 flex-row items-center justify-between gap-3 rounded-control pl-0 pr-2 lumus-focus"
+											accessibilityRole="button"
+											accessibilityState={{ expanded: isActivityHistoryExpanded }}
+											onPress={() => {
+												if (!isActivityHistoryExpanded) requestHistory();
+												setIsActivityHistoryExpanded(value => !value);
+											}}
+										>
+											<Text className={webStyles.sectionHeadingText} style={{ color: webDashboardPalette.primaryText }}>Atividade no ano</Text>
+											<Icon as={isActivityHistoryExpanded ? ChevronUpIcon : ChevronDownIcon} className={isDarkMode ? "text-slate-400" : "text-slate-500"} />
+										</Pressable>
+										<InfoTip label="Informações sobre atividade no ano">
+											Cada bloco representa um dia. A intensidade mostra quantos
+											lançamentos financeiros confirmados foram feitos nele.
+										</InfoTip>
+									</View>
+									{isActivityHistoryExpanded ? <>
+										<Text className={webStyles.activityHeatmapHelper} style={{ color: webDashboardPalette.secondaryText }}>
+											{!overview.historyLoaded || overview.historyLoading || overview.error || overview.historyError ? null : `${activityHeatmap.totalActions} ações registradas em ${activityHeatmap.startDate.slice(0, 4)}`}
+										</Text>
+										{overview.historyLoading ? (
+											<Skeleton
+												className={webStyles.activityHeatmapSkeleton}
+												baseColor={skeletonBaseColor}
+												highlightColor={skeletonHighlightColor}
+											/>
+										) : overview.error || overview.historyError ? (
+											<Text className={`${webStyles.inlineError} ${webStyles.errorText}`}>{overview.error || overview.historyError}</Text>
+										) : !activityHeatmap.totalActions ? (
+											<Text className={webStyles.emptyText}>Nenhuma atividade registrada neste ano.</Text>
+										) : (
+											<HomeActivityHeatmap
+												data={activityHeatmap.dailyActionCounts}
+												startDate={activityHeatmap.startDate}
+												endDate={activityHeatmap.endDate}
+												isDarkMode={isDarkMode}
+												dom={{
+													focusable: false,
+													scrollEnabled: false,
+													style: WEB_DASHBOARD_DOM_STYLES.activityHeatmap,
+												}}
+											/>
+										)}
+									</> : null}
 								</View>
 
 								<BankMovementsScreen

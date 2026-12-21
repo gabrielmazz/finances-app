@@ -3,6 +3,7 @@ import HomeExpenseLineChart from '@/components/uiverse/dashboard/home-expense-li
 import { formatCents } from '@/domain/money';
 import type { HomeBankBalanceCard,HomeCashSummary } from '@/types/presentation/home';
 import React from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import {
 Platform,
 Pressable,
@@ -16,6 +17,7 @@ type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BankMovementsScreen from './BankMovementsScreen';
+import HomeAccordionHeader from '@/components/mobile/dashboard/home-accordion-header';
 
 import { useSharedValue } from 'react-native-reanimated';
 import Carousel,{ Pagination,type ICarouselInstance } from 'react-native-reanimated-carousel';
@@ -26,8 +28,15 @@ import { useSession } from '@/hooks/useSession';
 
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, Icon } from '@/components/ui/icon';
 
 import { Button,ButtonText } from '@/components/ui/button';
+import {
+	Checkbox,
+	CheckboxIcon,
+	CheckboxIndicator,
+	CheckboxLabel,
+} from '@/components/ui/checkbox';
 import { Image } from '@/components/ui/image';
 import {
 Modal,
@@ -58,13 +67,16 @@ type BankCardPalette,
 } from '@/components/uiverse/banks/bank-card-surface';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
 import { PieChart } from 'react-native-gifted-charts';
+import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
-import { CalendarDays,Info } from 'lucide-react-native';
+import { ArrowDownCircle,ArrowUpCircle,CalendarDays,Info } from 'lucide-react-native';
 import HomeScreenIllustration from '../../assets/UnDraw/homeScreen.svg';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import { APP_ROUTE_PATHS,navigateToRoute } from '@/utils/navigation';
+import { DateRangePickerField } from '@/components/uiverse/shared/date-picker';
+import { getHomeMandatoryRegistrationDestination, type HomeMandatoryItem } from '@/utils/homeMandatorySchedule';
 import { isWebDesktopLayout } from '@/utils/webLayout';
 
 type HomeBankCarouselItem =
@@ -82,6 +94,7 @@ const INVESTMENT_CHART_PADDING_VERTICAL = 12;
 const INVESTMENT_CHART_TOUCH_OUTER_TOLERANCE = 8;
 const INVESTMENT_CHART_TOUCH_INNER_TOLERANCE = 6;
 const HOME_BANK_OVERVIEW_SKELETON_CARD_COLOR = '#334155';
+const HOME_MANDATORY_DATE_FORMAT = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
 const extractFirstName = (value: unknown) => {
 	if (typeof value !== 'string') {
 		return null;
@@ -93,6 +106,37 @@ const extractFirstName = (value: unknown) => {
 	}
 
 	return trimmedValue.split(/\s+/)[0] ?? null;
+};
+
+const formatHomeMandatoryDate = (date: Date) =>
+	HOME_MANDATORY_DATE_FORMAT.format(date);
+
+const formatHomeMandatoryDueDate = (item: HomeMandatoryItem) => {
+	const today = new Date();
+	const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+	const startOfDueDate = new Date(
+		item.dueDate.getFullYear(),
+		item.dueDate.getMonth(),
+		item.dueDate.getDate(),
+	);
+	const daysUntilDue = Math.round(
+		(startOfDueDate.getTime() - startOfToday.getTime()) / (24 * 60 * 60 * 1000),
+	);
+
+	if (daysUntilDue === 0) return 'Hoje';
+	if (daysUntilDue === 1) return 'Amanhã';
+	return formatHomeMandatoryDate(item.dueDate);
+};
+
+const toHomeDateKey = (date: Date) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const getHomeMandatoryMonthBounds = () => {
+	const today = new Date();
+	return {
+		start: toHomeDateKey(new Date(today.getFullYear(), today.getMonth(), 1)),
+		end: toHomeDateKey(new Date(today.getFullYear(), today.getMonth() + 1, 0)),
+	};
 };
 
 const hexToRgba = (hexColor: string, alpha: number) => {
@@ -290,7 +334,19 @@ export default function HomeScreen() {
 	const { user, profile } = useSession();
 	const currentUserId = user?.uid ?? null;
 	const authDisplayFirstName = extractFirstName(profile?.name || user?.displayName);
-	const { overview, movements, investments, reload } = useHomeScreenData(currentUserId);
+	const [isExpenseHistoryExpanded, setIsExpenseHistoryExpanded] = React.useState(false);
+	const [isActivityHistoryExpanded, setIsActivityHistoryExpanded] = React.useState(false);
+	const shouldLoadHistory = isExpenseHistoryExpanded || isActivityHistoryExpanded;
+	const { overview, movements, investments, reload, requestHistory } = useHomeScreenData(currentUserId, shouldLoadHistory);
+	const mandatoryMonthBounds = React.useMemo(getHomeMandatoryMonthBounds, []);
+	const [mandatoryScheduleDateRange, setMandatoryScheduleDateRange] = React.useState<[string | null, string | null]>([
+		mandatoryMonthBounds.start,
+		mandatoryMonthBounds.end,
+	]);
+	const [mandatoryStatusFilters, setMandatoryStatusFilters] = React.useState<HomeMandatoryItem['status'][]>([
+		'pending', 'paid', 'received',
+	]);
+	const [expandedMandatoryItemId, setExpandedMandatoryItemId] = React.useState<string | null>(null);
 
 	const {
 		isDarkMode,
@@ -309,12 +365,39 @@ export default function HomeScreen() {
 		skeletonHighlightColor,
 		webDashboardClassNames,
 	} = useScreenStyles();
+	const renderInfoTip = (label: string, content: string) => (
+		<Popover
+			placement="bottom"
+			size="md"
+			offset={0}
+			shouldFlip
+			focusScope={false}
+			trapFocus={false}
+			trigger={triggerProps => (
+				<Pressable
+					{...triggerProps}
+					hitSlop={8}
+					accessibilityRole="button"
+					accessibilityLabel={label}
+					className={webDashboardClassNames.infoButton}
+				>
+					<Info size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} />
+				</Pressable>
+			)}
+		>
+			<PopoverBackdrop className="bg-transparent" />
+			<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
+				<PopoverBody className="px-3 py-3">
+					<Text className={`${bodyText} text-xs leading-5`}>{content}</Text>
+				</PopoverBody>
+			</PopoverContent>
+		</Popover>
+	);
 
 	const [isMonthlyBalanceModalOpen, setIsMonthlyBalanceModalOpen] = React.useState(false);
 	const [dismissedMonthlyBalancePromptKey, setDismissedMonthlyBalancePromptKey] = React.useState<string | null>(null);
 	const [currentUserFirstName] = React.useState<string | null>(authDisplayFirstName);
 	const homeReadError = overview.error || overview.warning;
-	const isHomeLoading = overview.loading || movements.loading || investments.loading;
 	const [isRefreshing, setIsRefreshing] = React.useState(false);
 	const [selectedInvestmentPopoverTarget, setSelectedInvestmentPopoverTarget] = React.useState<{
 		investmentId: string;
@@ -334,6 +417,27 @@ export default function HomeScreen() {
 		},
 		[shouldHideValues],
 	);
+
+	const filteredMandatoryItems = React.useMemo(() => {
+		const [selectedStart, selectedEnd] = mandatoryScheduleDateRange;
+		const start = selectedStart ?? mandatoryMonthBounds.start;
+		const end = selectedEnd ?? selectedStart ?? mandatoryMonthBounds.end;
+		return overview.data.upcomingMandatoryItems.filter(item => {
+			const itemDate = toHomeDateKey(item.dueDate);
+			return mandatoryStatusFilters.includes(item.status) && itemDate >= start && itemDate <= end;
+		});
+	}, [overview.data.upcomingMandatoryItems, mandatoryStatusFilters, mandatoryScheduleDateRange, mandatoryMonthBounds]);
+
+	const handleMandatoryStatusChange = React.useCallback((status: HomeMandatoryItem['status'], checked: boolean) => {
+		setMandatoryStatusFilters(current => checked
+			? current.includes(status) ? current : [...current, status]
+			: current.filter(item => item !== status));
+	}, []);
+
+	const handleRegisterMandatory = React.useCallback((item: HomeMandatoryItem) => {
+		const destination = getHomeMandatoryRegistrationDestination(item);
+		if (destination) navigateToRoute(destination.pathname, destination.params);
+	}, []);
 
 	const handleDismissInvestmentPopover = React.useCallback(() => {
 		setSelectedInvestmentPopoverTarget(null);
@@ -712,12 +816,11 @@ export default function HomeScreen() {
 								/>
 							}
 						>
-							<View className="mb-4 gap-2">
-								{homeReadError ? <Text accessibilityRole="alert" className="text-sm text-error-600 dark:text-error-400">{homeReadError}</Text> : null}
-								{homeReadError ? (<Button className="min-h-touch self-end rounded-control lumus-focus" action="primary" isDisabled={isHomeLoading || isRefreshing} onPress={() => void handleRefresh()}>
-									<ButtonText className="text-lumus-on-accent">{isHomeLoading || isRefreshing ? 'Atualizando…' : 'Tentar novamente'}</ButtonText>
-								</Button>) : null}
-							</View>
+							{homeReadError ? (
+								<View className="mb-4">
+									<Text accessibilityRole="alert" className="text-sm text-error-600 dark:text-error-400">{homeReadError}</Text>
+								</View>
+							) : null}
 							<View
 								style={{
 									flexDirection: isDesktopWeb ? 'row' : 'column',
@@ -737,7 +840,7 @@ export default function HomeScreen() {
 										setBankOverviewWidth(current => (current === nextWidth ? current : nextWidth));
 									}}
 								>
-								<VStack className="px-2 pb-3">
+								<VStack className="pr-2 pb-3">
 									<HStack className="gap-1 items-center">
 										<Heading
 											className={webDashboardClassNames.sectionHeadingText}
@@ -877,6 +980,15 @@ export default function HomeScreen() {
 																				{monthlyExpenseInCents === null ? 'Indisponível' : formatCurrencyBRL(monthlyExpenseInCents)}
 																			</Text>
 																		</VStack>
+												{item.kind !== 'cash' ? (
+													<VStack className="flex-1 gap-1 items-center">
+														<Text className="text-xs uppercase tracking-wide" style={{ color: cardPalette.textSecondary }}>Fatura</Text>
+										<Text className="font-semibold" style={{ color: cardPalette.textPrimary }}>
+															{item.creditOutstandingInCents === null || item.creditOutstandingInCents === undefined
+																? 'Indisponível' : formatCurrencyBRL(item.creditOutstandingInCents)}
+														</Text>
+													</VStack>
+												) : null}
 
 																		<VStack className="flex-1 gap-1 items-end">
 																			<Text
@@ -929,7 +1041,7 @@ export default function HomeScreen() {
 									className="mb-6"
 									style={isDesktopWeb ? { flex: 1, minWidth: 0, marginTop: 16 } : undefined}
 								>
-								<VStack className="px-2 pb-3">
+								<VStack className="pr-2 pb-3">
 									<HStack className="gap-1 items-center">
 										<Heading
 											className={webDashboardClassNames.sectionHeadingText}
@@ -988,7 +1100,7 @@ export default function HomeScreen() {
 						/>
 									) : investmentPortfolio.investmentCount === 0 ? (
 										<Text style={{ color: investmentPalette.subtitle }}>
-											Nenhum investimento registrado até o momento.
+											Nenhum investimento disponível para consulta neste contexto.
 										</Text>
 									) : !hasInvestmentDonutData ? (
 										<Text style={{ color: investmentPalette.subtitle }}>
@@ -1185,7 +1297,7 @@ export default function HomeScreen() {
 													</Text>
 												</View>
 
-												<View
+												{investments.data.projectionStatus !== 'confirmed_only' && <View
 													style={{
 														flex: 1,
 														alignItems: 'flex-end',
@@ -1202,7 +1314,7 @@ export default function HomeScreen() {
 															textAlign: 'right',
 														}}
 													>
-														{investments.data.projectionStatus === 'confirmed_only' ? 'Confirmado' : 'Simulado'}
+														Simulado
 													</Text>
 													<Text
 														style={{
@@ -1215,7 +1327,7 @@ export default function HomeScreen() {
 													>
 														{formatCurrencyBRL(investmentPortfolio.totalSimulatedInCents)}
 													</Text>
-												</View>
+												</View>}
 											</HStack>
 										</>
 									)}
@@ -1224,22 +1336,227 @@ export default function HomeScreen() {
 								) : null}
 							</View>
 
+							<VStack className="w-full py-4">
+								<VStack className="pr-2 pb-3">
+									<Heading
+										accessibilityRole="header"
+										className={webDashboardClassNames.sectionHeadingText}
+										size="lg"
+									>
+										Próximos compromissos
+									</Heading>
+								</VStack>
+								<VStack className="gap-4 pb-3">
+									<DateRangePickerField
+										label="Período deste mês"
+										value={mandatoryScheduleDateRange}
+										onChange={setMandatoryScheduleDateRange}
+										minDate={mandatoryMonthBounds.start}
+										maxDate={mandatoryMonthBounds.end}
+									/>
+									<VStack className="gap-2">
+										<Text className={`text-sm font-semibold ${bodyText}`}>Situação</Text>
+										<HStack className="flex-row flex-wrap gap-x-4 gap-y-2">
+											{([
+												['pending', 'Pendentes'],
+												['paid', 'Pagos'],
+												['received', 'Recebidos'],
+											] as const).map(([status, label]) => (
+												<Checkbox
+													key={status}
+													value={status}
+													isChecked={mandatoryStatusFilters.includes(status)}
+													onChange={checked => handleMandatoryStatusChange(status, checked)}
+													className="min-h-touch basis-2/5 flex-1"
+												>
+													<CheckboxIndicator>
+														<CheckboxIcon as={CheckIcon} />
+													</CheckboxIndicator>
+													<CheckboxLabel className={bodyText}>{label}</CheckboxLabel>
+												</Checkbox>
+											))}
+										</HStack>
+									</VStack>
+								</VStack>
+
+								{overview.loading || overview.mandatoryLoading ? (
+									<Text accessibilityLiveRegion="polite" className={helperText}>Carregando compromissos…</Text>
+								) : overview.error || overview.mandatoryError ? (
+									<Text accessibilityRole="alert" className="text-lumus-error">
+										{overview.error || overview.mandatoryError}
+									</Text>
+								) : filteredMandatoryItems.length > 0 ? (
+									<VStack className={webDashboardClassNames.mandatoryItems}>
+										{filteredMandatoryItems.map(item => {
+											const tone = getLumusMandatoryMovementTone(
+												item.type,
+												isDarkMode,
+												item.status === 'pending' ? 'pending' : 'confirmed',
+											);
+											const isExpanded = expandedMandatoryItemId === item.id;
+											const isOverdue = item.status === 'pending' && item.isOverdue;
+											const statusLabel = item.status === 'paid'
+												? 'Pago'
+												: item.status === 'received'
+													? 'Recebido'
+													: item.isOverdue ? 'Atrasado' : 'Pendente';
+											const summary = item.status === 'paid'
+												? 'Este gasto obrigatório já foi pago.'
+												: item.status === 'received'
+													? 'Este ganho obrigatório já foi recebido.'
+													: item.isOverdue
+														? 'Este compromisso está atrasado e aguarda confirmação.'
+														: 'Este compromisso aguarda confirmação.';
+											const detailItems = [
+												{ label: 'Tipo', value: item.type === 'expense' ? 'Despesa obrigatória' : 'Ganho obrigatório' },
+												{ label: item.status === 'pending' ? 'Vencimento' : 'Data', value: formatHomeMandatoryDate(item.dueDate) },
+												{ label: 'Situação', value: statusLabel },
+												{ label: 'Ciclo', value: item.installmentLabel ?? 'Ciclo mensal' },
+												{ label: 'Valor', value: formatCurrencyBRL(item.valueInCents) },
+											];
+											const cycleLabel = item.installmentLabel ?? 'Ciclo mensal';
+											const rowMetadata = item.status === 'paid'
+												? `Pago · ${cycleLabel}`
+												: item.status === 'received'
+													? `Recebido · ${cycleLabel}`
+													: isOverdue ? `Atrasado · ${cycleLabel}` : cycleLabel;
+											const MovementIcon = item.type === 'expense' ? ArrowDownCircle : ArrowUpCircle;
+
+											return (
+												<View key={`${item.type}:${item.id}`} className="w-full">
+													<Pressable
+														accessibilityRole="button"
+														accessibilityLabel={`${isExpanded ? 'Recolher' : 'Expandir'} detalhes de ${item.name}${isOverdue ? ' · Atrasado' : ''}`}
+														accessibilityState={{ expanded: isExpanded }}
+														accessibilityHint="Mostra a situação, o ciclo e os detalhes deste compromisso."
+														onPress={() => setExpandedMandatoryItemId(isExpanded ? null : item.id)}
+														className={`${webDashboardClassNames.mandatoryItemToggle} rounded-xl`}
+													>
+														<View className={webDashboardClassNames.mandatoryDateChip} style={{ borderColor: tone.borderColor }}>
+															<Text numberOfLines={1} className={`${webDashboardClassNames.dateText} font-bold tabular-nums`} style={{ color: tone.accentColor }}>
+																{formatHomeMandatoryDueDate(item)}
+															</Text>
+														</View>
+														<VStack className={webDashboardClassNames.mandatoryItemCopy}>
+															<Text numberOfLines={1} className={`${webDashboardClassNames.movementName} ${bodyText}`}>
+																{item.name}
+															</Text>
+															<View className={webDashboardClassNames.mandatoryItemMeta}>
+																<Text numberOfLines={1} className={`${webDashboardClassNames.movementSubtitle} ${helperText}`}>
+																	{rowMetadata}
+																</Text>
+															</View>
+														</VStack>
+														<View className={webDashboardClassNames.movementAmount}>
+															<Text numberOfLines={1} className={`${webDashboardClassNames.amount} tabular-nums`} style={{ color: tone.accentColor }}>
+																{formatCurrencyBRL(item.valueInCents)}
+															</Text>
+															<Icon as={isExpanded ? ChevronUpIcon : ChevronDownIcon} size="sm" className={helperText} />
+														</View>
+													</Pressable>
+
+													{isExpanded ? (
+														<View className="mt-2.5 w-full overflow-hidden rounded-2xl">
+															<LinearGradient
+																colors={tone.cardGradient}
+																start={{ x: 0, y: 0 }}
+																end={{ x: 1, y: 1 }}
+															>
+																<VStack className="gap-3 px-4 py-3.5">
+																	<View>
+																		<Text className={webDashboardClassNames.detailLabel}>RESUMO</Text>
+																		<Text className={webDashboardClassNames.detailText}>{summary}</Text>
+																	</View>
+																	<View className="flex-row flex-wrap gap-3">
+																		{detailItems.map(detail => (
+																			<View key={`${item.type}:${item.id}:${detail.label}`} className="basis-2/5 flex-grow">
+																				<Text className={webDashboardClassNames.detailLabel}>{detail.label}</Text>
+																				<Text className={webDashboardClassNames.detailText}>{detail.value}</Text>
+																			</View>
+																		))}
+																	</View>
+																	{item.status === 'pending' && item.canRegister ? (
+																		<View className={webDashboardClassNames.detailActions}>
+																			<Pressable
+																				accessibilityRole="button"
+																				accessibilityLabel={`${item.type === 'expense' ? 'Pagar' : 'Receber'} ${item.name}`}
+																				accessibilityHint="Abre o formulário preenchido para confirmar este compromisso."
+																				onPress={() => {
+																					setExpandedMandatoryItemId(null);
+																					handleRegisterMandatory(item);
+																				}}
+																				className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 lumus-focus"
+																			>
+																				<MovementIcon size={16} color="white" />
+																				<Text className="text-xs font-semibold text-white">
+																					{item.type === 'expense' ? 'Pagar' : 'Receber'}
+																				</Text>
+																			</Pressable>
+																		</View>
+																	) : null}
+																</VStack>
+															</LinearGradient>
+														</View>
+													) : null}
+												</View>
+											);
+										})}
+									</VStack>
+								) : (
+									<Text className={`${webDashboardClassNames.mandatoryEmptyText} ${helperText}`}>
+										Nenhum compromisso para os filtros escolhidos.
+									</Text>
+								)}
+
+								{overview.mandatoryIncomplete ? (
+									<Text className="mt-3 text-xs text-lumus-warning">
+										Abra Ganhos obrigatórios ou Gastos obrigatórios para consultar todos.
+									</Text>
+								) : null}
+							</VStack>
+
 							<VStack className="gap-4 py-4">
-								<Heading size="md">Gastos por dia</Heading>
-								{overview.historyLoading ? <Text accessibilityRole="status">Carregando gastos…</Text>
+								<VStack className="gap-2">
+									<HomeAccordionHeader
+										title="Gastos por dia"
+										expanded={isExpenseHistoryExpanded}
+										onPress={() => {
+											if (!isExpenseHistoryExpanded) requestHistory();
+											setIsExpenseHistoryExpanded(value => !value);
+										}}
+										infoTip={renderInfoTip(
+											'Informações sobre gastos por dia',
+											'Cada linha representa um dos últimos três meses. Os pontos aparecem somente nos dias que tiveram gastos.',
+										)}
+									/>
+								{isExpenseHistoryExpanded ? (overview.historyLoading ? <Text accessibilityLiveRegion="polite">Carregando gastos…</Text>
 									: overview.historyError ? <Text accessibilityRole="alert" className="text-lumus-error">{overview.historyError}</Text>
 									: overview.data.expenseHistoryLastThreeMonths.some(month => month.totalExpensesInCents > 0) ? (
 										<HomeExpenseLineChart months={overview.data.expenseHistoryLastThreeMonths} isDarkMode={isDarkMode}
 											shouldHideValues={shouldHideValues} dom={{ scrollEnabled: false, matchContents: true }} />
-									) : <Text>Nenhum gasto registrado nos últimos três meses.</Text>}
-								<Heading size="md">Atividade no ano</Heading>
-								{overview.historyLoading ? <Text accessibilityRole="status">Carregando atividades…</Text>
+									) : <Text>Nenhum gasto registrado nos últimos três meses.</Text>) : null}
+								</VStack>
+
+								<VStack className="gap-2">
+									<HomeAccordionHeader
+										title="Atividade no ano"
+										expanded={isActivityHistoryExpanded}
+										onPress={() => {
+											if (!isActivityHistoryExpanded) requestHistory();
+											setIsActivityHistoryExpanded(value => !value);
+										}}
+										infoTip={renderInfoTip(
+											'Informações sobre atividade no ano',
+											'Cada bloco representa um dia. A intensidade mostra quantos lançamentos financeiros confirmados foram feitos nele.',
+										)}
+									/>
+								{isActivityHistoryExpanded ? (overview.historyLoading ? <Text accessibilityLiveRegion="polite">Carregando atividades…</Text>
 									: overview.historyError ? <Text accessibilityRole="alert" className="text-lumus-error">{overview.historyError}</Text>
 									: overview.data.activityHeatmap.totalActions > 0 ? (
 										<HomeActivityHeatmap data={overview.data.activityHeatmap.dailyActionCounts} startDate={overview.data.activityHeatmap.startDate}
 											endDate={overview.data.activityHeatmap.endDate} isDarkMode={isDarkMode} dom={{ matchContents: true }} />
-									) : <Text>Nenhuma atividade registrada neste ano.</Text>}
-							</VStack>
+									) : <Text>Nenhuma atividade registrada neste ano.</Text>) : null}
+								</VStack>
 
 							<BankMovementsScreen
 								recentMovements={{
@@ -1252,6 +1569,7 @@ export default function HomeScreen() {
 									reload,
 								}}
 							/>
+							</VStack>
 						</ScrollView>
 
 						<View

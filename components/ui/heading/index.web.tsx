@@ -4,6 +4,8 @@ import type { VariantProps } from '@gluestack-ui/utils/nativewind-utils';
 type IHeadingProps = VariantProps<typeof headingStyle> &
   React.ComponentPropsWithoutRef<'h1'> & {
     as?: React.ElementType;
+    adjustsFontSizeToFit?: boolean;
+    numberOfLines?: number;
   };
 
 const MappedHeading = memo(
@@ -158,7 +160,14 @@ const MappedHeading = memo(
 
 const Heading = memo(
   forwardRef<HTMLHeadingElement, IHeadingProps>(function Heading(
-    { className, size = 'lg', as: AsComp, ...props },
+    {
+      className,
+      size = 'lg',
+      as: AsComp,
+      adjustsFontSizeToFit: _adjustsFontSizeToFit,
+      numberOfLines,
+      ...props
+    },
     ref
   ) {
     const {
@@ -170,13 +179,14 @@ const Heading = memo(
       italic,
       highlight,
     } = props;
+    const shouldTruncate = isTruncated || numberOfLines === 1;
 
     if (AsComp) {
       return (
         <AsComp
           className={headingStyle({
             size,
-            isTruncated: isTruncated as boolean,
+            isTruncated: shouldTruncate as boolean,
             bold: bold as boolean,
             underline: underline as boolean,
             strikeThrough: strikeThrough as boolean,
@@ -192,7 +202,13 @@ const Heading = memo(
     }
 
     return (
-      <MappedHeading className={className} size={size} ref={ref} {...props} />
+      <MappedHeading
+        className={className}
+        size={size}
+        ref={ref}
+        {...props}
+        isTruncated={shouldTruncate}
+      />
     );
   })
 );

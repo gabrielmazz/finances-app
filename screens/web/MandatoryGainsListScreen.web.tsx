@@ -6,7 +6,7 @@ import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import RecurringContracts from '@/components/uiverse/recurring/recurring-contracts';
 import RetainedRecurringPlans,{ type RetainedRecurringPlan } from '@/components/uiverse/recurring/retained-recurring-plans';
 
-import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react';
+import { CalendarDays,ChevronDown,ChevronUp } from 'lucide-react-native';
 import React from 'react';
 import { Pressable,Text as RNText,RefreshControl,ScrollView,StatusBar,TextInput,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +53,7 @@ import MandatoryExpensePaymentBulletChart from '@/components/uiverse/recurring/m
 import MandatoryExpensesRadarChart from '@/components/uiverse/recurring/mandatory-expenses-radar-chart';
 import MandatoryExpensesScatterChart from '@/components/uiverse/recurring/mandatory-expenses-scatter-chart';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
+import { getLumusMandatoryMovementTone, LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import type { TagIconFamily,TagIconStyle } from '@/hooks/useTagIcons';
 import { TagIcon } from '@/hooks/useTagIcons';
@@ -98,54 +99,18 @@ type TagMetadata = {
 	iconStyle?: TagIconStyle | null;
 };
 
-type MandatoryItemTone = {
-	accentColor: string;
-	amountColor: string;
-	lineColor: string;
-	gradient: [string, string];
-};
-
-const MANDATORY_GAIN_PENDING_TONE: MandatoryItemTone = {
-	accentColor: '#0EA5E9',
-	amountColor: '#0EA5E9',
-	lineColor: 'rgba(14, 165, 233, 0.3)',
-	gradient: ['#075985', '#38BDF8'],
-};
-
-const MANDATORY_GAIN_COMPLETED_TONE: MandatoryItemTone = {
-	accentColor: '#10B981',
-	amountColor: '#10B981',
-	lineColor: 'rgba(16, 185, 129, 0.28)',
-	gradient: ['#047857', '#34D399'],
-};
-
 const formatCurrencyBRLBase = (valueInCents: number) =>
 	new Intl.NumberFormat('pt-BR', {
 		style: 'currency',
 		currency: 'BRL',
 	}).format(valueInCents / 100);
 
-const getDueDayColorClass = (dueDay: number, isReceivedForCurrentCycle?: boolean) => {
-	const today = new Date().getDate();
-	const difference = dueDay - today;
-
+const getDueDayColorClass = (_dueDay: number, isReceivedForCurrentCycle?: boolean) => {
 	if (isReceivedForCurrentCycle) {
-		return 'text-emerald-600 dark:text-emerald-400';
+		return 'text-lime-800 dark:text-lime-400';
 	}
 
-	if (difference < 0) {
-		return 'text-red-600 dark:text-red-400';
-	}
-
-	if (difference <= 3) {
-		return 'text-emerald-600 dark:text-emerald-400';
-	}
-
-	if (difference <= 7) {
-		return 'text-yellow-600 dark:text-yellow-400';
-	}
-
-	return 'text-gray-600 dark:text-gray-300';
+	return 'text-sky-700 dark:text-sky-400';
 };
 
 const formatReceiptDate = (value: Date | null) => {
@@ -336,21 +301,25 @@ export default function MandatoryGainsListScreen() {
 
 	const getGainStatusClassName = React.useCallback(
 		(gain: DateCalendarItem & { isCompletedForCurrentCycle?: boolean }) =>
-			gain.isCompletedForCurrentCycle ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400',
+			gain.isCompletedForCurrentCycle ? 'text-lime-800 dark:text-lime-400' : 'text-sky-700 dark:text-sky-400',
 		[],
 	);
 
 	const monthlySummaryPalette = React.useMemo(
-		() => ({
-			title: isDarkMode ? '#F8FAFC' : '#0F172A',
-			subtitle: isDarkMode ? '#94A3B8' : '#64748B',
-			border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
-			gainText: '#10B981',
-			pendingText: '#0EA5E9',
-			cardBaseColor: '#047857',
-			cardGlowColor: 'rgba(16, 185, 129, 0.38)',
-			cardHighlightColor: 'rgba(103, 232, 249, 0.42)',
-		}),
+		() => {
+			const tone = getLumusMandatoryMovementTone('gain', isDarkMode);
+			const pendingTone = getLumusMandatoryMovementTone('gain', isDarkMode, 'pending');
+			return {
+				title: isDarkMode ? '#F8FAFC' : '#0F172A',
+				subtitle: isDarkMode ? '#94A3B8' : '#64748B',
+				border: isDarkMode ? 'rgba(148, 163, 184, 0.16)' : 'rgba(226, 232, 240, 1)',
+				gainText: tone.accentColor,
+				pendingText: pendingTone.accentColor,
+				cardBaseColor: tone.cardGradient[0],
+				cardGlowColor: tone.lineColor,
+				cardHighlightColor: tone.cardGradient[1],
+			};
+		},
 		[isDarkMode],
 	);
 
@@ -403,9 +372,11 @@ export default function MandatoryGainsListScreen() {
 	}, [gains, tagMetadataMap, tagsMap]);
 
 	const mandatoryGainsScatterData = React.useMemo(() => {
+		const pendingTone = getLumusMandatoryMovementTone('gain', isDarkMode, 'pending');
+		const confirmedTone = getLumusMandatoryMovementTone('gain', isDarkMode);
 		const series = new Map<string, { name: string; color: string; data: Array<{ weekday: number; dayOfMonth: number }> }>([
-			['pending', { name: 'Pendentes', color: '#F59E0B', data: [] }],
-			['completed', { name: 'Recebidos/concluídos', color: '#10B981', data: [] }],
+			['pending', { name: 'Pendentes', color: pendingTone.accentColor, data: [] }],
+			['completed', { name: 'Recebidos/concluídos', color: confirmedTone.accentColor, data: [] }],
 		]);
 
 		gains.forEach(gain => {
@@ -422,7 +393,7 @@ export default function MandatoryGainsListScreen() {
 		});
 
 		return Array.from(series.values());
-	}, [gains]);
+	}, [gains, isDarkMode]);
 
 	React.useEffect(() => {
 		const visibleIds = new Set(gains.map(gain => gain.id));
@@ -462,7 +433,7 @@ setPendingAction(null);
 	const selectedReceiptValueInCents = pendingAction?.type === 'register' && selectedReceiptInstallments ? list.amount(pendingAction.gain.id, selectedReceiptInstallments) : null;
 
 	const handleConfirmAction = async () => {
-		if (!pendingAction || actionLock.current) return;
+		if (!pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || actionLock.current) return;
 		const { type, gain: item } = pendingAction;
 		if (type === 'edit') {
 			setPendingAction(null);
@@ -477,7 +448,7 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterGain, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: typeof item.installmentTotal === 'number' && installments === 1 ? '1' : undefined,
+				templateAdjustableInstallment: installments === 1 ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,
@@ -802,7 +773,6 @@ setPendingAction(null);
 							<VStack className={`${webStyles.contentFrame} ${webStyles.contentPadding} justify-between pb-8`}>
 								<MovementFormStatus loading={false} error={loadError} onRetry={handleRefresh} />
 								{reminderWarning ? <Text className={helperText} accessibilityRole="alert">{reminderWarning}</Text> : null}
-							{list.hasMore ? <Button variant="outline" isDisabled={isRefreshing} onPress={() => void list.load(true)}><ButtonText>Carregar mais</ButtonText></Button> : null}
 								{!isLoading && !loadError && <RetainedRecurringPlans plans={retainedPlans} recurringType="gain" onChanged={async () => { await loadData(); }} />}
 								{!isLoading && !loadError && <RecurringContracts recurringType="gain" onChanged={async () => { await loadData(); }} />}
                             {loadError ? null : isLoading ? (
@@ -824,7 +794,8 @@ setPendingAction(null);
 											getStatusText={getGainStatusText}
 											getStatusClassName={getGainStatusClassName}
 											getDueDayColorClass={getGainDueDayColorClass}
-											onAction={handleCalendarAction}
+											onAction={list.canWrite ? handleCalendarAction : undefined}
+										canAct={list.canAct}
 											valueLabel="Previsto"
 											dueLabel="Recebimento"
 											completedLabel="receb."
@@ -951,7 +922,7 @@ setPendingAction(null);
 													</>
 												)}
 											</Button>
-											<Button className={`${submitButtonClassName} min-w-[220px] flex-1`} onPress={handleOpenCreate}>
+											<Button className={`${submitButtonClassName} min-w-[220px] flex-1`} onPress={handleOpenCreate} isDisabled={!list.canWrite}>
 												<ButtonIcon as={AddIcon} size="sm" />
 												<ButtonText>Adicionar ganho</ButtonText>
 												{isLoading && <ButtonSpinner />}
@@ -971,7 +942,11 @@ setPendingAction(null);
 														const isExpanded = expandedGainIds.includes(gain.id);
 														const tagMetadata = tagMetadataMap[gain.tagId];
 														const isCompletedDisplay = gain.isReceivedForCurrentCycle || gain.isInstallmentComplete;
-														const tone = isCompletedDisplay ? MANDATORY_GAIN_COMPLETED_TONE : MANDATORY_GAIN_PENDING_TONE;
+														const tone = getLumusMandatoryMovementTone(
+															'gain',
+															isDarkMode,
+															isCompletedDisplay ? 'confirmed' : 'pending',
+														);
 														const summaryText = gain.isInstallmentComplete
 															? 'Parcelamento concluído.'
 															: gain.isReceivedForCurrentCycle
@@ -985,7 +960,7 @@ setPendingAction(null);
 														return (
 															<View key={gain.id} className={webStyles.timelineRow}>
 																<View className={webStyles.timelineRail}>
-																	<View className={webStyles.timelineDot} style={{ backgroundColor: tone.accentColor }} />
+																<View className={webStyles.timelineDotRecent} style={{ backgroundColor: tone.accentColor }} />
 																	{index < gains.length - 1 ? (
 																		<View className={webStyles.timelineLine} style={{ backgroundColor: tone.lineColor }} />
 																	) : null}
@@ -1107,7 +1082,7 @@ setPendingAction(null);
 																					<View className="mt-3 flex-row flex-wrap gap-4">
 																						<Pressable
 																							onPress={() => handleCalendarAction('register', gain)}
-																							disabled={isGainCompleted}
+																							disabled={!list.canAct('register', gain.id) || isGainCompleted}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Registrar recebimento de ${gain.name}`}
 																							className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
@@ -1118,6 +1093,7 @@ setPendingAction(null);
 																						</Pressable>
 
 																						<Pressable
+																							disabled={!list.canAct('edit', gain.id)}
 																							onPress={() => setPendingAction({ type: 'edit', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Editar ${gain.name}`}
@@ -1129,6 +1105,7 @@ setPendingAction(null);
 
 																						{gain.isReceivedForCurrentCycle ? (
 																							<Pressable
+																								disabled={!list.canAct('reclaim', gain.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', gain })}
 																								accessibilityRole="button"
 																								accessibilityLabel={`Desfazer recebimento de ${gain.name}`}
@@ -1140,6 +1117,7 @@ setPendingAction(null);
 																						) : null}
 
 																						<Pressable
+																							disabled={!list.canAct('delete', gain.id)}
 																							onPress={() => setPendingAction({ type: 'delete', gain })}
 																							accessibilityRole="button"
 																							accessibilityLabel={`Excluir ${gain.name}`}
@@ -1190,7 +1168,7 @@ setPendingAction(null);
 										onChangeText={value => setReceiptInstallmentCount(value.replace(/\D/g, '').slice(0, 3))}
 										keyboardType="number-pad"
 										accessibilityLabel="Quantidade de parcelas a receber"
-										className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										className={`${LUMUS_FORM_CLASS_NAMES.input} text-base`}
 									/>
 									<Text className={helperText}>
 										{selectedReceiptInstallments > 0
@@ -1213,7 +1191,7 @@ setPendingAction(null);
 								variant="solid"
 								action={actionModalCopy.action}
 								onPress={handleConfirmAction}
-								isDisabled={isActionProcessing || (pendingAction?.type === 'register' && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
+								isDisabled={isActionProcessing || !pendingAction || !list.canAct(pendingAction.type, pendingAction.gain.id) || (pendingAction.type === 'register' && (!selectedReceiptValueInCents || selectedReceiptInstallments <= 0))}
 								className={actionConfirmButtonClassName}
 							>
 								{isActionProcessing ? (

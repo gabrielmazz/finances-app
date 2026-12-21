@@ -85,12 +85,10 @@ const fs = require('node:fs');
       await page.getByRole('button', { name: '2', exact: true }).click();
       await page.getByText('Página categoria 5', { exact: true }).waitFor({ timeout: 30000 });
       await page.getByLabel('Buscar categoria por nome').fill('pagina categoria 6');
-      await page.getByRole('button', { name: 'Pesquisar categorias' }).click();
       await page.getByText('Página categoria 6', { exact: true }).waitFor();
       assert.equal(await page.getByText('Página categoria 0', { exact: true }).count(), 0);
       await page.getByLabel('Buscar categoria por nome').fill('');
-      await page.getByRole('button', { name: 'Pesquisar categorias' }).click();
-      await page.getByRole('button', { name: 'Arquivadas', exact: true }).click();
+      await page.getByRole('tab', { name: 'Arquivadas', exact: true }).click();
       await page.getByText('Categoria Editada (arquivada)', { exact: true }).waitFor();
 
       await page.goto('http://127.0.0.1:4173/web/add-mandatory-expenses');

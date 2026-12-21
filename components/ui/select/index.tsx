@@ -25,6 +25,7 @@ import {
   ActionsheetSectionHeaderText,
 } from './select-actionsheet';
 import { Platform, Pressable, View, TextInput } from 'react-native';
+import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
 
 const SelectTriggerWrapper = React.forwardRef<
   React.ComponentRef<typeof Pressable>,
@@ -52,7 +53,7 @@ const selectStyle = tva({
 });
 
 const selectTriggerStyle = tva({
-  base: 'min-h-touch flex-row items-center overflow-hidden rounded-control border border-slate-200 bg-white web:border web:border-slate-200 data-[focus=true]:border-lumus-accent native:data-[focus=true]:border-2 data-[focus=true]:web:ring-2 data-[focus=true]:web:ring-lumus-accent web:focus:ring-2 web:focus:ring-lumus-accent data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-accent data-[invalid=true]:border-error-700 native:data-[invalid=true]:border-2 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-950 dark:web:border-slate-800',
+  base: `min-h-touch flex-row items-center overflow-hidden rounded-control border border-slate-200 bg-white web:border web:border-slate-200 ${LUMUS_CLASS_NAMES.inputInteraction} data-[focus=true]:border-lumus-accent native:data-[focus=true]:border-2 data-[focus=true]:web:ring-2 data-[focus=true]:web:ring-lumus-accent web:focus:ring-2 web:focus:ring-lumus-accent data-[focus-visible=true]:web:ring-2 data-[focus-visible=true]:web:ring-lumus-accent data-[invalid=true]:border-error-700 native:data-[invalid=true]:border-2 disabled:opacity-40 dark:border-slate-800 dark:bg-slate-950 dark:web:border-slate-800`,
   variants: {
     size: {
       xl: 'h-12',

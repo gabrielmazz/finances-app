@@ -7,6 +7,7 @@ import { civilDay } from '@/domain/mandatory';
 import { useMandatoryTemplate } from '@/hooks/useMandatoryTemplate';
 import { movementCategorySelection } from '@/hooks/useMovementOptions';
 import { usePostSubmitBehavior } from '@/hooks/usePostSubmitBehavior';
+import { financialMovementExtensionsEnabled, selectedFinancialProject } from '@/firebase/config';
 
 import { getMantineNumberInputClassNames } from '@/design-system/mantine';
 import { cn } from '@/lib/utils';
@@ -28,23 +29,14 @@ useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-Accordion,
-AccordionContent,
-AccordionHeader,
-AccordionIcon,
-AccordionItem,
-AccordionTitleText,
-AccordionTrigger,
-} from '@/components/ui/accordion';
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import { HStack } from '@/components/ui/hstack';
-import { ChevronDownIcon,ChevronUpIcon } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
 import { Popover,PopoverBackdrop,PopoverBody,PopoverContent } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
+import FormInfoPopover from '@/components/uiverse/shared/form-info-popover';
 import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
 import Navigator from '@/components/uiverse/navigation/navigator';
@@ -170,6 +162,7 @@ export default function AddMandatoryExpensesScreen() {
 	}, [params.expenseId]);
 
 	const entry = useMandatoryTemplate('expense', editingExpenseId);
+	const supportsCreditPayments = financialMovementExtensionsEnabled(selectedFinancialProject());
 	const tagOptions = entry.tagOptions as TagOption[];
 	const applyPostSubmit = usePostSubmitBehavior('addMandatoryExpenses');
 	const [selectedTagId, setSelectedTagId] = React.useState<string | null>(null);
@@ -182,6 +175,7 @@ export default function AddMandatoryExpensesScreen() {
 	const [valueInCents, setValueInCents] = React.useState<number | null>(null);
 	const [dueDay, setDueDay] = React.useState('');
 	const [usesBusinessDays, setUsesBusinessDays] = React.useState(false);
+	const [creditPaymentEnabled, setCreditPaymentEnabled] = React.useState(false);
 	const [installmentsEnabled, setInstallmentsEnabled] = React.useState(false);
 	const [installmentTotal, setInstallmentTotal] = React.useState('');
 	const [installmentTotalValueDisplay, setInstallmentTotalValueDisplay] = React.useState('');
@@ -195,8 +189,6 @@ export default function AddMandatoryExpensesScreen() {
 	const [reminderTime, setReminderTime] = React.useState(DEFAULT_MANDATORY_REMINDER_TIME);
 	const [reminderDaysBefore, setReminderDaysBefore] = React.useState<0 | 1 | 2 | 3>(1);
 	const [reminderOnDueDate, setReminderOnDueDate] = React.useState(false);
-	const [openDueSection, setOpenDueSection] = React.useState<string | null>(null);
-	const [openOptionalSection, setOpenOptionalSection] = React.useState<string | null>(null);
 	const [, setSelectedExpenseId] = React.useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -288,7 +280,6 @@ export default function AddMandatoryExpensesScreen() {
 	}, [installmentTotal]);
 
 	const handleInstallmentsToggle = React.useCallback((value: boolean) => {
-		setOpenOptionalSection('optional');
 		setInstallmentsEnabled(value);
 		if (value) {
 			const todayLabel = formatDateToBR(new Date());
@@ -449,6 +440,7 @@ setValueDisplay('');
 setValueInCents(null);
 setDueDay('');
 setUsesBusinessDays(false);
+setCreditPaymentEnabled(false);
 setInstallmentsEnabled(false);
 setInstallmentTotal('');
 setInstallmentTotalValueDisplay('');
@@ -461,8 +453,6 @@ setReminderEnabled(false);
 setReminderTime(DEFAULT_MANDATORY_REMINDER_TIME);
 setReminderDaysBefore(1);
 setReminderOnDueDate(false);
-setOpenDueSection(null);
-setOpenOptionalSection(null);
 setSelectedTagId(current => {
 			if (options?.keepTag && current) {
 				return current;
@@ -552,6 +542,7 @@ setLastPaymentCycle(null);
 				setValueDisplay(value ? formatCurrencyBRL(value) : '');
 				setDueDay(String(dueDayValue).padStart(2, '0'));
 				setUsesBusinessDays(usesBusinessDaysValue);
+				setCreditPaymentEnabled(data.paymentMethod === 'credit');
 				setInstallmentsEnabled(installmentTotalValue !== null);
 				setInstallmentTotal(installmentTotalValue !== null ? String(installmentTotalValue) : '');
 				setInstallmentTotalValueInCents(installmentTotalValueInCents);
@@ -566,7 +557,6 @@ setLastPaymentCycle(null);
 				setReminderTime(formatMandatoryReminderTime(reminderHour, reminderMinute));
 				setReminderDaysBefore(reminderDaysBeforeValue);
 				setReminderOnDueDate(reminderOnDueDateValue);
-				setOpenOptionalSection(installmentTotalValue !== null || reminderFlag ? 'optional' : null);
 				setLastPaymentCycle(lastPaymentCycle);
 	}, [entry.ready, entry.record, editingExpenseId, resetForm]);
 
@@ -578,6 +568,7 @@ setLastPaymentCycle(null);
 		submitLockRef.current = lock; setIsSubmitting(true); setSubmitError(null);
 		try {
 			await entry.save({ name: expenseName, valueInCents, dueDay: Number(dueDay), usesBusinessDays,
+				paymentMethod: creditPaymentEnabled && supportsCreditPayments ? 'credit' : undefined,
 				categoryId: category.categoryId, categorySource: category.categorySource, description,
 				installmentTotal: installmentsEnabled ? normalizedInstallmentTotal : null,
 				installmentTotalValueInCents: installmentsEnabled ? installmentTotalValueInCents : null,
@@ -597,7 +588,7 @@ setLastPaymentCycle(null);
 	};
 
 	const isSaveDisabled =
-		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid);
+		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid) || (creditPaymentEnabled && !supportsCreditPayments);
 	// Mantém o formulário visível durante o prefill, conforme o fluxo progressivo descrito em [[Despesas Fixas]].
 	const isEditingMode = Boolean(editingExpenseId);
 	const screenTitle = isEditingMode ? 'Atualize seu gasto obrigatório' : 'Registro de gasto obrigatório';
@@ -722,82 +713,294 @@ setLastPaymentCycle(null);
 																	returnKeyType="next"
 																	className={inputField}
 																	onFocus={() => handleInputFocus('expense-value')}
-																	onSubmitEditing={() => setOpenDueSection('due')}
+																	onSubmitEditing={() => dueDayInputRef.current?.focus?.()}
 																/>
 															</Input>
 														</VStack>
 													</View>
 
-													<VStack className={webExpenseClassNames.fieldFull}>
-														<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>{dueDayFieldLabel}</Text>
-														<Input className={inputClassName} isDisabled={isDueDayFieldDisabled}>
-															<InputField
-																accessibilityLabel={dueDayFieldLabel}
-																ref={dueDayInputRef}
-																placeholder={`${dueDayPlaceholder}…`}
-																value={dueDay}
-																onChangeText={handleDueDayChange}
-																keyboardType="numeric"
-																inputMode="numeric"
-																returnKeyType="done"
-																className={inputField}
-																onFocus={() => handleInputFocus('due-day')}
+													<HStack className="w-full items-end gap-4 web:flex-row">
+														<VStack className="min-w-0 flex-1">
+															<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>{dueDayFieldLabel}</Text>
+															<Input className={inputClassName} isDisabled={isDueDayFieldDisabled}>
+																<InputField
+																	accessibilityLabel={dueDayFieldLabel}
+																	ref={dueDayInputRef}
+																	placeholder={`${dueDayPlaceholder}…`}
+																	value={dueDay}
+																	onChangeText={handleDueDayChange}
+																	keyboardType="numeric"
+																	inputMode="numeric"
+																	returnKeyType="done"
+																	className={inputField}
+																	onFocus={() => handleInputFocus('due-day')}
+																/>
+															</Input>
+															{dueDay.length > 0 && !isDueDayValid ? (
+																<Text accessibilityRole="alert" className="mt-2 text-sm text-red-500 dark:text-red-400">
+																	{dueDayErrorMessage}
+																</Text>
+															) : null}
+														</VStack>
+													</HStack>
+
+													<View className={`${cardClassName} w-full flex-row items-center justify-between gap-4 rounded-2xl px-4 py-3`}>
+														<HStack className="items-center gap-1">
+															<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Contar por dia útil</Text>
+															<FormInfoPopover
+																accessibilityLabel="Informações sobre contar por dia útil"
+																content="Conta apenas segunda a sexta e desconsidera feriados nacionais."
+																textClassName={bodyText}
 															/>
-														</Input>
-														{dueDay.length > 0 && !isDueDayValid ? (
-															<Text accessibilityRole="alert" className="mt-2 text-sm text-red-500 dark:text-red-400">
-																{dueDayErrorMessage}
-															</Text>
-														) : null}
-													</VStack>
-
-													<Accordion
-														size="md"
-														variant="unfilled"
-														type="single"
-														isCollapsible
-														value={openDueSection ? [openDueSection] : []}
-														onValueChange={value => setOpenDueSection(value[0] ?? null)}
-														className="w-full"
-													>
-														<AccordionItem value="due" className={cn(cardClassName, 'overflow-hidden p-0')}>
-															<AccordionHeader>
-																<AccordionTrigger className="px-4 py-3">
-																	{({ isExpanded }: { isExpanded: boolean }) => (
-																		<View className="relative w-full">
-																			<AccordionTitleText className={`${helperText} self-center text-xs`}>
-																				Mais opções do vencimento
-																			</AccordionTitleText>
-																			<AccordionIcon
-																				as={isExpanded ? ChevronUpIcon : ChevronDownIcon}
-																				className={`${helperText} absolute right-0 top-0`}
-																			/>
-																		</View>
-																	)}
-																</AccordionTrigger>
-															</AccordionHeader>
-															<AccordionContent className="px-4 pb-3 pt-2">
-																<HStack className="items-center justify-between gap-4">
-																	<VStack className="min-w-0 flex-1 gap-1">
-																		<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText} mb-0 ml-0`}>
-																			Contar por dia útil
+														</HStack>
+														<Switch
+															value={usesBusinessDays}
+															onValueChange={setUsesBusinessDays}
+															disabled={isFormBusy || !hasExpenseName || !hasExpenseValue}
+															trackColor={switchTrackColor}
+															thumbColor={switchThumbColor}
+															activeThumbColor={switchActiveThumbColor}
+															ios_backgroundColor={switchIosBackgroundColor}
+															accessibilityLabel="Contar vencimento por dia útil"
+														/>
+													</View>
+													<View className={cn(cardClassName, 'rounded-2xl p-4')}>
+														<VStack className="gap-3">
+															<HStack className="items-center justify-between gap-4">
+																<VStack className="min-w-0 flex-1 gap-1">
+																	<HStack className="items-center gap-1">
+																		<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Parcelamento</Text>
+																		<FormInfoPopover
+																			accessibilityLabel="Informações sobre parcelamento"
+																			content="Divide o valor total em parcelas mensais; a última ajusta os centavos restantes."
+																			textClassName={bodyText}
+																		/>
+																	</HStack>
+																</VStack>
+																<Switch
+																	value={installmentsEnabled}
+																	onValueChange={handleInstallmentsToggle}
+																	disabled={!isCoreTemplateReady || isFormBusy || isContractLocked}
+																	trackColor={switchTrackColor}
+																	thumbColor={switchThumbColor}
+																	activeThumbColor={switchActiveThumbColor}
+																	ios_backgroundColor={switchIosBackgroundColor}
+																	accessibilityLabel="Ativar parcelamento"
+																/>
+															</HStack>
+															{installmentsEnabled ? (
+																<VStack className="w-full gap-2">
+																	<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																		Quantidade de parcelas
+																	</Text>
+																	<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
+																		<NumberInput
+																			value={installmentTotal === '' ? '' : Number(installmentTotal)}
+																			onChange={value => handleInstallmentTotalChange(String(value))}
+																			min={1}
+																			max={MAX_MANDATORY_INSTALLMENTS}
+																			allowDecimal={false}
+																			allowNegative={false}
+																			clampBehavior="strict"
+																			disabled={isInstallmentFieldDisabled}
+																			aria-label="Quantidade de parcelas"
+																			classNames={getMantineNumberInputClassNames(inputClassName, inputField)}
+																			onFocus={() => handleInputFocus('installments')}
+																		/>
+																	</MantineProvider>
+																	<VStack className="w-full gap-2">
+																		<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																			Valor total do parcelamento
 																		</Text>
+																		<Input className={inputClassName} isDisabled={isInstallmentFieldDisabled}>
+																			<InputField
+																				accessibilityLabel="Valor total do parcelamento"
+																				placeholder="Ex.: R$ 500,00…"
+																				value={installmentTotalValueDisplay}
+																				onChangeText={handleInstallmentTotalValueChange}
+																				keyboardType="numeric"
+																				inputMode="numeric"
+																				className={inputField}
+																			/>
+																		</Input>
 																	</VStack>
-																	<Switch
-																		value={usesBusinessDays}
-																		onValueChange={setUsesBusinessDays}
-																		disabled={isFormBusy}
-																		trackColor={switchTrackColor}
-																		thumbColor={switchThumbColor}
-																		activeThumbColor={switchActiveThumbColor}
-																		ios_backgroundColor={switchIosBackgroundColor}
-																		accessibilityLabel="Contar vencimento por dia útil"
-																	/>
-																</HStack>
-															</AccordionContent>
-														</AccordionItem>
-													</Accordion>
+																	<HStack className="w-full gap-3 web:flex-row">
+																		<VStack className="min-w-0 flex-1 gap-2">
+																			<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Início</Text>
+																			<DatePickerField
+																				value={installmentStartDate}
+																				onChange={handleInstallmentStartDateChange}
+																				triggerClassName={inputClassName}
+																				inputClassName={inputField}
+																				placeholder="Data inicial…"
+																				isDisabled={isInstallmentFieldDisabled}
+																				accessibilityLabel="Selecionar início das parcelas"
+																			/>
+																		</VStack>
+																		<VStack className="min-w-0 flex-1 gap-2">
+																			<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Fim</Text>
+																			<DatePickerField
+																				value={installmentEndDate}
+																				onChange={handleInstallmentEndDateChange}
+																				triggerClassName={inputClassName}
+																				inputClassName={inputField}
+																				placeholder={
+																					isInstallmentEndDateUnlocked ? 'Data final…' : 'Informe a quantidade primeiro…'
+																				}
+																				isDisabled={!isInstallmentEndDateUnlocked || isInstallmentFieldDisabled}
+																				accessibilityLabel="Selecionar final das parcelas"
+																			/>
+																		</VStack>
+																	</HStack>
+																</VStack>
+															) : null}
+														</VStack>
+													</View>
 
+													<View className={cn(cardClassName, 'rounded-2xl p-4')}>
+														<VStack className="gap-3">
+															<HStack className="items-center justify-between gap-4">
+																<VStack className="min-w-0 flex-1 gap-1">
+																	<HStack className="items-center gap-1">
+																		<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																			Lembrete do vencimento
+																		</Text>
+																		<FormInfoPopover
+																			accessibilityLabel="Informações sobre o lembrete do vencimento"
+																			content="O lembrete automático ainda não está disponível neste ambiente."
+																			textClassName={bodyText}
+																		/>
+																	</HStack>
+																</VStack>
+																<Switch
+																	value={reminderEnabled}
+																	onValueChange={handleReminderToggle}
+																	disabled
+																	trackColor={switchTrackColor}
+																	thumbColor={switchThumbColor}
+																	activeThumbColor={switchActiveThumbColor}
+																	ios_backgroundColor={switchIosBackgroundColor}
+																	accessibilityLabel="Ativar lembrete do vencimento"
+																/>
+															</HStack>
+															{reminderEnabled ? (
+																<VStack className="gap-4">
+																	<VStack className="gap-2">
+																		<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																			Começar a lembrar
+																		</Text>
+																		<WebSelectField
+																			options={MANDATORY_REMINDER_DAY_OPTIONS}
+																			value={String(reminderDaysBefore)}
+																			onChange={handleReminderDaysBeforeChange}
+																			isDisabled={isFormBusy}
+																			placeholder="Escolha quando começar…"
+																			accessibilityLabel="Antecedência do lembrete"
+																		/>
+																	</VStack>
+
+																	<HStack className="items-center justify-between gap-4">
+																		<VStack className="min-w-0 flex-1 gap-1">
+																			<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																				Avisar também no vencimento
+																			</Text>
+																		</VStack>
+																		<Switch
+																			value={reminderOnDueDate}
+																			onValueChange={setReminderOnDueDate}
+																			disabled={isFormBusy || reminderDaysBefore === 0}
+																			trackColor={switchTrackColor}
+																			thumbColor={switchThumbColor}
+																			activeThumbColor={switchActiveThumbColor}
+																			ios_backgroundColor={switchIosBackgroundColor}
+																			accessibilityLabel="Avisar também no vencimento"
+																		/>
+																	</HStack>
+
+																	<VStack className="w-full gap-2">
+																		<HStack className="items-center gap-1">
+																			<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																				Horário preferido
+																			</Text>
+																			<Popover
+																				placement="bottom"
+																				size="md"
+																				offset={0}
+																				shouldFlip
+																				focusScope={false}
+																				trapFocus={false}
+																				trigger={triggerProps => (
+																					<Pressable
+																						{...triggerProps}
+																						hitSlop={8}
+																						accessibilityRole="button"
+																						accessibilityLabel="Informações sobre o horário preferido do lembrete"
+																					>
+																						<Info
+																							size={14}
+																							color={isDarkMode ? '#94A3B8' : '#64748B'}
+																							style={{ marginLeft: 4 }}
+																						/>
+																					</Pressable>
+																				)}
+																			>
+																				<PopoverBackdrop className="bg-transparent" />
+																				<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
+																					<PopoverBody className="px-3 py-3">
+																						<Text className={bodyText + ' text-xs leading-5'}>
+																							Use o padrão 24h. O navegador guarda a preferência; a entrega acontece no
+																							aplicativo instalado.
+																						</Text>
+																					</PopoverBody>
+																				</PopoverContent>
+																			</Popover>
+																		</HStack>
+																		<TimePickerField
+																			value={reminderTime}
+																			onChange={setReminderTime}
+																			isDisabled={isReminderTimeFieldDisabled}
+																			triggerClassName={inputClassName}
+																			inputClassName={inputField}
+																			accessibilityLabel="Selecionar horário preferido do lembrete de vencimento"
+																		/>
+																		{!isReminderTimeValid ? (
+																			<Text accessibilityRole="alert" className="ml-1 text-sm text-red-500 dark:text-red-400">
+																				Informe um horário válido entre 00:00 e 23:59.
+																			</Text>
+																		) : null}
+																	</VStack>
+																</VStack>
+															) : null}
+														</VStack>
+													</View>
+
+													<View className={`${cardClassName} flex-row items-center justify-between gap-4 rounded-2xl px-4 py-3`}>
+														<VStack className="min-w-0 flex-1 gap-1">
+															<HStack className="items-center gap-1">
+																<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
+																	Registrar esta despesa no crédito
+																</Text>
+																<FormInfoPopover
+																	accessibilityLabel="Informações sobre pagamento no crédito"
+																	content="Ao registrar o pagamento mensal, a despesa entrará na fatura da conta selecionada. O saldo só diminui quando você quitar a compra no Bank Movement."
+																	textClassName={bodyText}
+																/>
+															</HStack>
+															{!supportsCreditPayments && !creditPaymentEnabled ? (
+																<Text className={`${helperText} text-xs`}>Crédito indisponível neste ambiente.</Text>
+															) : null}
+														</VStack>
+														<Switch
+															value={creditPaymentEnabled}
+															onValueChange={setCreditPaymentEnabled}
+															disabled={isFormBusy || (!supportsCreditPayments && !creditPaymentEnabled)}
+															trackColor={switchTrackColor}
+															thumbColor={switchThumbColor}
+															activeThumbColor={switchActiveThumbColor}
+															ios_backgroundColor={switchIosBackgroundColor}
+															accessibilityLabel="Registrar despesa obrigatória no crédito"
+														/>
+													</View>
 													<VStack className={webExpenseClassNames.fieldFull}>
 														<View className={`${webExpenseClassNames.sectionLabel} mb-2`}>
 															<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Observações</Text>
@@ -854,8 +1057,6 @@ setLastPaymentCycle(null);
 										selectedOption={tagOptions.find(tag => tag.id === selectedTagId) ?? (pinnedCategory?.id === selectedTagId ? pinnedCategory : null)}
 															selectedLabel={selectedTagLabel}
 															onSelect={handleSelectTag}
-										onLoadMore={entry.tags.hasMore ? () => void entry.tags.loadMore() : undefined}
-										isLoadingMore={entry.tags.loading}
 															isDisabled={isTagSelectDisabled}
 															isDarkMode={isDarkMode}
 															bodyTextClassName={bodyText}
@@ -873,218 +1074,7 @@ setLastPaymentCycle(null);
 														/>
 													</VStack>
 
-													<Accordion
-														size="md"
-														variant="unfilled"
-														type="single"
-														isCollapsible
-														value={openOptionalSection ? [openOptionalSection] : []}
-														onValueChange={value => setOpenOptionalSection(value[0] ?? null)}
-														className="w-full"
-													>
-														<AccordionItem value="optional" className={cn(cardClassName, 'overflow-hidden p-0')}>
-															<AccordionHeader>
-																<AccordionTrigger className="px-4 py-3">
-																	{({ isExpanded }: { isExpanded: boolean }) => (
-																		<View className="relative w-full">
-																			<AccordionTitleText className={`${helperText} self-center text-xs`}>
-																				Mais opções
-																			</AccordionTitleText>
-																			<AccordionIcon
-																				as={isExpanded ? ChevronUpIcon : ChevronDownIcon}
-																				className={`${helperText} absolute right-0 top-0`}
-																			/>
-																		</View>
-																	)}
-																</AccordionTrigger>
-															</AccordionHeader>
-															<AccordionContent className="px-4 pb-4 pt-2">
-																<VStack className="gap-5">
-																	<VStack className="gap-3">
-																		<HStack className="items-center justify-between gap-4">
-																			<VStack className="min-w-0 flex-1 gap-1">
-																				<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText} mb-0 ml-0`}>
-																					Parcelamento
-																				</Text>
-																			</VStack>
-																			<Switch
-																				value={installmentsEnabled}
-																				onValueChange={handleInstallmentsToggle}
-																				disabled={!isCoreTemplateReady || isFormBusy || isContractLocked}
-																				trackColor={switchTrackColor}
-																				thumbColor={switchThumbColor}
-																				activeThumbColor={switchActiveThumbColor}
-																				ios_backgroundColor={switchIosBackgroundColor}
-																				accessibilityLabel="Ativar parcelamento"
-																			/>
-																		</HStack>
-																		{installmentsEnabled ? (
-																			<VStack className="w-full gap-2">
-																				<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Quantidade de parcelas</Text>
-																				<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'}>
-																					<NumberInput
-																						value={installmentTotal === '' ? '' : Number(installmentTotal)}
-																						onChange={value => handleInstallmentTotalChange(String(value))}
-																						min={1}
-																						max={MAX_MANDATORY_INSTALLMENTS}
-																						allowDecimal={false}
-																						allowNegative={false}
-																						clampBehavior="strict"
-																						disabled={isInstallmentFieldDisabled}
-																						aria-label="Quantidade de parcelas"
-																						classNames={getMantineNumberInputClassNames(inputClassName, inputField)}
-																						onFocus={() => handleInputFocus('installments')}
-																					/>
-																				</MantineProvider>
-																				<VStack className="w-full gap-2">
-																					<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>
-																						Valor total do parcelamento
-																					</Text>
-																					<Input className={inputClassName} isDisabled={isInstallmentFieldDisabled}>
-																						<InputField
-																							accessibilityLabel="Valor total do parcelamento"
-																							placeholder="Ex.: R$ 500,00…"
-																							value={installmentTotalValueDisplay}
-																							onChangeText={handleInstallmentTotalValueChange}
-																							keyboardType="numeric"
-																							inputMode="numeric"
-																							className={inputField}
-																						/>
-																					</Input>
-																				</VStack>
-																				<HStack className="w-full gap-3 web:flex-row">
-																					<VStack className="min-w-0 flex-1 gap-2">
-																						<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Início</Text>
-																						<DatePickerField
-																							value={installmentStartDate}
-																							onChange={handleInstallmentStartDateChange}
-																							triggerClassName={inputClassName}
-																							inputClassName={inputField}
-																							placeholder="Data inicial…"
-																							isDisabled={isInstallmentFieldDisabled}
-																							accessibilityLabel="Selecionar início das parcelas"
-																						/>
-																					</VStack>
-																					<VStack className="min-w-0 flex-1 gap-2">
-																						<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Fim</Text>
-																						<DatePickerField
-																							value={installmentEndDate}
-																							onChange={handleInstallmentEndDateChange}
-																							triggerClassName={inputClassName}
-																							inputClassName={inputField}
-																							placeholder={isInstallmentEndDateUnlocked ? 'Data final…' : 'Informe a quantidade primeiro…'}
-																							isDisabled={!isInstallmentEndDateUnlocked || isInstallmentFieldDisabled}
-																							accessibilityLabel="Selecionar final das parcelas"
-																						/>
-																					</VStack>
-																				</HStack>
-																			</VStack>
-																		) : null}
-																	</VStack>
 
-																	<VStack className="gap-3">
-																		<HStack className="items-center justify-between gap-4">
-																			<VStack className="min-w-0 flex-1 gap-1">
-																				<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText} mb-0 ml-0`}>
-																					Lembrete do vencimento
-																				</Text>
-																			</VStack>
-																			<Switch
-																				value={reminderEnabled}
-																				onValueChange={handleReminderToggle}
-																				disabled
-																				trackColor={switchTrackColor}
-																				thumbColor={switchThumbColor}
-																				activeThumbColor={switchActiveThumbColor}
-																				ios_backgroundColor={switchIosBackgroundColor}
-																				accessibilityLabel="Ativar lembrete do vencimento"
-																			/>
-																		</HStack>
-																		{reminderEnabled ? (
-																			<VStack className="gap-4">
-																				<VStack className="gap-2">
-																					<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Começar a lembrar</Text>
-																					<WebSelectField
-																						options={MANDATORY_REMINDER_DAY_OPTIONS}
-																						value={String(reminderDaysBefore)}
-																						onChange={handleReminderDaysBeforeChange}
-																						isDisabled={isFormBusy}
-																						placeholder="Escolha quando começar…"
-																						accessibilityLabel="Antecedência do lembrete"
-																					/>
-																				</VStack>
-
-																				<HStack className="items-center justify-between gap-4">
-																					<VStack className="min-w-0 flex-1 gap-1">
-																						<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText} mb-0 ml-0`}>
-																							Avisar também no vencimento
-																						</Text>
-																					</VStack>
-																					<Switch
-																						value={reminderOnDueDate}
-																						onValueChange={setReminderOnDueDate}
-																						disabled={isFormBusy || reminderDaysBefore === 0}
-																						trackColor={switchTrackColor}
-																						thumbColor={switchThumbColor}
-																						activeThumbColor={switchActiveThumbColor}
-																						ios_backgroundColor={switchIosBackgroundColor}
-																						accessibilityLabel="Avisar também no vencimento"
-																					/>
-																				</HStack>
-
-																				<VStack className="w-full gap-2">
-																					<HStack className="items-center gap-1">
-																						<Text className={`${webExpenseClassNames.fieldInlineLabel} ${bodyText}`}>Horário preferido</Text>
-																						<Popover
-																							placement="bottom"
-																							size="md"
-																							offset={0}
-																							shouldFlip
-																							focusScope={false}
-																							trapFocus={false}
-																							trigger={(triggerProps) => (
-																								<Pressable
-																									{...triggerProps}
-																									hitSlop={8}
-																									accessibilityRole="button"
-																									accessibilityLabel="Informações sobre o horário preferido do lembrete"
-																								>
-																									<Info size={14} color={isDarkMode ? '#94A3B8' : '#64748B'} style={{ marginLeft: 4 }} />
-																								</Pressable>
-																							)}
-																						>
-																							<PopoverBackdrop className="bg-transparent" />
-																							<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
-																								<PopoverBody className="px-3 py-3">
-																									<Text className={bodyText + ' text-xs leading-5'}>
-																										Use o padrão 24h. O navegador guarda a preferência; a entrega acontece no aplicativo
-																										instalado.
-																									</Text>
-																								</PopoverBody>
-																							</PopoverContent>
-																						</Popover>
-																					</HStack>
-																					<TimePickerField
-																						value={reminderTime}
-																						onChange={setReminderTime}
-																						isDisabled={isReminderTimeFieldDisabled}
-																						triggerClassName={inputClassName}
-																						inputClassName={inputField}
-																						accessibilityLabel="Selecionar horário preferido do lembrete de vencimento"
-																					/>
-																					{!isReminderTimeValid ? (
-																						<Text accessibilityRole="alert" className="ml-1 text-sm text-red-500 dark:text-red-400">
-																							Informe um horário válido entre 00:00 e 23:59.
-																						</Text>
-																					) : null}
-																				</VStack>
-																			</VStack>
-																		) : null}
-																	</VStack>
-																</VStack>
-															</AccordionContent>
-														</AccordionItem>
-													</Accordion>
 
 													<Button
 														className={submitButtonClassName + ' web:h-12 web:rounded-2xl'}

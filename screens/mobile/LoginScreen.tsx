@@ -307,8 +307,7 @@ export default function LoginScreen() {
 											keyboardType="email-address"
 											autoCapitalize="none"
 											autoCorrect={false}
-											autoComplete="email"
-											textContentType="emailAddress"
+											autoComplete={access.mode === 'login' ? 'username' : 'email'}
 											returnKeyType={access.mode === 'reset' ? 'send' : 'next'}
 											value={email}
 											onChangeText={handleEmailChange}
@@ -347,7 +346,6 @@ export default function LoginScreen() {
 												autoCapitalize="none"
 												autoCorrect={false}
 												autoComplete={access.mode === 'register' ? 'new-password' : 'current-password'}
-												textContentType={access.mode === 'register' ? 'newPassword' : 'password'}
 												returnKeyType="done"
 												secureTextEntry={!showPassword}
 												className={inputField}
@@ -372,7 +370,7 @@ export default function LoginScreen() {
 								) : null}
 
 								<Button
-									className={cn(submitButtonClassName, 'h-12')}
+									className={cn(submitButtonClassName, 'h-12 w-full')}
 									onPress={submitAccess}
 									disabled={isLoginDisabled}
 									accessibilityLabel={isBusy ? 'Enviando…' : submitLabel}
@@ -432,7 +430,7 @@ export default function LoginScreen() {
 											Desenvolvido por Gabriel Mazzuco
 										</Text>
 
-										<Text className={`${mutedText} text-center text-xs`}>Versão 1.7.1</Text>
+										<Text className={`${mutedText} text-center text-xs`}>Versão 1.8.2</Text>
 									</VStack>
 								</VStack>
 							</View>

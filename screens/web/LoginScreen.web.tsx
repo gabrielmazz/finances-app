@@ -2,6 +2,7 @@ import { useSession } from '@/hooks/useSession';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { LUMUS_FORM_CLASS_NAMES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useAccountAccess,type AccountAccessMode } from '@/hooks/useAccountAccess';
+import { cn } from '@/lib/utils';
 import { MantineProvider,UnstyledButton } from '@mantine/core';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import {
@@ -71,6 +72,7 @@ export default function LoginScreen() {
 	const passwordInputRef = useRef<any>(null);
 	const nameInputRef = useRef<any>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	const authFormRef = useRef<HTMLFormElement>(null);
 	const access = useAccountAccess({
 		email, password, setPassword, setEmailError, setPasswordError,
 		focusField: field => (field === 'name' ? nameInputRef : field === 'email' ? emailInputRef : passwordInputRef).current?.focus(),
@@ -88,7 +90,7 @@ export default function LoginScreen() {
 			? 'Informe seu email para receber um link e escolher uma nova senha.'
 			: 'Entre para acompanhar o que importa nas suas finanças.';
 	const submitAccess = () => {
-		void access.submit();
+		authFormRef.current?.requestSubmit();
 	};
 	const submitLabel = access.mode === 'register' ? 'Criar conta' : access.mode === 'reset' ? (access.isResetSent ? 'Link solicitado' : 'Enviar link de recuperação') : 'Entrar';
 
@@ -303,6 +305,17 @@ export default function LoginScreen() {
 											</Text>
 										</VStack>
 
+										<form
+											noValidate
+											ref={authFormRef}
+											autoComplete="on"
+											method="post"
+											className="w-full"
+											onSubmit={event => {
+												event.preventDefault();
+												void access.submit();
+											}}
+										>
 										{access.feedback ? (
 											<View accessibilityLiveRegion="polite" role={access.feedback.type === 'error' ? 'alert' : 'status'}>
 												<Text className={access.feedback.type === 'error' ? AUTH_CLASS_NAMES.feedbackError : AUTH_CLASS_NAMES.feedbackSuccess}>
@@ -350,8 +363,7 @@ export default function LoginScreen() {
 													keyboardType="email-address"
 													autoCapitalize="none"
 													autoCorrect={false}
-													autoComplete="email"
-													textContentType="emailAddress"
+													autoComplete={access.mode === 'reset' ? 'email' : 'username'}
 													returnKeyType={access.mode === 'reset' ? 'send' : 'next'}
 													value={email}
 													onChangeText={handleEmailChange}
@@ -386,7 +398,6 @@ export default function LoginScreen() {
 														autoCapitalize="none"
 														autoCorrect={false}
 														autoComplete={access.mode === 'register' ? 'new-password' : 'current-password'}
-														textContentType={access.mode === 'register' ? 'newPassword' : 'password'}
 														returnKeyType="done"
 														secureTextEntry={!showPassword}
 														className={inputField}
@@ -416,7 +427,7 @@ export default function LoginScreen() {
 										) : null}
 
 										<Button
-											className={`${submitButtonClassName} h-12`}
+											className={cn(submitButtonClassName, 'h-12 w-full')}
 											onPress={submitAccess}
 											disabled={isLoginDisabled}
 											accessibilityLabel={isBusy ? 'Enviando…' : submitLabel}
@@ -428,6 +439,7 @@ export default function LoginScreen() {
 												<Text className={AUTH_CLASS_NAMES.submitText}>{submitLabel}</Text>
 											)}
 										</Button>
+										</form>
 
 										<MantineProvider forceColorScheme={isDarkMode ? 'dark' : 'light'} withCssVariables={false} withGlobalClasses={false}>
 											<View className="mt-4 flex-row flex-wrap items-center justify-between gap-2">
@@ -456,7 +468,7 @@ export default function LoginScreen() {
 												Desenvolvido por Gabriel Mazzuco
 											</Text>
 
-											<Text className={`${helperText} text-center text-xs`}>Versão 1.7.1</Text>
+											<Text className={`${helperText} text-center text-xs`}>Versão 1.8.2</Text>
 										</VStack>
 									</VStack>
 								</View>

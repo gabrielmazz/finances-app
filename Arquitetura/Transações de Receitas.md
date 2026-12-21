@@ -19,6 +19,8 @@ O extrato combina páginas novas e legadas em ordem por data, mantendo a origem 
 
 AddRegisterGainScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.
 
+Nos formulários Web e Mobile, Formato do ganho e Formato de recebimento usam o mesmo `PaymentChoiceCard`, com borda, largura e alvo mínimo consistentes. O seletor de banco aparece abaixo do cartão somente quando Banco está selecionado; Dinheiro não mostra uma mensagem auxiliar de vínculo bancário. A seleção continua gravando `paymentFormats` e `accountId` conforme as regras atuais.
+
 Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 Na 1.7.1, o cadastro e a edição usam a data civil de São Paulo. O Firestore registra criação e atualização automaticamente. O extrato mostra a hora histórica quando existe um instante registrado. As contas de referência seguem a conciliação de [[Gerenciamento de Bancos]].

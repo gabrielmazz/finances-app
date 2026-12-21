@@ -5,7 +5,7 @@ import { createBank, updateBank, archiveBank, newBankOperationId, requireBankRea
 import { createCategory, updateCategory, archiveCategory, newCategoryId, readCategory } from '../firebase/categories';
 import { createMovement, updateMovement, newMovementId, createBankTransfer, createCashWithdrawal, confirmMandatoryCycle, cancelMandatoryCycle } from '../firebase/movements';
 import { saveMandatoryTemplate, archiveMandatoryTemplate } from '../firebase/mandatory';
-import { financialLedgerAllowsWrites, OFFICIAL_PROJECT_ID, STAGING_PROJECT_ID, readFirebaseConfig, usesCanonicalFinance } from '../firebase/config';
+import { financialLedgerAllowsWrites, financialMovementExtensionsEnabled, OFFICIAL_PROJECT_ID, STAGING_PROJECT_ID, readFirebaseConfig, usesCanonicalFinance } from '../firebase/config';
 import productionReadiness from '../firebase/production-readiness.json';
 
 jest.mock('../firebase/production-readiness.json', () => ({
@@ -68,4 +68,13 @@ it('requires the applied manifest and verified candidate Rules to select officia
   expect(usesCanonicalFinance(OFFICIAL_PROJECT_ID, { ...readiness, status: 'pending' })).toBe(false);
   expect(usesCanonicalFinance(OFFICIAL_PROJECT_ID, { ...readiness, migrationManifestSHA256: '' })).toBe(false);
   expect(usesCanonicalFinance(OFFICIAL_PROJECT_ID, { ...readiness, canonicalRulesSHA256: 'b'.repeat(64) })).toBe(false);
+});
+
+it('keeps bank writes enabled while cash awaits a verified release with payment extensions', () => {
+  const readiness = { ...jest.requireActual<typeof productionReadiness>('../firebase/production-readiness.json'), paymentExtensionsEnabled: false };
+  expect(financialLedgerAllowsWrites(OFFICIAL_PROJECT_ID, readiness)).toBe(true);
+  expect(financialMovementExtensionsEnabled(OFFICIAL_PROJECT_ID, readiness)).toBe(false);
+  const withExtensions = { ...readiness, paymentExtensionsEnabled: true };
+  expect(financialMovementExtensionsEnabled(OFFICIAL_PROJECT_ID, { ...withExtensions, canonicalRulesSHA256: 'b'.repeat(64) })).toBe(false);
+  expect(financialMovementExtensionsEnabled(OFFICIAL_PROJECT_ID, withExtensions)).toBe(true);
 });

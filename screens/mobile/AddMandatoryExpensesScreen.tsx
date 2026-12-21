@@ -8,6 +8,7 @@ import { civilDay } from '@/domain/mandatory';
 import { useMandatoryTemplate } from '@/hooks/useMandatoryTemplate';
 import { movementCategorySelection } from '@/hooks/useMovementOptions';
 import { usePostSubmitBehavior } from '@/hooks/usePostSubmitBehavior';
+import { financialMovementExtensionsEnabled, selectedFinancialProject } from '@/firebase/config';
 
 import { useLocalSearchParams } from 'expo-router';
 import React from 'react';
@@ -46,6 +47,7 @@ import { Text } from '@/components/ui/text';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
 
+import FormInfoPopover from '@/components/uiverse/shared/form-info-popover';
 import TagActionsheetSelector,{ type TagActionsheetOption } from '@/components/uiverse/categories/tag-actionsheet-selector';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import TimePickerField from '@/components/uiverse/recurring/time-picker-field';
@@ -164,6 +166,7 @@ export default function AddMandatoryExpensesScreen() {
 	}, [params.expenseId]);
 
 	const entry = useMandatoryTemplate('expense', editingExpenseId);
+	const supportsCreditPayments = financialMovementExtensionsEnabled(selectedFinancialProject());
 	const tagOptions = entry.tagOptions as TagOption[];
 	const applyPostSubmit = usePostSubmitBehavior('addMandatoryExpenses');
 	const [selectedTagId, setSelectedTagId] = React.useState<string | null>(null);
@@ -176,6 +179,7 @@ export default function AddMandatoryExpensesScreen() {
 	const [valueInCents, setValueInCents] = React.useState<number | null>(null);
 	const [dueDay, setDueDay] = React.useState('');
 	const [usesBusinessDays, setUsesBusinessDays] = React.useState(false);
+	const [creditPaymentEnabled, setCreditPaymentEnabled] = React.useState(false);
 	const [installmentsEnabled, setInstallmentsEnabled] = React.useState(false);
 	const [installmentTotal, setInstallmentTotal] = React.useState('');
 	const [installmentTotalValueDisplay, setInstallmentTotalValueDisplay] = React.useState('');
@@ -482,6 +486,7 @@ setValueDisplay('');
 setValueInCents(null);
 setDueDay('');
 setUsesBusinessDays(false);
+setCreditPaymentEnabled(false);
 setInstallmentsEnabled(false);
 setInstallmentTotal('');
 setInstallmentTotalValueDisplay('');
@@ -583,6 +588,7 @@ setLastPaymentCycle(null);
 				setValueDisplay(value ? formatCurrencyBRL(value) : '');
 				setDueDay(String(dueDayValue).padStart(2, '0'));
 				setUsesBusinessDays(usesBusinessDaysValue);
+				setCreditPaymentEnabled(data.paymentMethod === 'credit');
 				setInstallmentsEnabled(installmentTotalValue !== null);
 				setInstallmentTotal(installmentTotalValue !== null ? String(installmentTotalValue) : '');
 				setInstallmentTotalValueInCents(installmentTotalValueInCents);
@@ -608,6 +614,7 @@ setLastPaymentCycle(null);
 		submitLockRef.current = lock; setIsSubmitting(true); setSubmitError(null);
 		try {
 			await entry.save({ name: expenseName, valueInCents, dueDay: Number(dueDay), usesBusinessDays,
+				paymentMethod: creditPaymentEnabled && supportsCreditPayments ? 'credit' : undefined,
 				categoryId: category.categoryId, categorySource: category.categorySource, description,
 				installmentTotal: installmentsEnabled ? normalizedInstallmentTotal : null,
 				installmentTotalValueInCents: installmentsEnabled ? installmentTotalValueInCents : null,
@@ -627,7 +634,7 @@ setLastPaymentCycle(null);
 	};
 
 	const isSaveDisabled =
-		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid);
+		!isTemplateReady || isSubmitting || !entry.ready || (!selectedTagId || !(tagOptions.some(tag => tag.id === selectedTagId) || pinnedCategory?.id === selectedTagId || entry.record?.tagId === selectedTagId)) || (reminderEnabled && !isReminderTimeValid) || (creditPaymentEnabled && !supportsCreditPayments);
 	// Mantém o formulário visível durante o prefill, conforme o fluxo progressivo descrito em [[Despesas Fixas]].
 	const isEditingMode = Boolean(editingExpenseId);
 	const screenTitle = isEditingMode ? 'Editar gasto obrigatório' : 'Registrar gasto obrigatório';
@@ -711,7 +718,7 @@ setLastPaymentCycle(null);
 										</Input>
 									</VStack>
 
-									<VStack className="gap-2">
+									<VStack className="w-full min-w-0 gap-2">
 										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>{dueDayFieldLabel}</Text>
 										<Input className={fieldContainerClassName} isDisabled={isDueDayFieldDisabled}>
 											<InputField
@@ -726,35 +733,45 @@ setLastPaymentCycle(null);
 											/>
 										</Input>
 										{dueDay.length > 0 && !isDueDayValid ? (
-											<Text className="ml-1 text-sm text-red-500 dark:text-red-400">
-												{dueDayErrorMessage}
-											</Text>
+											<Text className="ml-1 text-sm text-red-500 dark:text-red-400">{dueDayErrorMessage}</Text>
 										) : null}
 									</VStack>
 
-									<Box className={`px-4 rounded-2xl border ${notTintedCardClassName}`}>
-										<VStack className="gap-3">
-											<HStack className="items-center justify-between gap-4">
-												<VStack className="flex-1 gap-1">
-													<Text className="font-semibold">Contar por dia útil</Text>
-												</VStack>
-												<Switch
-													value={usesBusinessDays}
-													onValueChange={setUsesBusinessDays}
-													disabled={isFormBusy}
-													trackColor={switchTrackColor}
-													thumbColor={switchThumbColor}
-													ios_backgroundColor={switchIosBackgroundColor}
-												/>
-											</HStack>
-										</VStack>
+					<Box className={`${compactCardClassName} w-full rounded-2xl border px-4 ${notTintedCardClassName}`}>
+										<HStack className="items-center justify-between gap-4">
+											<VStack className="flex-1 gap-1">
+												<HStack className="items-center gap-1">
+										<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Contar por dia útil</Text>
+													<FormInfoPopover
+														accessibilityLabel="Informações sobre contar por dia útil"
+														content="Conta apenas segunda a sexta e desconsidera feriados nacionais."
+														textClassName={bodyText}
+													/>
+												</HStack>
+											</VStack>
+											<Switch
+												value={usesBusinessDays}
+												onValueChange={setUsesBusinessDays}
+												disabled={isFormBusy || !hasExpenseName || !hasExpenseValue}
+												trackColor={switchTrackColor}
+												thumbColor={switchThumbColor}
+												ios_backgroundColor={switchIosBackgroundColor}
+												accessibilityLabel="Contar vencimento por dia útil"
+											/>
+										</HStack>
 									</Box>
-
 									<Box className={`px-4 rounded-2xl border ${notTintedCardClassName}`}>
 										<VStack className="gap-3">
 											<HStack className="items-center justify-between gap-4">
 												<VStack className="flex-1 gap-1">
-													<Text className="font-semibold">Parcelar por quantidade</Text>
+													<HStack className="items-center gap-1">
+												<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Parcelar por quantidade</Text>
+														<FormInfoPopover
+															accessibilityLabel="Informações sobre parcelar por quantidade"
+															content="Divide o valor total em parcelas mensais; a última ajusta os centavos restantes."
+															textClassName={bodyText}
+														/>
+													</HStack>
 												</VStack>
 												<Switch
 													value={installmentsEnabled}
@@ -770,32 +787,34 @@ setLastPaymentCycle(null);
 												<VStack className="gap-3 pb-4">
 													<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Quantidade de parcelas</Text>
 													<Input className={fieldContainerClassName} isDisabled={isInstallmentFieldDisabled}>
-																				<InputField
-																						ref={installmentsInputRef}
+														<InputField
+															ref={installmentsInputRef}
 															placeholder="Ex: 12"
 															value={installmentTotal}
 															onChangeText={handleInstallmentTotalChange}
 															keyboardType="numeric"
 															returnKeyType="done"
 															className={inputField}
-																							onFocus={() => handleInputFocus('installments')}
-																							/>
-																					</Input>
-																			<VStack className="gap-2">
-																				<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Valor total do parcelamento</Text>
-																				<Input className={fieldContainerClassName} isDisabled={isInstallmentFieldDisabled}>
-																					<InputField
-																						placeholder="Ex: R$ 500,00"
-																						value={installmentTotalValueDisplay}
-																						onChangeText={handleInstallmentTotalValueChange}
-																						keyboardType="numeric"
-																						returnKeyType="done"
-																						className={inputField}
-																						accessibilityLabel="Valor total do parcelamento"
-																					/>
-																				</Input>
-																			</VStack>
-																			<HStack className="gap-3">
+															onFocus={() => handleInputFocus('installments')}
+														/>
+													</Input>
+													<VStack className="gap-2">
+														<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>
+															Valor total do parcelamento
+														</Text>
+														<Input className={fieldContainerClassName} isDisabled={isInstallmentFieldDisabled}>
+															<InputField
+																placeholder="Ex: R$ 500,00"
+																value={installmentTotalValueDisplay}
+																onChangeText={handleInstallmentTotalValueChange}
+																keyboardType="numeric"
+																returnKeyType="done"
+																className={inputField}
+																accessibilityLabel="Valor total do parcelamento"
+															/>
+														</Input>
+													</VStack>
+													<HStack className="gap-3">
 														<VStack className="flex-1 gap-2">
 															<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Início das parcelas</Text>
 															<DatePickerField
@@ -819,62 +838,24 @@ setLastPaymentCycle(null);
 															/>
 														</VStack>
 													</HStack>
-													<Text className={`${helperText} ml-1 text-xs`}>
-														{installmentHelperMessage}
-													</Text>
+													<Text className={`${helperText} ml-1 text-xs`}>{installmentHelperMessage}</Text>
 												</VStack>
 											) : null}
 										</VStack>
 									</Box>
 
-									<VStack className="gap-2">
-										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Observações</Text>
-										<Textarea className={textareaContainerClassName} isDisabled={isDescriptionDisabled}>
-											<TextareaInput
-												ref={descriptionInputRef}
-												placeholder="Adicione um contexto rápido para este gasto"
-												multiline
-												value={description}
-												onChangeText={setDescription}
-												className={`${inputField} pt-2`}
-												onFocus={() => handleInputFocus('description')}
-												editable={!isDescriptionDisabled}
-											/>
-										</Textarea>
-									</VStack>
-
-									<VStack className="gap-2">
-										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Categoria</Text>
-										<TagActionsheetSelector
-											options={tagOptions}
-											selectedId={selectedTagId}
-										selectedOption={tagOptions.find(tag => tag.id === selectedTagId) ?? (pinnedCategory?.id === selectedTagId ? pinnedCategory : null)}
-											selectedLabel={selectedTagLabel}
-											onSelect={handleSelectTag}
-										onLoadMore={entry.tags.hasMore ? () => void entry.tags.loadMore() : undefined}
-										isLoadingMore={entry.tags.loading}
-											isDisabled={isTagSelectDisabled}
-											isDarkMode={isDarkMode}
-											bodyTextClassName={bodyText}
-											helperTextClassName={helperText}
-											triggerClassName={fieldContainerCardClassName}
-											placeholder="Selecione a categoria da despesa"
-											sheetTitle="Escolha a categoria obrigatória"
-											emptyMessage="Nenhuma categoria obrigatória de despesa disponível."
-											triggerHint={tagHelperMessage}
-											disabledHint={tagHelperMessage}
-											accessibilityLabel="Escolher categoria obrigatória de despesa"
-											onCreatePress={handleOpenAddTagScreen}
-											createActionLabel="Adicionar categoria obrigatória de despesa"
-											isCreateDisabled={isAddTagButtonDisabled}
-										/>
-									</VStack>
-
 									<Box className={`${compactCardClassName} px-4 rounded-2xl border ${notTintedCardClassName}`}>
 										<VStack className="gap-3">
 											<HStack className="items-center justify-between gap-4">
 												<VStack className="flex-1 gap-1">
-													<Text className="font-semibold">Lembrete do vencimento</Text>
+													<HStack className="items-center gap-1">
+										<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Lembrete do vencimento</Text>
+														<FormInfoPopover
+															accessibilityLabel="Informações sobre o lembrete do vencimento"
+															content="O lembrete automático ainda não está disponível neste ambiente."
+															textClassName={bodyText}
+														/>
+													</HStack>
 												</VStack>
 												<Switch
 													value={reminderEnabled}
@@ -898,9 +879,11 @@ setLastPaymentCycle(null);
 															<SelectTrigger variant="outline" size="md" className={fieldContainerClassName}>
 																<SelectInput
 																	placeholder="Escolha quando começar"
-																	value={MANDATORY_REMINDER_DAY_OPTIONS.find(
-																		option => option.value === String(reminderDaysBefore),
-																	)?.label}
+																	value={
+																		MANDATORY_REMINDER_DAY_OPTIONS.find(
+																			option => option.value === String(reminderDaysBefore),
+																		)?.label
+																	}
 																	className={inputField}
 																/>
 																<SelectIcon />
@@ -924,9 +907,7 @@ setLastPaymentCycle(null);
 
 													<HStack className="items-center justify-between gap-4 px-1">
 														<VStack className="flex-1 gap-1 py-1">
-															<Text className={`${bodyText} text-sm font-semibold`}>
-																Avisar também no vencimento
-															</Text>
+															<Text className={`${bodyText} text-sm font-semibold`}>Avisar também no vencimento</Text>
 															<Text className={`${helperText} text-xs leading-5`}>
 																Envia um aviso final no próprio dia, além dos lembretes anteriores.
 															</Text>
@@ -941,9 +922,9 @@ setLastPaymentCycle(null);
 														/>
 													</HStack>
 
-												<VStack className="gap-2">
-													<HStack className="items-center gap-2 ml-1">
-														<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Horário preferido</Text>
+													<VStack className="gap-2">
+														<HStack className="items-center gap-2 ml-1">
+															<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Horário preferido</Text>
 															<Popover
 																placement="bottom"
 																size="md"
@@ -970,7 +951,8 @@ setLastPaymentCycle(null);
 																<PopoverContent className="max-w-[260px]" style={infoCardStyle}>
 																	<PopoverBody className="px-3 py-3">
 																		<Text className={`${bodyText} text-xs leading-5`}>
-																			Use o padrão 24h. No Android, economia de bateria e políticas do fabricante podem atrasar a entrega.
+																			Use o padrão 24h. No Android, economia de bateria e políticas do fabricante
+																			podem atrasar a entrega.
 																		</Text>
 																	</PopoverBody>
 																</PopoverContent>
@@ -1000,6 +982,79 @@ setLastPaymentCycle(null);
 											) : null}
 										</VStack>
 									</Box>
+
+									<Box className={`px-4 rounded-2xl border ${notTintedCardClassName}`}>
+										<VStack className="gap-2">
+											<HStack className="items-center justify-between gap-4">
+												<VStack className="flex-1 gap-1">
+													<HStack className="items-center gap-1">
+														<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>
+															Registrar esta despesa no crédito
+														</Text>
+														<FormInfoPopover
+															accessibilityLabel="Informações sobre pagamento no crédito"
+															content="Ao registrar o pagamento mensal, a despesa entrará na fatura da conta selecionada. O saldo só diminui quando você quitar a compra no Bank Movement."
+															textClassName={bodyText}
+														/>
+													</HStack>
+												</VStack>
+												<Switch
+													value={creditPaymentEnabled}
+													onValueChange={setCreditPaymentEnabled}
+													disabled={isFormBusy || (!supportsCreditPayments && !creditPaymentEnabled)}
+													trackColor={switchTrackColor}
+													thumbColor={switchThumbColor}
+													ios_backgroundColor={switchIosBackgroundColor}
+													accessibilityLabel="Registrar despesa obrigatória no crédito"
+												/>
+											</HStack>
+											{!supportsCreditPayments && !creditPaymentEnabled ? (
+												<Text className={helperText}>Crédito indisponível neste ambiente.</Text>
+											) : null}
+										</VStack>
+									</Box>
+									<VStack className="gap-2">
+										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Observações</Text>
+										<Textarea className={textareaContainerClassName} isDisabled={isDescriptionDisabled}>
+											<TextareaInput
+												ref={descriptionInputRef}
+												placeholder="Adicione um contexto rápido para este gasto"
+												multiline
+												value={description}
+												onChangeText={setDescription}
+												className={`${inputField} pt-2`}
+												onFocus={() => handleInputFocus('description')}
+												editable={!isDescriptionDisabled}
+											/>
+										</Textarea>
+									</VStack>
+
+									<VStack className="gap-2">
+										<Text className={`${LUMUS_FORM_CLASS_NAMES.inlineLabel} ml-1`}>Categoria</Text>
+										<TagActionsheetSelector
+											options={tagOptions}
+											selectedId={selectedTagId}
+										selectedOption={tagOptions.find(tag => tag.id === selectedTagId) ?? (pinnedCategory?.id === selectedTagId ? pinnedCategory : null)}
+											selectedLabel={selectedTagLabel}
+											onSelect={handleSelectTag}
+											isDisabled={isTagSelectDisabled}
+											isDarkMode={isDarkMode}
+											bodyTextClassName={bodyText}
+											helperTextClassName={helperText}
+											triggerClassName={fieldContainerCardClassName}
+											placeholder="Selecione a categoria da despesa"
+											sheetTitle="Escolha a categoria obrigatória"
+											emptyMessage="Nenhuma categoria obrigatória de despesa disponível."
+											triggerHint={tagHelperMessage}
+											disabledHint={tagHelperMessage}
+											accessibilityLabel="Escolher categoria obrigatória de despesa"
+											onCreatePress={handleOpenAddTagScreen}
+											createActionLabel="Adicionar categoria obrigatória de despesa"
+											isCreateDisabled={isAddTagButtonDisabled}
+										/>
+									</VStack>
+
+
 
 									<Button className={submitButtonClassName} onPress={handleSubmit} isDisabled={isSaveDisabled}>
 										{isSubmitting ? (

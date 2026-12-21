@@ -2,9 +2,9 @@ import { civilDateKey, financialDateKey } from '@/utils/financialCivilDate';
 import { useMovementBanks } from './useMovementOptions';
 
 export function useRescueFormData(accountId: string | null, date: Date | null) {
-	const { accounts, banks, writable, optionsError: error } = useMovementBanks();
+	const { accounts, banks, writable, optionsError: error } = useMovementBanks('withdrawals');
 	const { active } = accounts;
-	const hasMore = !!(active.nextNew || active.nextLegacy || active.nextBound);
+	const hasMore = !active.complete;
 	const bank = writable.find(bank => bank.id === accountId);
 	return {
 		mayAlreadyBeIncluded: !!(date && bank?.referenceAt && civilDateKey(date) <= financialDateKey(bank.referenceAt)),

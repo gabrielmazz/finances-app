@@ -28,15 +28,17 @@ export type Movement = MovementInput & {
   id: string;
   status: 'posted' | 'cancelled';
   revision: number;
+  creditPaymentMovementId?: string;
 };
 export type BankOperationInput = Pick<MovementInput, 'amountCents' | 'date' | 'time' | 'referenceTreatment' | 'explanation'> & { accountId: string };
 export type BankTransferInput = BankOperationInput & { destinationAccountId: string; destinationReferenceTreatment?: ReferenceChoice };
 export type BankLedgerInput = BankOperationInput & Pick<MovementInput, 'name' | 'type' | 'paymentFormats'> & (
   { operation: 'cash-withdrawal' } |
-  { operation: 'transfer-out' | 'transfer-in'; transferId: string }
+  { operation: 'credit-card-payment'; creditPurchaseId: string } |
+  { operation: 'transfer-out' | 'transfer-in'; transferId: string; counterpartyOwnerId?: string }
 );
 export type LedgerInput = MovementInput | BankLedgerInput;
-export type LedgerEntry = LedgerInput & Pick<Movement, 'id' | 'status' | 'revision'>;
+export type LedgerEntry = LedgerInput & Pick<Movement, 'id' | 'status' | 'revision' | 'creditPaymentMovementId'>;
 
 export function movementDate(value: string, now = Date.now()): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw Error('movements/invalid-date');
@@ -94,8 +96,8 @@ export function movementEffect(movement: Pick<Movement, 'accountId' | 'status' |
     ? (movement.type === 'gain' ? movement.amountCents : -movement.amountCents) : 0;
 }
 
-export function isIncomeOrExpenseTotal(item: { isBankTransfer?: boolean; isCashRescue?: boolean; isInvestmentDeposit?: boolean; isInvestmentRedemption?: boolean; isFinanceInvestment?: boolean; isFinanceInvestmentSync?: boolean; isBalanceAdjustment?: boolean }): boolean {
-  return !item.isBankTransfer && !item.isCashRescue && !item.isInvestmentDeposit && !item.isInvestmentRedemption && !item.isFinanceInvestment && !item.isFinanceInvestmentSync && !item.isBalanceAdjustment;
+export function isIncomeOrExpenseTotal(item: { isBankTransfer?: boolean; isCashRescue?: boolean; isCreditCardPayment?: boolean; isInvestmentDeposit?: boolean; isInvestmentRedemption?: boolean; isFinanceInvestment?: boolean; isFinanceInvestmentSync?: boolean; isBalanceAdjustment?: boolean }): boolean {
+  return !item.isBankTransfer && !item.isCashRescue && !item.isCreditCardPayment && !item.isInvestmentDeposit && !item.isInvestmentRedemption && !item.isFinanceInvestment && !item.isFinanceInvestmentSync && !item.isBalanceAdjustment;
 }
 
 // Equal IDs across storage namespaces do not prove that they are the same event.

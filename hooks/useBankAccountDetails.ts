@@ -5,7 +5,7 @@ import { useSession } from './useSession';
 import { getFirebaseClient } from '../firebase/client';
 import { archiveBank, readBank } from '../firebase/banks';
 import { errorMessage } from '../application/errors';
-import type { BankAccount, BankRef } from '../domain/banks';
+import { canManagePersonalScope, canUseRecordPermission, type BankAccount, type BankRef } from '../domain/banks';
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 export function useBankAccountDetails() {
@@ -61,12 +61,12 @@ export function useBankAccountDetails() {
 	}, [identity, focused, reload]);
 	const current = dataOwner === identity ? bank : null;
 	const canWrite =
-		!!accounts.scope &&
-		(accounts.scope.kind === 'personal' ||
+		!!accounts.scope && !!id && canUseRecordPermission(accounts.scope, id, 'banks') &&
+		(canManagePersonalScope(accounts.scope) ||
 			(session.context?.kind === 'group' && session.context.role === 'admin'));
 	const archiving = React.useRef(false);
 	async function archive() {
-		if (!current || !accounts.scope || archiving.current) return;
+		if (!current || !accounts.scope || !canWrite || archiving.current) return;
 		const key = identity;
 		archiving.current = true;
 		setBusy(true);

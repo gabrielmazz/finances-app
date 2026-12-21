@@ -1,9 +1,11 @@
 import type { AssistantMissingField } from '@/types/lumusAssistant';
+import type { TagUsageType } from '@/utils/tagUsage';
 
 export type AssistantFieldOption = {
 	value: unknown;
 	label: string;
 	description?: string;
+	usageType?: TagUsageType | null;
 	disabled?: boolean;
 };
 

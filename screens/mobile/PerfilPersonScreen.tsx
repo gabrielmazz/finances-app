@@ -51,9 +51,8 @@ export default function PerfilPersonScreen() {
 			: state.accessSummary.monitoredRecordsCount;
 	const handleCopyId = async () => {
 		const copied = await state.copyId();
-		const isCurrent = beginFeedback();
-		if (copied && isCurrent()) {
-			showNotifierAlert({ description: 'ID copiado para a área de transferência.', type: 'success', isDarkMode });
+		if (copied) {
+			showNotifierAlert({ title: 'ID copiado', description: 'Seu ID foi copiado para a área de transferência.', type: 'success', isDarkMode });
 		}
 	};
 	const save = async () => {
@@ -112,7 +111,7 @@ export default function PerfilPersonScreen() {
 									</View>
 									<View className="gap-3">
 										<Button onPress={() => void save()} isDisabled={state.saving || !state.dirty} accessibilityState={{ busy: state.saving }} className={cn(ui.primaryButton, 'min-h-12')}>
-											<ButtonText className="font-bold text-lumus-on-accent">{state.saving ? 'Salvando…' : 'Salvar alterações'}</ButtonText>
+											<ButtonText className="font-bold text-white">{state.saving ? 'Salvando…' : 'Salvar alterações'}</ButtonText>
 										</Button>
 										{state.dirty && <Button onPress={state.reset} isDisabled={state.saving} className={cn(ui.secondaryButton, 'min-h-12')}><ButtonText className={ui.body}>Descartar alterações</ButtonText></Button>}
 									</View>
@@ -148,7 +147,7 @@ export default function PerfilPersonScreen() {
 											</Input>
 											<Button onPress={() => void handleCopyId()} accessibilityLabel="Copiar meu ID" className={cn(ui.iconButton, ui.surface, 'shrink-0 bg-transparent')}><ButtonIcon as={CopyIcon} className="text-yellow-600 dark:text-yellow-300" /></Button>
 										</HStack>
-										{isRouteVisible('addUserRelation') && <Button onPress={() => navigateToRoute(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, 'mt-3 min-h-12 w-full')}><ButtonText className={cn(ui.body, 'text-base font-bold')}>Relacionar usuário</ButtonText></Button>}
+										{isRouteVisible('addUserRelation') && <Button onPress={() => navigateToRoute(APP_ROUTE_PATHS.addUserRelation, { fromProfile: '1' })} className={cn(ui.secondaryButton, 'mt-3 min-h-12 w-full')}><ButtonText className={cn(ui.body, 'text-base font-bold')}>Gerenciar vínculos</ButtonText></Button>}
 									</View>
 								</> : null}
 							</View>

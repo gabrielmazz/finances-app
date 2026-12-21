@@ -4,6 +4,7 @@ import { financialLedgerAllowsWrites, selectedFinancialProject } from '@/firebas
 // A preferência local não habilita módulos cuja reconstrução ainda não terminou.
 const availableRoutes: ReadonlySet<RouteVisibilityKey> = new Set([
 	'homeDashboard', 'addRegisterBank', 'addRegisterTag', 'addRegisterGain', 'addRegisterExpenses', 'bankMovements', 'profile',
+	'addUserRelation', 'categoryAnalysis',
 ]);
 
 export function isRebuiltRoute(key: RouteVisibilityKey): boolean {
