@@ -101,7 +101,7 @@ export async function saveMandatoryTemplate(client: AccountClient, scope: BankSc
     }
     if (!previous && expectedRevision === null) {
       tx.set(ref, { ...fields, revision: 0, isActive: true, installmentsCompleted: 0, lastCycle: null, lastMovementDate: null,
-        lastMovementId: null, lastAmountCents: null, lastInstallments: 0, lastCycleAmountCents: null, lastCycleInstallments: 0,
+        lastAmountCents: null, lastInstallments: 0,
         updatedBy: scope.uid, updatedAt: serverTimestamp() });
       return;
     }

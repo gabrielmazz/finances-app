@@ -1,5 +1,5 @@
 import { formatCents, reaisToCents, sumCents, MAX_ACCOUNT_CENTS } from '../domain/money';
-import { openingTimestamp, parseBank, validateCreation, validateMetadata } from '../domain/banks';
+import { openingTimestamp, parseBank, validateCreation, validateMetadata, ownBankScope, resolveScopedRecord, canUseRecordPermission, type BankScope } from '../domain/banks';
 import { errorMessage } from '../application/errors';
 const metadata = {
 	name: 'Conta principal',
@@ -100,5 +100,28 @@ describe('bank money and opening domain', () => {
 			'permission-denied',
 		].map((code) => errorMessage({ code }));
 		expect(new Set(texts).size).toBe(texts.length);
+	});
+});
+
+describe('explicit permissions in a linked bank workspace', () => {
+	const workspace: BankScope = { kind: 'personal', id: 'owner:linked', uid: 'owner',
+		owners: [{ id: 'owner', name: 'Você', permissions: ['balance-adjustment', 'expense-cycle-adjust'] },
+			{ id: 'linked', name: 'Outra pessoa', permissions: ['gain-cycle-adjust'] }] };
+	it('preserves the signed-in owner grants for both unqualified and qualified own bank IDs', () => {
+		expect(ownBankScope(workspace).linkedPermissions).toEqual(['balance-adjustment', 'expense-cycle-adjust']);
+		for (const id of ['bank', 'owner:bank']) {
+			expect(resolveScopedRecord(workspace, id).scope.id).toBe('owner');
+			expect(canUseRecordPermission(workspace, id, 'balance-adjustment')).toBe(true);
+			expect(canUseRecordPermission(workspace, id, 'expense-cycle-adjust')).toBe(true);
+			expect(canUseRecordPermission(workspace, id, 'gain-cycle-adjust')).toBe(false);
+		}
+	});
+	it('does not inherit another member grants if the owner is missing or has no grant', () => {
+		for (const owners of [[{ id: 'linked', name: 'Outro', permissions: ['balance-adjustment'] as const }],
+			[{ id: 'owner', name: 'Você', permissions: [] }, { id: 'linked', name: 'Outro', permissions: ['balance-adjustment'] as const }]]) {
+			const candidate = { ...workspace, owners };
+			expect(canUseRecordPermission(candidate, 'bank', 'balance-adjustment')).toBe(false);
+			expect(canUseRecordPermission(candidate, 'linked:bank', 'balance-adjustment')).toBe(true);
+		}
 	});
 });

@@ -141,7 +141,14 @@ export function useBankBalanceAdjustmentForm() {
 					} while (cursor);
 				}
 				if (!active) return;
-				updateBankId(current => current && options.some(item => item.id === current) ? current : null);
+				updateBankId(current => {
+					if (!current) return null;
+					try {
+						const selected = resolveScopedRecord(workspace, current);
+						const canonical = selected.scope.id === workspace.uid ? selected.id : scopedRecordId(selected.scope.id, selected.id);
+						return options.some(item => item.id === canonical) ? canonical : null;
+					} catch { return null; }
+				});
 				setEntry({ key: loadKey, loading: false, banks: options, error: null });
 			} catch (reason) {
 				if (active) setEntry({ key: loadKey, loading: false, banks: [], error: errorMessage(reason) });

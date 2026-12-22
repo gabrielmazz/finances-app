@@ -35,7 +35,11 @@ export function requireLinkedPermission(scope: BankScope, permission: LinkedPerm
 }
 
 export function ownBankScope(scope: BankScope): BankScope {
-	return scope.owners ? { kind: 'personal', id: scope.uid, uid: scope.uid } : scope;
+	if (!scope.owners) return scope;
+	// The linked workspace includes the signed-in owner's own explicit grants.
+	// Never substitute another member's permissions when resolving an unqualified ID.
+	return { kind: 'personal', id: scope.uid, uid: scope.uid,
+		linkedPermissions: scope.owners.find(owner => owner.id === scope.uid)?.permissions };
 }
 
 export function resolveScopedRecord(scope: BankScope, id: string) {

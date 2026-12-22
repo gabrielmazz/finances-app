@@ -1172,7 +1172,7 @@ setPendingAction(null);
 																				</View>
 																			) : null}
 
-																			<HStack className="flex-wrap gap-4" style={{ paddingTop: 2 }}>
+																			<HStack className="flex-wrap gap-4 pt-0.5">
 																				<TouchableOpacity
 																					activeOpacity={0.85}
 									onPress={() => handleCalendarAction('register', gain)}
