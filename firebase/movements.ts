@@ -385,6 +385,7 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
     }] : null;
     const previousMandatoryMovementId = current.lastMovementId ?? (current.lastCycle && current.lastMovementDate ? `${templateId}-${current.lastCycle}` : null);
     const previousData = plan.data();
+    const modernCycle = options.advanceAfterPaid || Object.prototype.hasOwnProperty.call(previousData, 'lastMovementId');
     const previousMandatorySnapshot = previousMandatoryMovementId ? {
       previousMandatoryState: {
         cycle: current.lastCycle, date: previousData.lastMovementDate ?? null, amountCents: current.lastAmountCents,
@@ -397,12 +398,11 @@ export async function confirmMandatoryCycle(client: AccountClient, scope: BankSc
     const cycleInstallments = (sameCycle ? current.lastCycleInstallments ?? current.lastInstallments : 0) + installments;
     tx.set(ref, { schemaVersion: 1, scopeKind: scope.kind, scopeId: scope.id, ...fields, status: 'posted', recurringTemplateId: templateId,
       installmentCount: installments, ...(reversalHistory ? { reversalHistory } : {}), ...(value.amountCents !== planned ? { plannedInstallmentCents: planned } : {}), revision: previous.exists() ? previous.data().revision + 1 : 0,
-      previousMandatoryMovementId, ...previousMandatorySnapshot,
-      mandatoryCycleAmountCents: cycleAmountCents, mandatoryCycleInstallments: cycleInstallments,
+      ...(modernCycle ? { previousMandatoryMovementId, ...previousMandatorySnapshot, mandatoryCycleAmountCents: cycleAmountCents, mandatoryCycleInstallments: cycleInstallments } : {}),
       createdBy: previous.exists() ? previous.data().createdBy : scope.uid, createdAt: previous.exists() ? previous.data().createdAt : serverTimestamp(),
       updatedBy: scope.uid, updatedAt: serverTimestamp() });
     tx.update(template, { revision: current.revision + 1, lastCycle: cycle, lastMovementDate: fields.date, lastAmountCents: value.amountCents,
-      lastMovementId: id, lastInstallments: installments, lastCycleAmountCents: cycleAmountCents, lastCycleInstallments: cycleInstallments,
+      lastInstallments: installments, ...(modernCycle ? { lastMovementId: id, lastCycleAmountCents: cycleAmountCents, lastCycleInstallments: cycleInstallments } : {}),
       installmentsCompleted: current.installmentsCompleted + (current.installmentTotal === null ? 0 : installments), updatedBy: scope.uid, updatedAt: serverTimestamp() });
   }));
   const id = options.advanceAfterPaid ? `${templateId}-${cycle}-a${options.expectedRevision! + 1}` : `${templateId}-${cycle}`;
@@ -426,6 +426,8 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
     if (movement.creditPaymentMovementId) throw Error('movements/credit-payment-first');
     if (!current.isActive || current.lastCycle !== cycle || old.data().recurringTemplateId !== templateId) throw Error('mandatory/cycle-unavailable');
     if (current.revision !== expectedRevision) throw Error('mandatory/conflict');
+    const installmentCount = old.data().installmentCount;
+    if (!Number.isSafeInteger(installmentCount) || installmentCount <= 0 || installmentCount > 360 || installmentCount !== current.lastInstallments || (current.lastMovementId && current.lastMovementId !== id)) throw Error('mandatory/conflict');
     if (!movement.accountId) throw Error('movements/invalid-account');
     const previousId = typeof old.data().previousMandatoryMovementId === 'string' ? old.data().previousMandatoryMovementId : null;
     const previousSnapshot = old.data().previousMandatoryState;
@@ -444,6 +446,11 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
     observe(account.id, data.balanceRevision ?? 0);
     tx.update(bank, { balanceCents: balance, balanceRevision: (data.balanceRevision ?? 0) + 1, lastMovementId: id });
     tx.update(ref, { status: 'cancelled', revision: movement.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+    const modernCycle = Object.prototype.hasOwnProperty.call(plan.data(), 'lastMovementId');
+    if (!modernCycle) {
+      tx.update(template, { revision: current.revision + 1, lastMovementDate: null, lastAmountCents: null, lastInstallments: 0, installmentsCompleted: current.installmentsCompleted - (current.installmentTotal === null ? 0 : installmentCount), updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      return;
+    }
     const previousData = previous?.data();
     const previousDate = hasPreviousSnapshot ? previousSnapshot.date : previousData?.date ?? null;
     const previousCycle = hasPreviousSnapshot ? previousSnapshot.cycle : previousDate
@@ -454,7 +461,7 @@ export async function cancelMandatoryCycle(client: AccountClient, scope: BankSco
       lastInstallments: hasPreviousSnapshot ? previousSnapshot.installments : previousData?.installmentCount ?? 0,
       lastCycleAmountCents: hasPreviousSnapshot ? previousSnapshot.cycleAmountCents : previousData ? previousData.mandatoryCycleAmountCents ?? previousData.amountCents : null,
       lastCycleInstallments: hasPreviousSnapshot ? previousSnapshot.cycleInstallments : previousData ? previousData.mandatoryCycleInstallments ?? previousData.installmentCount : 0,
-      installmentsCompleted: current.installmentsCompleted - (current.installmentTotal === null ? 0 : movement.installmentCount ?? 0), updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      installmentsCompleted: current.installmentsCompleted - (current.installmentTotal === null ? 0 : installmentCount), updatedBy: scope.uid, updatedAt: serverTimestamp() });
   }));
 }
 

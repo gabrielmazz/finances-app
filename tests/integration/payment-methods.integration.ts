@@ -10,6 +10,7 @@ import { readMandatoryTemplate, saveMandatoryTemplate } from '../../firebase/man
 import { cancelMandatoryCycle, confirmMandatoryCycle, createMovement, hasCashHistory, readMovementTimeline, updateMovement } from '../../firebase/movements';
 import { CASH_HISTORY_ID, type MovementInput } from '../../domain/movements';
 import type { AccountClient } from '../../firebase/profiles';
+import { setSelfAccountPermissions } from '../../firebase/selfAccountPermissions';
 
 for (const [projectId, rules, supportsCash] of [
   [LOCAL_PROJECT_ID, 'firestore.rules', true],
@@ -20,7 +21,7 @@ for (const [projectId, rules, supportsCash] of [
     const env = await initializeTestEnvironment({ projectId, firestore: { host: '127.0.0.1', port: 8089, rules: readFileSync(rules, 'utf8') } });
     try {
       const uid = supportsCash ? 'payment-method-owner' : 'published-payment-owner';
-      const scope = { uid, id: uid, kind: 'personal' as const };
+      let scope = { uid, id: uid, kind: 'personal' as const, linkedPermissions: [] as readonly import('../../domain/linkedPermissions').LinkedPermission[] };
       const db = env.authenticatedContext(uid).firestore();
       const client = { db, auth: { currentUser: { uid } } } as unknown as AccountClient;
       const bank = 'paymentsBank00000001', categoryId = 'paymentsType00000001', templateId = 'paymentsPlan00000001';
@@ -77,6 +78,9 @@ for (const [projectId, rules, supportsCash] of [
       }, null);
       await archiveCategory(client, scope, category);
       const first = { ...input, amountCents: 297 };
+      await assert.rejects(confirmMandatoryCycle(client, scope, templateId, first, 1, 333), /relationships\/operation-denied/);
+      await setSelfAccountPermissions(client, uid, [], ['expense-cycle-adjust']);
+      scope = { ...scope, linkedPermissions: ['expense-cycle-adjust'] };
       await confirmMandatoryCycle(client, scope, templateId, first, 1, 333);
       await confirmMandatoryCycle(client, scope, templateId, first, 1, 333);
       const plan = await readMandatoryTemplate(client, scope, templateId);
