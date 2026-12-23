@@ -7,10 +7,10 @@
   "migrationManifestSHA256": "cac026c02613b47ff75bb926eca9c73713f15626379ca69555a554aaa610084e",
   "rulesSHA256": "fdea33f86c212ae0b0a07881660986835bd4ccba4a7469ac0087c45aca0bb788",
   "canonicalRulesSHA256": "fdea33f86c212ae0b0a07881660986835bd4ccba4a7469ac0087c45aca0bb788",
-  "verifiedAt": "2026-12-22T12:16:54.044Z",
+  "verifiedAt": "2026-12-23T10:18:36.539Z",
   "financialWritesEnabled": true,
   "published": true,
   "releaseView": "canonical",
   "paymentExtensionsEnabled": true,
-  "investmentExtensionsEnabled": false
+  "investmentExtensionsEnabled": true
 }
