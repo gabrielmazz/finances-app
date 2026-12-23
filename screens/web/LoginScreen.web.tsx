@@ -1,3 +1,4 @@
+import { APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { useSession } from '@/hooks/useSession';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { LUMUS_FORM_CLASS_NAMES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
@@ -468,7 +469,7 @@ export default function LoginScreen() {
 												Desenvolvido por Gabriel Mazzuco
 											</Text>
 
-											<Text className={`${helperText} text-center text-xs`}>Versão 2.0.2</Text>
+											<Text className={`${helperText} text-center text-xs`}>Versão {APP_RELEASE_LABEL}</Text>
 										</VStack>
 									</VStack>
 								</View>

@@ -1,3 +1,5 @@
+import AppUpdate from '@/components/app/app-update';
+import { AppUpdateProvider } from '@/contexts/AppUpdateContext';
 import FeatureUnavailableNotice from '@/components/app/feature-unavailable';
 import { AppBootstrapScreen } from '@/components/app/startup-status';
 import { APP_ROUTE_PATHS } from '@/utils/navigation';
@@ -57,6 +59,9 @@ const PresentationStack = ({ fontsPending, retry }: BootstrapProps) => {
                     <FeatureUnavailableNotice showWorkspace message={message} />
                 </SafeAreaView>
             )}
+			{(pathname === APP_ROUTE_PATHS.home || pathname === APP_ROUTE_PATHS.login) && (
+                <AppUpdate compact />
+            )}
 			<WebAppShell showWorkspace={showWorkspace}>
 				<Stack screenOptions={{ headerShown: false }} screenLayout={layoutScreen}>
 					<Stack.Screen name="index" />
@@ -79,7 +84,7 @@ const LayoutWithTheme = (bootstrap: BootstrapProps) => {
 			<GluestackUIProvider mode={themeMode}>
 				<NotifierBoundary>
 					<WebNotifierAlertHost />
-					<PresentationStack {...bootstrap} />
+					<AppUpdateProvider><PresentationStack {...bootstrap} /></AppUpdateProvider>
 				</NotifierBoundary>
 			</GluestackUIProvider>
 		</GestureHandlerRootView>

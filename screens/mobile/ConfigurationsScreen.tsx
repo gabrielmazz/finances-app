@@ -1,3 +1,4 @@
+import AppUpdate from '@/components/app/app-update';
 import { Input, InputField } from '@/components/ui/input';
 import {
 	Select,
@@ -1308,6 +1309,7 @@ export default function ConfigurationsScreen() {
 						) : (
 
 							<VStack className={`mt-4 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
+								<AppUpdate />
 
 								{visibleAccordionItems.some(item => item.group === 'relations') ? (
 									<Heading className="text-lg uppercase tracking-widest" size="lg">
