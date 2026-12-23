@@ -30,6 +30,19 @@ for (const rules of ['firestore.rules', 'security/financial-canonical.rules']) {
         details: { name: 'Posição', assetType: 'etf', redemptionTerm: 'anytime', cdiPercentageInBasisPoints: 0, description: '' },
       } as const;
       const next = () => newInvestmentOperationId(client, scope);
+      // An unaffordable opening or a write to someone else's context must not
+      // leave behind a position, event, or bank debit.
+      const rejected = next();
+      await assert.rejects(recordInvestment(client, scope, rejected, rejected, { ...opening, amount: 20_001 }, null), /insufficient-balance/);
+      assert.equal(await balance(), 20_000);
+      for (const collection of ['investments', 'investmentEvents', 'movements'])
+        assert.equal((await getDoc(doc(db, 'financialContexts', 'personal:' + uid, collection, rejected))).exists(), false);
+      const linkedDb = env.authenticatedContext('unrelated').firestore();
+      const linked = { db: linkedDb, auth: { currentUser: { uid: 'unrelated' } } } as unknown as AccountClient;
+      const linkedScope = { ...scope, uid: 'unrelated', canManageLinkedOwner: true };
+      await assert.rejects(recordInvestment(linked, linkedScope, rejected, rejected, opening, null), /read-only/);
+      assert.equal(await balance(), 20_000);
+
       await recordInvestment(client, scope, investment, investment, opening, null);
       await recordInvestment(client, scope, investment, investment, opening, null);
       assert.equal(await balance(), 10_000);
@@ -74,6 +87,33 @@ for (const rules of ['firestore.rules', 'security/financial-canonical.rules']) {
       }, null);
       assert.equal(await balance(), 21_200);
       assert.equal((await readInvestmentHoldings(client, scope, () => true)).find(item => item.id === existingId)?.estimatedGainInCents, 1_500);
+
+      if (rules === 'security/financial-canonical.rules') {
+        const migrated = next();
+        const refDate = Timestamp.fromDate(new Date('2025-01-02T12:00:00Z'));
+        await env.withSecurityRulesDisabled(async context => {
+          const admin = context.firestore();
+          const root = 'personal:' + uid;
+          const seedBank = (await getDoc(doc(admin, 'financialContexts', root, 'bankAccounts', bankId))).data()!;
+          const { balanceCents, balanceRevision, lastMovementId, ...metadata } = seedBank;
+          await setDoc(doc(admin, 'financialContexts', root, 'bankAccounts', migrated), {
+            ...metadata, historicalSourcePath: 'banks/' + migrated, initialBalanceCents: 20_000, openingDate: refDate,
+          });
+          await setDoc(doc(admin, 'financialContexts', root, 'accountOpenings', migrated), {
+            schemaVersion: 1, accountId: migrated, scopeKind: 'personal', scopeId: uid,
+            type: 'reference', amountCents: 20_000, date: refDate, reason: '', confirmed: true,
+            pendingReviewed: true, createdBy: uid, createdAt: refDate,
+          });
+        });
+        const migratedBalance = async () => (await readBank(client, scope, { source: 'new', id: migrated })).balanceInCents;
+        const sameDay = next();
+        await assert.rejects(recordInvestment(client, scope, sameDay, sameDay, { ...opening, bankId: migrated }, null), /reference-confirmation-required/);
+        await recordInvestment(client, scope, sameDay, sameDay, { ...opening, bankId: migrated }, null, 'included');
+        assert.equal(await migratedBalance(), 20_000);
+        const later = next();
+        await recordInvestment(client, scope, later, later, { ...opening, bankId: migrated, date: '2025-01-03' }, null);
+        assert.equal(await migratedBalance(), 10_000);
+      }
 
       const legacy = next();
       await env.withSecurityRulesDisabled(async context => {

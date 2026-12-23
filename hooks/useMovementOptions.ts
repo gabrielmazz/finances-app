@@ -2,7 +2,7 @@ import type { LinkedPermission } from '@/domain/linkedPermissions';
 import React from 'react';
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
-import { canUseLinkedPermission, resolveScopedRecord, scopedRecordId, type BankScope } from '@/domain/banks';
+import { canUseLinkedPermission, canUseRecordPermission, resolveScopedRecord, scopedRecordId, type BankScope } from '@/domain/banks';
 import { categorySupports, type CategorySource } from '@/domain/categories';
 import type { Movement, MovementInput, MovementType } from '@/domain/movements';
 import { isTagVisibleInMandatoryUsageList, isTagVisibleInRegularUsageList } from '@/utils/tagUsage';
@@ -13,7 +13,7 @@ export function useMovementBanks(permission?: LinkedPermission) {
   const { scope } = accounts;
   const writable = React.useMemo(() => accounts.active.items.filter(item =>
     item.source === 'new' && !item.blocked && item.balanceInCents !== null &&
-    (!permission || !scope?.owners || canUseLinkedPermission(resolveScopedRecord(scope, item.id).scope, permission))
+    (!permission || (!!scope && canUseRecordPermission(scope, item.id, permission)))
   ), [accounts.active.items, permission, scope]);
   const banks = React.useMemo(() => writable.map(item => ({ id: item.id, name: item.name, iconKey: item.institutionKey, colorHex: item.colorHex })), [writable]);
   const optionsError = accounts.scopeError || (accounts.scope && !accounts.canWrite ? errorMessage(Error('read-only/operation')) : null) || accounts.active.error;
@@ -38,7 +38,8 @@ export function categoryMatchesBank(scope: BankScope | null, category: string | 
 }
 
 export function useMovementOptions(type: MovementType, editing: Movement | null, selectedBankId: string | null, templateId?: string | null) {
-  const { accounts, banks, optionsError } = useMovementBanks();
+  const permission: LinkedPermission = templateId ? `${type}-cycle-confirm` : editing ? `${type}-manage` : `${type}-create`;
+  const { accounts, banks, optionsError } = useMovementBanks(permission);
   const destination = editing ? (editing.isFromMandatory ? `mandatory-${type}` as const : type) : `movement-${type}` as const;
   const workspace = accounts.scope;
   const fixedOwner = editing?.id ?? templateId;
@@ -48,14 +49,15 @@ export function useMovementOptions(type: MovementType, editing: Movement | null,
     try { return resolveScopedRecord(workspace, categoryRecord).scope; }
     catch { return undefined; }
   }, [workspace, categoryRecord]);
-  const permission: LinkedPermission = templateId ? `${type}-cycle-confirm` : editing ? `${type}-manage` : `${type}-create`;
-  const availableBanks = workspace?.owners ? banks.filter(bank => {
-    const owner = resolveScopedRecord(workspace, bank.id).scope;
-    return (!fixedOwner || owner.id === target?.id) && canUseLinkedPermission(owner, permission);
+  // A template (or edited movement) and the selected bank must share one financial context.
+  // Each bank has already been filtered by the current owner's independent grant.
+  const availableBanks = workspace?.owners && fixedOwner ? banks.filter(bank => {
+    try { return resolveScopedRecord(workspace, bank.id).scope.id === target?.id; }
+    catch { return false; }
   }) : banks;
   const categories = useCategories(true, destination, target);
   const tags = React.useMemo(() => categories.items.filter(item => categorySupports(item, type) && (!workspace?.owners ||
-    canUseLinkedPermission(target ?? resolveScopedRecord(workspace, item.id).scope, permission))).flatMap(item => {
+    (target ? canUseLinkedPermission(target, permission) : canUseRecordPermission(workspace, item.id, permission)))).flatMap(item => {
     const tag = { id: `${item.source}:${target ? scopedRecordId(target.id, item.id) : item.id}`, name: item.name, usageType: item.usageType ?? undefined, iconFamily: item.iconFamily, iconName: item.iconName, iconStyle: item.iconStyle };
     const mandatory = isTagVisibleInMandatoryUsageList(item, type);
     const regular = isTagVisibleInRegularUsageList(item, type);

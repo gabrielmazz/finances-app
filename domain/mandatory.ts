@@ -1,10 +1,11 @@
+import { parseMandatoryReminder, type MandatoryReminder } from '../utils/mandatoryReminderConfig';
 import { validCents } from './money';
 import type { CategorySource } from './categories';
 import { MAX_MANDATORY_INSTALLMENTS } from '../utils/mandatoryInstallments';
 import { MAX_MONTHLY_BUSINESS_DAY } from '../utils/businessCalendar';
 import type { MovementType } from './movements';
 
-export type MandatoryInput = {
+export type MandatoryInput = Partial<MandatoryReminder> & {
   type: MovementType;
   paymentMethod?: 'credit';
   name: string;
@@ -58,6 +59,8 @@ export function validateMandatory(input: MandatoryInput): MandatoryInput {
       totalValue < total || Math.floor(totalValue / total) !== input.valueInCents || !input.installmentStartDate) throw Error('mandatory/invalid-installments');
     civilDate(input.installmentStartDate);
   }
+  const provided = Object.keys(input).some(key => key.startsWith('reminder'));
+  if (provided && !parseMandatoryReminder(input)) throw Error('mandatory/invalid-reminder');
   return { ...input, name, description };
 }
 

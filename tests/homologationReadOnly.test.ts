@@ -5,7 +5,7 @@ import { createBank, updateBank, archiveBank, newBankOperationId, requireBankRea
 import { createCategory, updateCategory, archiveCategory, newCategoryId, readCategory } from '../firebase/categories';
 import { createMovement, updateMovement, newMovementId, createBankTransfer, createCashWithdrawal, confirmMandatoryCycle, cancelMandatoryCycle } from '../firebase/movements';
 import { saveMandatoryTemplate, archiveMandatoryTemplate } from '../firebase/mandatory';
-import { financialLedgerAllowsWrites, financialMovementExtensionsEnabled, OFFICIAL_PROJECT_ID, STAGING_PROJECT_ID, readFirebaseConfig, usesCanonicalFinance } from '../firebase/config';
+import { financialLedgerAllowsWrites, financialMovementExtensionsEnabled, investmentWritesEnabled, LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, STAGING_PROJECT_ID, readFirebaseConfig, usesCanonicalFinance } from '../firebase/config';
 import productionReadiness from '../firebase/production-readiness.json';
 
 jest.mock('../firebase/production-readiness.json', () => ({
@@ -77,4 +77,17 @@ it('keeps bank writes enabled while cash awaits a verified release with payment 
   const withExtensions = { ...readiness, paymentExtensionsEnabled: true };
   expect(financialMovementExtensionsEnabled(OFFICIAL_PROJECT_ID, { ...withExtensions, canonicalRulesSHA256: 'b'.repeat(64) })).toBe(false);
   expect(financialMovementExtensionsEnabled(OFFICIAL_PROJECT_ID, withExtensions)).toBe(true);
+});
+
+
+it('enables investment writes only on the verified canonical production release or emulator', () => {
+  const receipt = jest.requireActual<typeof productionReadiness>('../firebase/production-readiness.json');
+  expect(investmentWritesEnabled(OFFICIAL_PROJECT_ID, receipt)).toBe(true);
+  expect(investmentWritesEnabled(LOCAL_PROJECT_ID, receipt)).toBe(true);
+  expect(investmentWritesEnabled(STAGING_PROJECT_ID, receipt)).toBe(false);
+  expect(investmentWritesEnabled('another-project', receipt)).toBe(false);
+  expect(investmentWritesEnabled(OFFICIAL_PROJECT_ID, { ...receipt, investmentExtensionsEnabled: false })).toBe(false);
+  expect(investmentWritesEnabled(OFFICIAL_PROJECT_ID, { ...receipt, financialWritesEnabled: false })).toBe(false);
+  expect(investmentWritesEnabled(OFFICIAL_PROJECT_ID, { ...receipt, releaseView: 'canary' })).toBe(false);
+  expect(investmentWritesEnabled(OFFICIAL_PROJECT_ID, { ...receipt, canonicalRulesSHA256: 'b'.repeat(64) })).toBe(false);
 });

@@ -29,30 +29,39 @@ export function useMovementList(accountId: string | null, start: string, end: st
   const identityRef = React.useRef(identity); identityRef.current = identity;
   const [state, setState] = React.useState<{ identity: string; items: MovementRecord[]; cursor: TimelineCursor | null; issues: number; cashIncomplete: boolean; loading: boolean; error: string | null }>({ identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null });
   const [transferDetails, setTransferDetails] = React.useState<{ identity: string; names: Record<string, string | null> }>({ identity, names: {} });
-  const latest = React.useRef(state); latest.current = state;
+  const [displayLimit, setDisplayLimit] = React.useState(20);
   const generation = React.useRef(0);
   const inFlight = React.useRef(false);
-  const fetchPage = React.useCallback(async (more = false) => {
+  const fetchPeriod = React.useCallback(async () => {
     if (!scope || !accountId || !enabled || inFlight.current) return;
     const from = dateBoundary(start), to = dateBoundary(end, true);
-    if (!from || !to || from >= to) return;
-    const previous = latest.current;
-    if (more && (previous.identity !== identity || !previous.cursor)) return;
+    if (!from || !to || from >= to) {
+      setState({ identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: 'Informe um período válido.' });
+      return;
+    }
     const version = generation.current;
+    const isCurrent = () => version === generation.current && identityRef.current === identity;
     inFlight.current = true;
-    // Keep the expanded rows during refreshes of the same authorized query.
-    setState(current => ({ identity, items: current.identity === identity ? current.items : [], cursor: more ? current.cursor : null, issues: more ? current.issues : 0, cashIncomplete: more && current.cashIncomplete, loading: true, error: null }));
+    setState(current => ({ identity, items: current.identity === identity ? current.items : [], cursor: null, issues: 0, cashIncomplete: false, loading: true, error: null }));
     try {
       const client = getFirebaseClient();
-      const page = await readMovementTimeline(client, scope, accountId, from, to, more ? previous.cursor : null);
-      const items = page.items;
-      if (version !== generation.current || identityRef.current !== identity) return;
-      setState(current => {
-        const merged = more ? [...new Map([...current.items, ...items].map(item => [`${item.storageSource}:${item.id}`, item])).values()] : items;
-        return { identity, items: merged, cursor: page.cursor, issues: (more ? current.issues : 0) + page.issues, cashIncomplete: (more && current.cashIncomplete) || page.cashIncomplete, loading: false, error: null };
-      });
+      // Fetch the complete selected period, not only the displayed page.
+      // The timeline still reveals rows locally in batches; the summary must
+      // include every verified record even if the user never scrolls.
+      let cursor: TimelineCursor | null = null;
+      let issues = 0, cashIncomplete = false;
+      const items = new Map<string, MovementRecord>();
+      do {
+        const page = await readMovementTimeline(client, scope, accountId, from, to, cursor);
+        if (!isCurrent()) return;
+        for (const item of page.items) items.set(`${item.storageSource}:${item.type}:${item.id}`, item);
+        issues += page.issues;
+        cashIncomplete ||= page.cashIncomplete;
+        cursor = page.cursor;
+      } while (cursor);
+      if (isCurrent()) setState({ identity, items: [...items.values()], cursor: null, issues, cashIncomplete, loading: false, error: null });
     } catch (error) {
-      if (version === generation.current && identityRef.current === identity) {
+      if (isCurrent()) {
         const denied = error && typeof error === 'object' && 'code' in error && error.code === 'permission-denied';
         if (denied) setTransferDetails({ identity, names: {} });
         setState(current => ({ ...current, ...(denied ? { items: [], cursor: null } : {}), loading: false, error: errorMessage(error) }));
@@ -64,10 +73,10 @@ export function useMovementList(accountId: string | null, start: string, end: st
     setState(current => current.identity === identity ? current : {
       identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null,
     });
-    void fetchPage();
+    void fetchPeriod();
     return () => { generation.current++; inFlight.current = false; };
-  }, [identity, fetchPage, enabled ? accounts.ledgerRevision : 0, enabled ? categoryRevision : 0]);
-  React.useEffect(() => { setTransferDetails({ identity, names: {} }); }, [identity]);
+  }, [identity, fetchPeriod, enabled ? accounts.ledgerRevision : 0, enabled ? categoryRevision : 0]);
+  React.useEffect(() => { setTransferDetails({ identity, names: {} }); setDisplayLimit(20); }, [identity]);
   const canChange = React.useCallback((record: MovementRecord) => {
     if (!scope || !canWrite || record.type === 'sync') return false;
     if (record.isInvestmentDeposit || record.isInvestmentRedemption) return false;
@@ -103,6 +112,7 @@ export function useMovementList(accountId: string | null, start: string, end: st
     catch { update(null); }
   }, [scope, identity]);
   const visible = state.identity === identity ? state : { identity, items: [], cursor: null, issues: 0, cashIncomplete: false, loading: false, error: null };
-  return { ...visible, refresh: async () => { await accounts.reload(); await fetchPage(); }, loadMore: () => fetchPage(true),
+  return { ...visible, displayLimit, refresh: async () => { await accounts.reload(); await fetchPeriod(); },
+    loadMore: () => { if (!visible.loading) setDisplayLimit(limit => Math.min(limit + 20, Math.max(20, visible.items.length))); },
     cancel, canChange, canPayCredit, accounts, loadTransferDetails, transferNames: transferDetails.identity === identity ? transferDetails.names : {} };
 }

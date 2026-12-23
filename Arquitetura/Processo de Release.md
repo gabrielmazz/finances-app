@@ -18,7 +18,7 @@ versao: 3.0.0
 | `usesCanonicalFinance` | Reconhecimento do razão oficial: projeto, recibo verificado, schema 2, manifesto e hashes das Rules precisam coincidir. | Ativo para o projeto oficial com o recibo atual. |
 | `financialLedgerAllowsWrites` (`financialWritesEnabled` + `releaseView: canonical`) | Escritas gerais do razão oficial e confirmação de referência inicial de bancos depois da verificação canônica. | `financialWritesEnabled: true`; as Rules ainda decidem quais operações são aceitas. |
 | `financialMovementExtensionsEnabled` (`paymentExtensionsEnabled`) | Campos e operações financeiras da extensão de pagamentos, incluindo modalidade/crédito e o registro distinto de valor previsto e efetivo em ciclos obrigatórios. | `false` no recibo oficial. Emulador e homologação são liberados pelo cliente, mas as Rules remotas também precisam aceitar o schema. |
-| `investmentWritesEnabled` (`investmentExtensionsEnabled`) | Escritas de investimentos no projeto oficial, além da liberação geral do razão. | `false` no recibo oficial; o helper também mantém escrita de investimentos indisponível em homologação. |
+| `investmentWritesEnabled` (`investmentExtensionsEnabled`) | Escritas de investimentos no projeto oficial, além da liberação geral do razão. | `true` no recibo oficial com Rules canônicas verificadas; o helper mantém escrita de investimentos indisponível em homologação. |
 | `creditInvoiceReadsEnabled` | Leitura de faturas/valores em aberto quando o ambiente é local ou quando o razão oficial está verificado. | Derivado do ambiente e da verificação canônica; não é um toggle de escrita. |
 | `useLegacyRecordLookup` | Busca por ID exato de banco/categoria legado para abrir o registro no formulário. | Disponível somente com `EXPO_PUBLIC_FIREBASE_MODE=emulator`, além das restrições de contexto da conta. |
 
@@ -199,3 +199,28 @@ Builds EAS usam os canais `preview`, `development` e `production` definidos em `
 Clientes já instalados sem `updates.url`, runtime e canal incorporados não começam a receber OTA apenas pela publicação do servidor. É necessário instalar uma vez um APK preparado para atualizações, mantendo o mesmo `applicationId` e certificado da instalação. O candidato 1.8.1 ainda não resolve a distribuição: a assinatura de debug é pública e a chave privada de distribuição permanece pendente. Não foi feito build OTA, publicação no EAS, nem alteração de Rules ou dados.
 
 Para publicar, a conta EAS deve estar autenticada e a configuração do ambiente Expo `production` precisa corresponder às variáveis usadas no bundle autorizado. O fluxo padrão é `npx eas-cli@latest update --channel preview --platform android --environment preview --message "..."`; após instalar e conferir um build no canal `preview`, publicar no canal `production` com `--environment production`. O EAS Free tem cotas mensais; a Expo não cobra excedentes no plano Free e bloqueia novos updates ao atingir o limite. Assinatura ponta a ponta de updates exige plano Production ou Enterprise; até lá, proteja a conta Expo e limite as credenciais de publicação. Nenhuma atualização foi publicada nesta configuração.
+
+## Revisões OTA no aplicativo (2.0.2-rev3)
+
+A versão do binário (`expo.version`, pacote e runtime EAS) permanece `2.0.2`. A revisão de código é registrada em `public/lumus-release.json`, usada também na tela de login, em Configurações e nos metadados da atualização EAS. Para publicar uma correção compatível, execute `npm run version:set -- 2.0.2-rev4` antes de exportar Web e Android. O comando recusa revisões não crescentes ou de outro runtime. Um novo binário (por exemplo, `npm run version:set -- 2.0.3`) sincroniza os arquivos do pacote e reinicia a revisão em zero; mudanças nativas incompatíveis requerem novo APK.
+
+A central verifica atualizações no início, no retorno ao primeiro plano (intervalo mínimo de 15 minutos), periodicamente enquanto visível e manualmente. No Android/iOS, somente o SDK Expo Updates consulta e baixa pacotes do canal/runtime já instalado. Uma revisão baixada pode ser aplicada por escolha do usuário, após salvar alterações; nenhuma atualização reinicia a aplicação por conta própria durante o uso. A Web compara o manifesto estático da mesma origem e recarrega a página somente após a escolha do usuário. O Hosting entrega o manifesto e a navegação sem cache. Falhas de rede preservam a versão em execução. Nenhum dado, permissões Firebase ou configuração de billing é alterado.
+
+O APK 2.0.2 anterior inclui verificação nativa ON_LOAD: a primeira revisão com esta central ainda precisa chegar pelo comportamento existente. Um pacote já baixado poderá ser aplicado automaticamente no próximo início a frio; não é possível alterar esse comportamento nativo por OTA. O próximo APK gerado com o novo `app.config.ts` configura `NEVER` para deixar a verificação e aplicação sob controle da central, mantendo o canal e a política de runtime.
+
+## Revisão 2.0.2-rev4 — preparada para homologação
+
+- "Lançamentos nas minhas contas" apresenta separadamente os quatro consentimentos de vínculo: registrar gastos e ganhos avulsos, confirmar pagamentos e recebimentos obrigatórios. São os identificadores de permissões já aceitos pelo contrato Firebase; nenhum consentimento existente é modificado automaticamente. Cadastro de compromissos, edição, ajustes e estornos permanecem separados.
+- Um lançamento continua pertencendo ao contexto financeiro do titular da conta selecionada. Nos ciclos obrigatórios, compromisso, categoria e conta pertencem ao mesmo contexto; liquidar um compromisso próprio em conta de outro contexto exigiria uma operação multicontexto explícita, não uma flexibilização de Rules.
+- A opção de lembrar o usuário guarda apenas o e-mail no dispositivo após autenticação bem-sucedida; desmarcar a opção remove o e-mail salvo. Nenhuma senha é persistida por esse recurso.
+- O runtime EAS permanece 2.0.2. O número 4 em public/lumus-release.json identifica apenas a revisão de código.
+
+## Revisão 2.0.2-rev5 — preparada para homologação
+
+A central apresenta uma única janela modal nas telas de login e início, ou por ação explícita em Configurações. O download no Android apresenta a porcentagem fornecida pelo Expo Updates (0 a 100%); se já foi baixado pelo APK, apresenta 100%. Durante download/aplicação, os controles de fechar e repetir ficam indisponíveis. A Web mostra um indicador indeterminado durante a verificação e a recarga controlada pelo navegador, sem simular bytes transferidos. A atualização continua dependendo da escolha de aplicar e falhas preservam a versão em execução.
+
+O login oferece também “Lembrar minha senha”, independente do e-mail. O aplicativo armazena apenas a preferência de preenchimento, não a senha: a credencial é gerenciada pelo sistema Android/iOS ou navegador e depende da confirmação/funcionamento do gerenciador local. Para excluir uma senha que o gerenciador já salvou, utilize o próprio gerenciador. Não há novo módulo nativo nem mudança do runtime 2.0.2.
+
+## Revisão 2.0.2-rev6 — preparada para homologação
+
+As preferências de e-mail e senha ficam lado a lado no login, sem texto auxiliar visível. O comportamento de autenticação e do gerenciador de credenciais permanece o mesmo da rev5. A seção “Atualizações do aplicativo” agora ocupa um accordion próprio, imediatamente depois de “Tema do aplicativo” em Configurações, com consulta da versão instalada, verificação manual e reabertura do modal quando há atualização.

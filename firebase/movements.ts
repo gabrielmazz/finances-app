@@ -5,7 +5,7 @@ import { LOCAL_PROJECT_ID, OFFICIAL_PROJECT_ID, investmentWritesEnabled, usesCan
 import { measureRead } from './diagnostics';
 import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
-import { canUseLinkedPermission, ownBankScope, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
+import { canUseLinkedPermission, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
 import { investmentEvents, investmentRef, parseInvestmentPosition } from './investments';
 import { applyInvestmentCommand, type InvestmentCommand } from '../domain/investments';
 import { validCents } from '../domain/money';
@@ -196,17 +196,24 @@ export async function readMovement(client: AccountClient, scope: BankScope, id: 
 export type CreditCardInvoiceSummary = { amountInCents: number; purchaseCount: number };
 
 export async function readCreditCardOutstandingByAccount(client: AccountClient, workspace: BankScope): Promise<Record<string, CreditCardInvoiceSummary>> {
-  requireBankReadEnvironment(client, workspace);
   if (workspace.owners) {
-    const scopes = [ownBankScope(workspace), ...workspace.owners.map(owner => ownerBankScope(workspace, owner.id))];
+    // A linked workspace is a client-side composition (its ID contains ':'),
+    // not a Firestore context. Validate each real context and read it once.
+    if (client.auth.currentUser?.uid !== workspace.uid) throw Error('session/changed');
+    const owners = workspace.owners;
+    if (workspace.kind !== 'personal' || !owners.some(owner => owner.id === workspace.uid) ||
+        owners.some(owner => !validId(owner.id)) || new Set(owners.map(owner => owner.id)).size !== owners.length)
+      throw Error('banks/invalid-context');
+    const scopes = owners.map(owner => ownerBankScope(workspace, owner.id));
     const results = await Promise.all(scopes.map(scope => readCreditCardOutstandingByAccount(client, scope)));
     const totals: Record<string, CreditCardInvoiceSummary> = {};
     results.forEach((result, index) => Object.entries(result).forEach(([accountId, cents]) => {
-      const id = index === 0 ? accountId : scopedRecordId(scopes[index].id, accountId);
-      totals[id] = cents;
+      totals[scopedRecordId(scopes[index].id, accountId)] = cents;
     }));
+    if (client.auth.currentUser?.uid !== workspace.uid) throw Error('session/changed');
     return totals;
   }
+  requireBankReadEnvironment(client, workspace);
   const totals: Record<string, CreditCardInvoiceSummary> = {};
   let cursor: QueryDocumentSnapshot | null = null;
   for (;;) {

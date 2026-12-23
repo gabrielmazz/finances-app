@@ -84,3 +84,8 @@ git-revert.sh
 .claude/
 .codex/
 .impeccable/
+
+# Artefatos locais de assistentes (não versionar)
+/.agents/skills/
+/.claude/skills/
+/.impeccable/critique/

@@ -72,7 +72,7 @@ export function useMandatoryList(type: MovementType) {
         const target = resolveScopedRecord(scope!, template.id);
         return scopedRecordId(target.scope.id, template.lastMovementId ?? `${target.id}-${template.lastCycle}`);
       })() : null;
-      return { ...template, tagId, resolvedDueDate: due.date, holidayName: due.holiday?.name ?? null,
+      return { ...template, reminderEnabled: template.reminderEnabled === true, reminderSummary: template.reminderEnabled ? 'Ativado' : 'Desativado', tagId, resolvedDueDate: due.date, holidayName: due.holiday?.name ?? null,
         installmentStartDate: startDate, installmentEndDate: getMandatoryInstallmentEndDateFromTotal(startDate, template.installmentTotal),
         installmentLabel: remaining === null ? null : `${template.installmentsCompleted} de ${template.installmentTotal} parcelas`,
         remainingInstallments: remaining ?? undefined, isInstallmentComplete, remainingValueInCents: remaining ? mandatoryAmount(template, remaining) : 0,

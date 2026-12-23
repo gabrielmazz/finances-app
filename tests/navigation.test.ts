@@ -220,7 +220,7 @@ describe('navigation helpers', () => {
 	});
 });
 
-it('authorizes both investment routes in the emulator and keeps form writes gated in production', () => {
+it('authorizes both investment routes only for authenticated users in the verified production release and emulator', () => {
 	const previous = process.env.EXPO_PUBLIC_FIREBASE_MODE;
 	try {
 		loadNavigationModule();
@@ -238,7 +238,9 @@ it('authorizes both investment routes in the emulator and keeps form writes gate
 		}
 		process.env.EXPO_PUBLIC_FIREBASE_MODE = 'production';
 		expect(isAppRouteAllowed(portfolio, () => true, true)).toBe(true);
-		expect(isAppRouteAllowed(create, () => true, true)).toBe(false);
+		expect(isAppRouteAllowed(create, () => true, true)).toBe(true);
+		expect(isAppRouteAllowed(create, () => true, false)).toBe(false);
+		expect(isAppRouteAllowed(create, () => false, true)).toBe(false);
 	} finally {
 		if (previous === undefined) delete process.env.EXPO_PUBLIC_FIREBASE_MODE;
 		else process.env.EXPO_PUBLIC_FIREBASE_MODE = previous;

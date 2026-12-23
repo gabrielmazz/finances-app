@@ -194,7 +194,7 @@ service cloud.firestore {
       return data.keys().hasOnly(['type','name','valueInCents','categoryId','categorySource','description','dueDay','usesBusinessDays',
           'installmentTotal','installmentTotalValueInCents','installmentStartDate','installmentsCompleted','lastCycle',
           'lastMovementDate','lastMovementId','lastAmountCents','lastInstallments','lastCycleAmountCents','lastCycleInstallments',
-          'isActive','revision','updatedBy','updatedAt','historicalSourcePath','paymentMethod'])
+          'isActive','revision','updatedBy','updatedAt','historicalSourcePath','paymentMethod','reminderConfigVersion','reminderEnabled','reminderDaysBefore','reminderOnDueDate','reminderHour','reminderMinute'])
         && data.type in ['gain','expense'] && isValidName(data)
         && validAmount(data.valueInCents) && data.valueInCents > 0
         && data.description is string && data.description.size() <= 500
@@ -205,8 +205,17 @@ service cloud.firestore {
         && data.installmentsCompleted is int && data.installmentsCompleted >= 0
         && validMandatoryCycleMetadata(data)
         && (!data.keys().hasAny(['paymentMethod']) || (data.type == 'expense' && data.paymentMethod == 'credit'))
-        && validMandatoryInstallments(data)
+        && validMandatoryInstallments(data) && validMandatoryReminder(data)
         && data.updatedBy == request.auth.uid && data.updatedAt == request.time;
+    }
+    function validMandatoryReminder(data) {
+      let fields = ['reminderConfigVersion','reminderEnabled','reminderDaysBefore','reminderOnDueDate','reminderHour','reminderMinute'];
+      return !data.keys().hasAny(fields) || (data.keys().hasAll(fields)
+        && data.reminderConfigVersion == 1 && data.reminderEnabled is bool
+        && data.reminderDaysBefore is int && data.reminderDaysBefore >= 0 && data.reminderDaysBefore <= 3
+        && data.reminderOnDueDate is bool && (!data.reminderEnabled || data.reminderDaysBefore > 0 || data.reminderOnDueDate)
+        && data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23
+        && data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59);
     }
     function validMandatoryCycleMetadata(data) {
       return !data.keys().hasAny(['lastMovementId','lastCycleAmountCents','lastCycleInstallments'])
@@ -388,7 +397,7 @@ service cloud.firestore {
         && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive','revision','updatedBy','updatedAt']) && !request.resource.data.isActive
           || request.resource.data.isActive &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','valueInCents','categoryId','categorySource','description',
-              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','paymentMethod','revision','updatedBy','updatedAt'])
+              'dueDay','usesBusinessDays','installmentTotal','installmentTotalValueInCents','installmentStartDate','paymentMethod','revision','updatedBy','updatedAt','reminderConfigVersion','reminderEnabled','reminderDaysBefore','reminderOnDueDate','reminderHour','reminderMinute'])
             && (resource.data.installmentsCompleted == 0 || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['installmentTotal','installmentTotalValueInCents','installmentStartDate']))
             && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['categoryId','categorySource'])
               || mandatoryCategory(request.resource.data,key)));
@@ -952,12 +961,12 @@ service cloud.firestore {
       return name is string && name.size() > 0 && name.size() <= 100 ? name : 'Conta sem nome';
     }
     function validLinkedPermissions(permissions) {
-      return permissions is list && permissions.size() <= 19
+      return permissions is list && permissions.size() <= 21
         && permissions.toSet().size() == permissions.size()
         && permissions.toSet().hasOnly(['expense-create','expense-manage','gain-create','gain-manage',
           'expense-template-create','expense-template-manage','gain-template-create','gain-template-manage',
           'expense-cycle-confirm','expense-cycle-adjust','expense-cycle-reverse','gain-cycle-confirm','gain-cycle-adjust','gain-cycle-reverse',
-          'banks','categories','transfers','withdrawals','balance-adjustment'].toSet());
+          'banks','categories','transfers','withdrawals','balance-adjustment','expense-reminder','gain-reminder'].toSet());
     }
     function validRelationshipPair(data, first, second) {
       return data.keys().hasOnly(['schemaVersion', 'participants', 'senderId', 'senderName', 'status', 'revision', 'inviteId', 'createdAt', 'updatedAt', 'acceptedAt', 'lastActorId', 'lastOperationId', 'recipientName', 'acceptedBy', 'management', 'permissionsFromFirst', 'permissionsFromSecond'])

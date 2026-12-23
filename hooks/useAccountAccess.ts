@@ -12,6 +12,7 @@ type Options = {
 	email: string;
 	password: string;
 	setPassword(value: string): void;
+	onLoginSuccess(email: string): Promise<void>;
 	setEmailError(value: string | null): void;
 	setPasswordError(value: string | null): void;
 	focusField(field: 'name' | 'email' | 'password'): void;
@@ -40,9 +41,10 @@ export function useAccountAccess(options: Options) {
 		setFeedback(null);
 		setIsResetSent(false);
 	};
-	const submit = async () => {
+	const submit = async (credentials?: { email: string; password: string }) => {
 		if (pending.current || isResetSent) return;
-		const email = options.email.trim();
+		const email = (credentials?.email ?? options.email).trim();
+		const password = credentials?.password ?? options.password;
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
 			options.setEmailError('Informe um email válido.');
 			options.focusField('email');
@@ -56,7 +58,7 @@ export function useAccountAccess(options: Options) {
 				return;
 			}
 		}
-		if (mode !== 'reset' && (!options.password || (mode === 'register' && options.password.length < 8))) {
+		if (mode !== 'reset' && (!password || (mode === 'register' && password.length < 8))) {
 			options.setPasswordError(
 				mode === 'register' ? 'Use pelo menos 8 caracteres na senha.' : 'Informe sua senha.',
 			);
@@ -76,8 +78,11 @@ export function useAccountAccess(options: Options) {
 					message: 'Se houver uma conta com este email, você receberá um link para redefinir a senha.',
 				});
 			} else {
-				if (mode === 'register') await register(client, name, email, options.password);
-				else await login(client, email, options.password);
+				if (mode === 'register') await register(client, name, email, password);
+				else {
+					await login(client, email, password);
+					await options.onLoginSuccess(email);
+				}
 				options.setPassword('');
 				if (mode === 'register') await session.reload();
 			}

@@ -1,6 +1,5 @@
 import { useInlineCategory } from '@/hooks/useInlineCategory';
 import { showNotifierAlert } from '@/components/uiverse/feedback/notifier-alert';
-import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import { errorMessage } from '@/application/errors';
@@ -80,7 +79,8 @@ DEFAULT_MANDATORY_REMINDER_HOUR,
 DEFAULT_MANDATORY_REMINDER_MINUTE,
 DEFAULT_MANDATORY_REMINDER_TIME,
 formatMandatoryReminderTime,
-isMandatoryReminderTimeValid
+isMandatoryReminderTimeValid,
+parseMandatoryReminderTime,
 } from '@/utils/mandatoryReminderTime';
 import { Info } from 'lucide-react-native';
 import AddMandatoryGainListIllustration from '../../assets/UnDraw/addMandatoryGainsScreen.svg';
@@ -365,7 +365,7 @@ export default function AddMandatoryGainsScreen() {
 		normalizedInstallmentTotal < resolvedSettledInstallmentsCount;
 
 	const fieldsLockedRef = React.useRef(true);
-	const handleReminderToggle = () => showFeatureUnavailable();
+	const handleReminderToggle = (enabled: boolean) => setReminderEnabled(enabled);
 
 	const isReminderTimeValid = React.useMemo(() => isMandatoryReminderTimeValid(reminderTime), [reminderTime]);
 
@@ -600,7 +600,7 @@ setLastReceiptCycle(null);
 	}, [entry.ready, entry.record, editingGainTemplateId, resetForm]);
 
 	const handleSubmit = async () => {
-		if (submitLockRef.current || !entry.ready || !isTemplateReady || valueInCents === null || !selectedTagId) return;
+		if (submitLockRef.current || !entry.ready || !isTemplateReady || valueInCents === null || !selectedTagId || (reminderEnabled && !isReminderTimeValid)) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
 		const lock = {}, submittedScope = formScopeRef.current;
@@ -610,7 +610,11 @@ setLastReceiptCycle(null);
 				categoryId: category.categoryId, categorySource: category.categorySource, description,
 				installmentTotal: installmentsEnabled ? normalizedInstallmentTotal : null,
 				installmentTotalValueInCents: installmentsEnabled ? installmentTotalValueInCents : null,
-				installmentStartDate: installmentsEnabled && parsedInstallmentStartDate ? civilDay(parsedInstallmentStartDate) : null });
+				installmentStartDate: installmentsEnabled && parsedInstallmentStartDate ? civilDay(parsedInstallmentStartDate) : null,
+                reminderConfigVersion: MANDATORY_REMINDER_CONFIG_VERSION, reminderEnabled,
+                reminderDaysBefore, reminderOnDueDate: reminderDaysBefore === 0 || reminderOnDueDate,
+                reminderHour: parseMandatoryReminderTime(reminderTime)?.hour ?? DEFAULT_MANDATORY_REMINDER_HOUR,
+                reminderMinute: parseMandatoryReminderTime(reminderTime)?.minute ?? DEFAULT_MANDATORY_REMINDER_MINUTE });
 			if (mounted.current && formScopeRef.current === submittedScope) {
 				showNotifierAlert({ type: 'success', description: 'Ganho obrigatório salvo.', isDarkMode });
 				applyPostSubmit({ resetForm, isEditing: !!editingGainTemplateId });
@@ -844,7 +848,7 @@ setLastReceiptCycle(null);
 													<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Lembrete do recebimento</Text>
 														<FormInfoPopover
 															accessibilityLabel="Informações sobre o lembrete do recebimento"
-															content="O lembrete automático ainda não está disponível neste ambiente."
+															content="Configure o horário e a antecedência. O Android recebe o lembrete após ativar as notificações nas configurações do Lumus; o horário pode variar pelo sistema."
 															textClassName={bodyText}
 														/>
 													</HStack>
@@ -852,7 +856,7 @@ setLastReceiptCycle(null);
 												<Switch
 													value={reminderEnabled}
 													onValueChange={handleReminderToggle}
-													disabled
+													disabled={isFormBusy}
 													trackColor={switchTrackColor}
 													thumbColor={switchThumbColor}
 													ios_backgroundColor={switchIosBackgroundColor}

@@ -1,5 +1,4 @@
 import { useInlineCategory } from '@/hooks/useInlineCategory';
-import { showFeatureUnavailable } from '@/components/app/feature-unavailable';
 import MovementFormStatus from '@/components/uiverse/transactions/movement-form-status';
 import { useBankMovementsRequest } from '@/hooks/useBankMovementsRequest';
 import { errorMessage } from '@/application/errors';
@@ -344,7 +343,7 @@ export default function AddMandatoryGainsScreen() {
 		normalizedInstallmentTotal < resolvedSettledInstallmentsCount;
 	const isReminderTimeValid = React.useMemo(() => isMandatoryReminderTimeValid(reminderTime), [reminderTime]);
 
-	const handleReminderToggle = () => showFeatureUnavailable();
+	const handleReminderToggle = (enabled: boolean) => setReminderEnabled(enabled);
 
 	const hasGainName = gainName.trim().length > 0;
 	const hasGainValue = valueInCents !== null && Number.isSafeInteger(valueInCents) && valueInCents > 0;
@@ -510,7 +509,7 @@ setLastReceiptCycle(null);
 	}, [entry.ready, entry.record, editingGainTemplateId, resetForm]);
 
 	const handleSubmit = async () => {
-		if (submitLockRef.current || !entry.ready || !isTemplateReady || valueInCents === null || !selectedTagId) return;
+		if (submitLockRef.current || !entry.ready || !isTemplateReady || valueInCents === null || !selectedTagId || (reminderEnabled && !isReminderTimeValid)) return;
 		const category = movementCategorySelection(selectedTagId);
 		if (!category) return;
 		const lock = {}, submittedScope = formScopeRef.current;
@@ -520,7 +519,11 @@ setLastReceiptCycle(null);
 				categoryId: category.categoryId, categorySource: category.categorySource, description,
 				installmentTotal: installmentsEnabled ? normalizedInstallmentTotal : null,
 				installmentTotalValueInCents: installmentsEnabled ? installmentTotalValueInCents : null,
-				installmentStartDate: installmentsEnabled && parsedInstallmentStartDate ? civilDay(parsedInstallmentStartDate) : null });
+				installmentStartDate: installmentsEnabled && parsedInstallmentStartDate ? civilDay(parsedInstallmentStartDate) : null,
+                reminderConfigVersion: MANDATORY_REMINDER_CONFIG_VERSION, reminderEnabled,
+                reminderDaysBefore, reminderOnDueDate: reminderDaysBefore === 0 || reminderOnDueDate,
+                reminderHour: parseMandatoryReminderTime(reminderTime)?.hour ?? DEFAULT_MANDATORY_REMINDER_HOUR,
+                reminderMinute: parseMandatoryReminderTime(reminderTime)?.minute ?? DEFAULT_MANDATORY_REMINDER_MINUTE });
 			if (mounted.current && formScopeRef.current === submittedScope) {
 				showNotifierAlert({ type: 'success', description: 'Ganho obrigatório salvo.', isDarkMode });
 				applyPostSubmit({ resetForm, isEditing: !!editingGainTemplateId });
@@ -798,14 +801,14 @@ setLastReceiptCycle(null);
 																</Text>
 																<FormInfoPopover
 																	accessibilityLabel="Informações sobre o lembrete do recebimento"
-																	content="O lembrete automático ainda não está disponível neste ambiente."
+																	content="Configure o horário e a antecedência. O Android recebe o lembrete após ativar as notificações nas configurações do Lumus; o horário pode variar pelo sistema."
 																	textClassName={bodyText}
 																/>
 															</HStack>
 															<Switch
 																value={reminderEnabled}
 																onValueChange={handleReminderToggle}
-																disabled
+																disabled={isFormBusy}
 																trackColor={switchTrackColor}
 																thumbColor={switchThumbColor}
 																activeThumbColor={switchActiveThumbColor}

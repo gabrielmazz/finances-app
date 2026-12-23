@@ -39,11 +39,15 @@ export default function SelfAccountPermissions() {
 				title="Permissões da conta principal" classNames={{ title: cn(ui.body, 'font-bold'), content: ui.surfaceFill, header: ui.surfaceFill }}>
 				<div className="grid gap-4">
 					<p className={ui.helper}>Ative os recursos especiais que você quer usar na sua conta.</p>
-					<fieldset className="grid min-w-0 gap-1">
-						<legend className={cn(ui.body, 'font-bold')}>Permissões especiais</legend>
+					<fieldset aria-labelledby="self-permission-section-title" className={cn(ui.card, 'grid min-w-0 gap-1 p-3')}>
+						<div className="flex min-w-0 items-center gap-1">
+							<h3 id="self-permission-section-title" className={cn(ui.body, 'min-w-0 font-bold')}>Permissões especiais</h3>
+							<FormInfoPopover accessibilityLabel="Informações sobre permissões especiais"
+								content="Controle operações especiais na sua própria conta. Você pode ativar ou desativar cada recurso individualmente." textClassName={ui.body} />
+						</div>
 						{SELF_ACCOUNT_PERMISSION_OPTIONS.map(([key, label]) => <div key={key} className="inline-flex max-w-full items-center gap-1">
 							<Checkbox color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}
-								onChange={event => editor.toggle(key, event.currentTarget.checked)} className="w-fit max-w-full"
+								onChange={event => editor.toggle(key, event.currentTarget.checked)} className="w-fit min-w-0 max-w-full"
 								classNames={{ body: 'min-h-12 min-w-0 items-center', label: cn(ui.body, 'max-w-[280px] py-2'), input: ui.focusRing }} />
 							<FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
 								content={SELF_ACCOUNT_PERMISSION_HELP[key]} textClassName={ui.body} />

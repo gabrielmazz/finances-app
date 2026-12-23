@@ -1,56 +1,27 @@
 #!/usr/bin/env node
-
 const fs = require('fs');
 const path = require('path');
-
-const projectRoot = path.resolve(__dirname, '..');
-const version = process.argv[2];
-
-if (!version || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)) {
-  console.error('Uso: npm run version:set -- <major.minor.patch[-pre-release]>');
-  process.exit(1);
+const root = path.resolve(__dirname, '..');
+const requested = process.argv[2];
+const pattern = /^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/;
+const read = name => JSON.parse(fs.readFileSync(path.join(root,name),'utf8'));
+const write = (name,value) => fs.writeFileSync(path.join(root,name),JSON.stringify(value,null,2)+'\n');
+const die = message => { console.error(message); process.exit(1); };
+if (!requested || !pattern.test(requested)) die('Uso: npm run version:set -- 2.0.2-rev4 ou 2.0.3');
+const app=read('app.json'),pkg=read('package.json'),lock=read('package-lock.json'),release=read('public/lumus-release.json');
+if(lock.name!==pkg.name||lock.packages?.['']?.name!==pkg.name)die('package-lock.json não corresponde ao pacote do aplicativo.');
+if(release.version!==app.expo.version || app.expo.version!==pkg.version || lock.version!==pkg.version || lock.packages[''].version!==pkg.version)
+ die('Versões nativas inconsistentes; revise os arquivos antes de alterar.');
+const rev=/^(.*)-rev(\d+)$/.exec(requested);
+if(rev){
+ const [,version,n]=rev,revision=Number(n);
+ if(version!==app.expo.version||!Number.isSafeInteger(revision)||revision<=release.revision)die('Uma revisão OTA deve avançar a revisão da mesma versão nativa.');
+ write('public/lumus-release.json',{version,revision});
+ console.log('Revisão '+requested+' registrada. APK e runtime preservados.');
+}else{
+ if(requested===app.expo.version)die('A versão nativa já existe; use uma revisão -revN.');
+ app.expo.version=requested;pkg.version=requested;lock.version=requested;lock.packages[''].version=requested;
+ write('app.json',app);write('package.json',pkg);write('package-lock.json',lock);
+ write('public/lumus-release.json',{version:requested,revision:0});
+ console.log('Versão nativa '+requested+' registrada. Um novo binário compatível é necessário.');
 }
-
-const files = {
-  app: path.join(projectRoot, 'app.json'),
-  package: path.join(projectRoot, 'package.json'),
-  lock: path.join(projectRoot, 'package-lock.json'),
-  login: path.join(projectRoot, 'screens', 'mobile', 'LoginScreen.tsx'),
-  loginWeb: path.join(projectRoot, 'screens', 'web', 'LoginScreen.web.tsx'),
-};
-
-const original = new Map(Object.entries(files).map(([name, file]) => [name, fs.readFileSync(file, 'utf8')]));
-const appConfig = JSON.parse(original.get('app'));
-const packageConfig = JSON.parse(original.get('package'));
-const lockConfig = JSON.parse(original.get('lock'));
-
-if (lockConfig.name !== packageConfig.name || lockConfig.packages?.['']?.name !== packageConfig.name) {
-  console.error('package-lock.json não corresponde ao pacote do aplicativo.');
-  process.exit(1);
-}
-
-appConfig.expo.version = version;
-packageConfig.version = version;
-lockConfig.version = version;
-lockConfig.packages[''].version = version;
-
-const updated = new Map([
-  ['app', `${JSON.stringify(appConfig, null, 2)}\n`],
-  ['package', `${JSON.stringify(packageConfig, null, 2)}\n`],
-  ['lock', `${JSON.stringify(lockConfig, null, 2)}\n`],
-  ['login', original.get('login').replace(/(<Text[^>]*>Versão )[^<]+(<\/Text>)/, `$1${version}$2`)],
-  ['loginWeb', original.get('loginWeb').replace(/(<Text[^>]*>Versão )[^<]+(<\/Text>)/, `$1${version}$2`)],
-]);
-
-for (const [name, content] of updated) {
-  if (content === original.get(name)) {
-    console.error(`Não foi possível atualizar a versão em ${files[name]}.`);
-    process.exit(1);
-  }
-}
-
-for (const [name, content] of updated) {
-  fs.writeFileSync(files[name], content);
-}
-
-console.log(`Versão da aplicação atualizada para ${version}: app.json, package.json, package-lock.json e telas de login.`);
