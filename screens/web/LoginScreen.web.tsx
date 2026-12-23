@@ -1,6 +1,8 @@
 import { APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { useSession } from '@/hooks/useSession';
 import { useRememberedLoginEmail } from '@/hooks/useRememberedLoginEmail';
+import { usePasswordManagerPreference } from '@/hooks/usePasswordManagerPreference';
+import { credentialAutofillHints } from '@/utils/passwordManagerPreference';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { LUMUS_FORM_CLASS_NAMES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useAccountAccess,type AccountAccessMode } from '@/hooks/useAccountAccess';
@@ -38,7 +40,7 @@ import { VStack } from '@/components/ui/vstack';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import {
-clampPasswordInput,
+clampEmailInput,clampPasswordInput,
 } from '@/utils/loginSecurity';
 
 // Canal padronizado de alertas in-app conforme [[Notificações]]
@@ -63,6 +65,7 @@ export default function LoginScreen() {
 	const identityHeight = isSplitLayout ? Math.max(height, 680) : 360;
 
 	const { email, changeEmail, rememberEmail, changeRememberEmail, onLoginSuccess } = useRememberedLoginEmail();
+	const passwordManager = usePasswordManagerPreference();
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [emailError, setEmailError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ export default function LoginScreen() {
 		focusField: field => (field === 'name' ? nameInputRef : field === 'email' ? emailInputRef : passwordInputRef).current?.focus(),
 	});
 	const isBusy = access.isSubmitting;
+	const autofill = credentialAutofillHints(Platform.OS, access.mode, passwordManager.enabled);
 	const changeAccessMode = (mode: AccountAccessMode) => {
 		if (isBusy) return;
 		setShowPassword(false);
@@ -310,12 +314,18 @@ export default function LoginScreen() {
 										<form
 											noValidate
 											ref={authFormRef}
-											autoComplete="on"
+											autoComplete={access.mode !== 'login' || passwordManager.enabled ? 'on' : 'off'}
 											method="post"
 											className="w-full"
 											onSubmit={event => {
 												event.preventDefault();
-												void access.submit();
+												const form = event.currentTarget;
+												const actualEmail = form.querySelector<HTMLInputElement>('#auth-email')?.value;
+												const actualPassword = form.querySelector<HTMLInputElement>('#auth-password')?.value;
+												void access.submit({
+													email: actualEmail === undefined ? email : clampEmailInput(actualEmail),
+													password: actualPassword === undefined ? password : clampPasswordInput(actualPassword),
+												});
 											}}
 										>
 										{access.feedback ? (
@@ -365,7 +375,7 @@ export default function LoginScreen() {
 													keyboardType="email-address"
 													autoCapitalize="none"
 													autoCorrect={false}
-													autoComplete={access.mode === 'reset' ? 'email' : 'username'}
+													{...autofill.email}
 													returnKeyType={access.mode === 'reset' ? 'send' : 'next'}
 													value={email}
 													onChangeText={handleEmailChange}
@@ -399,7 +409,7 @@ export default function LoginScreen() {
 														onSubmitEditing={submitAccess}
 														autoCapitalize="none"
 														autoCorrect={false}
-														autoComplete={access.mode === 'register' ? 'new-password' : 'current-password'}
+														{...autofill.password}
 														returnKeyType="done"
 														secureTextEntry={!showPassword}
 														className={inputField}
@@ -429,10 +439,17 @@ export default function LoginScreen() {
 										) : null}
 
 										{access.mode === 'login' ? (
-											<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="mb-4 min-h-touch">
-												<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-												<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
-											</Checkbox>
+											<VStack className="mb-4 gap-1">
+												<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="min-h-touch">
+													<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+													<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
+												</Checkbox>
+												<Checkbox value="remember-login-password" aria-label="Lembrar minha senha" isChecked={passwordManager.enabled} onChange={passwordManager.changeEnabled} isDisabled={isBusy} className="min-h-touch">
+													<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+													<CheckboxLabel className={bodyText}>Lembrar minha senha</CheckboxLabel>
+												</Checkbox>
+												<Text className={cn(helperText, 'text-xs')}>O gerenciador do navegador pode salvar e preencher a senha. Para excluir uma senha salva, use o próprio gerenciador.</Text>
+											</VStack>
 										) : null}
 
 										<Button

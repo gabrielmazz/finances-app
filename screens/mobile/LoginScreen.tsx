@@ -1,6 +1,8 @@
 import { APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { useSession } from '@/hooks/useSession';
 import { useRememberedLoginEmail } from '@/hooks/useRememberedLoginEmail';
+import { usePasswordManagerPreference } from '@/hooks/usePasswordManagerPreference';
+import { credentialAutofillHints } from '@/utils/passwordManagerPreference';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { useAccountAccess,type AccountAccessMode } from '@/hooks/useAccountAccess';
 import { cn } from '@/lib/utils';
@@ -81,6 +83,7 @@ export default function LoginScreen() {
 	} = theme;
 
 	const { email, changeEmail, rememberEmail, changeRememberEmail, onLoginSuccess } = useRememberedLoginEmail();
+	const passwordManager = usePasswordManagerPreference();
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [emailError, setEmailError] = useState<string | null>(null);
@@ -96,6 +99,7 @@ export default function LoginScreen() {
 		focusField: field => (field === 'name' ? nameInputRef : field === 'email' ? emailInputRef : passwordInputRef).current?.focus(),
 	});
 	const isBusy = access.isSubmitting;
+	const autofill = credentialAutofillHints(Platform.OS, access.mode, passwordManager.enabled);
 	const changeAccessMode = (mode: AccountAccessMode) => {
 		if (isBusy) return;
 		setShowPassword(false);
@@ -309,7 +313,7 @@ export default function LoginScreen() {
 											keyboardType="email-address"
 											autoCapitalize="none"
 											autoCorrect={false}
-											autoComplete={access.mode === 'login' ? 'username' : 'email'}
+											{...autofill.email}
 											returnKeyType={access.mode === 'reset' ? 'send' : 'next'}
 											value={email}
 											onChangeText={handleEmailChange}
@@ -347,7 +351,7 @@ export default function LoginScreen() {
 												onSubmitEditing={submitAccess}
 												autoCapitalize="none"
 												autoCorrect={false}
-												autoComplete={access.mode === 'register' ? 'new-password' : 'current-password'}
+												{...autofill.password}
 												returnKeyType="done"
 												secureTextEntry={!showPassword}
 												className={inputField}
@@ -372,10 +376,17 @@ export default function LoginScreen() {
 								) : null}
 
 								{access.mode === 'login' ? (
-									<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="mb-4 min-h-touch">
-										<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-										<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
-									</Checkbox>
+									<VStack className="mb-4 gap-1">
+										<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="min-h-touch">
+											<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+											<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
+										</Checkbox>
+										<Checkbox value="remember-login-password" aria-label="Lembrar minha senha" isChecked={passwordManager.enabled} onChange={passwordManager.changeEnabled} isDisabled={isBusy} className="min-h-touch">
+											<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+											<CheckboxLabel className={bodyText}>Lembrar minha senha</CheckboxLabel>
+										</Checkbox>
+										<Text className={cn(helperText, 'text-xs')}>O gerenciador de senhas do aparelho pode salvar e preencher a senha. Para excluir uma senha salva, use o próprio gerenciador.</Text>
+									</VStack>
 								) : null}
 
 								<Button

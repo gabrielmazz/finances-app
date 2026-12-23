@@ -214,3 +214,9 @@ O APK 2.0.2 anterior inclui verificação nativa ON_LOAD: a primeira revisão co
 - Um lançamento continua pertencendo ao contexto financeiro do titular da conta selecionada. Nos ciclos obrigatórios, compromisso, categoria e conta pertencem ao mesmo contexto; liquidar um compromisso próprio em conta de outro contexto exigiria uma operação multicontexto explícita, não uma flexibilização de Rules.
 - A opção de lembrar o usuário guarda apenas o e-mail no dispositivo após autenticação bem-sucedida; desmarcar a opção remove o e-mail salvo. Nenhuma senha é persistida por esse recurso.
 - O runtime EAS permanece 2.0.2. O número 4 em public/lumus-release.json identifica apenas a revisão de código.
+
+## Revisão 2.0.2-rev5 — preparada para homologação
+
+A central apresenta uma única janela modal nas telas de login e início, ou por ação explícita em Configurações. O download no Android apresenta a porcentagem fornecida pelo Expo Updates (0 a 100%); se já foi baixado pelo APK, apresenta 100%. Durante download/aplicação, os controles de fechar e repetir ficam indisponíveis. A Web mostra um indicador indeterminado durante a verificação e a recarga controlada pelo navegador, sem simular bytes transferidos. A atualização continua dependendo da escolha de aplicar e falhas preservam a versão em execução.
+
+O login oferece também “Lembrar minha senha”, independente do e-mail. O aplicativo armazena apenas a preferência de preenchimento, não a senha: a credencial é gerenciada pelo sistema Android/iOS ou navegador e depende da confirmação/funcionamento do gerenciador local. Para excluir uma senha que o gerenciador já salvou, utilize o próprio gerenciador. Não há novo módulo nativo nem mudança do runtime 2.0.2.

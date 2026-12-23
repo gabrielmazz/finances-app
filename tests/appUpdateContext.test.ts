@@ -58,3 +58,24 @@ test('Web compares the same-origin revision and only reloads when applied',async
   await act(async()=>r.unmount());
  }finally{globalThis.fetch=oldFetch;(globalThis as any).window=oldWindow;}
 });
+test('reports real native download progress and prevents dismiss/apply during a pending operation',async()=>{
+ const r=createRoot();
+ try{
+  await act(async()=>r.render(tree()));
+  await act(async()=>latest.dismiss());expect(latest.dismissed).toBe(true);
+  await act(async()=>latest.present());expect(latest.dismissed).toBe(false);expect(latest.presentationRequested).toBe(true);
+  let finish!: (result: unknown)=>void;
+  download.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  let running!: Promise<void>;
+  await act(async()=>{running=latest.download();});
+  expect(latest.phase).toBe('downloading');
+  mockState={...mockState,isDownloading:true,downloadProgress:0.42};
+  await act(async()=>r.render(tree()));
+  expect(latest.progress).toBe(0.42);
+  await act(async()=>{latest.dismiss();await latest.apply();});
+  expect(latest.dismissed).toBe(false);expect(reload).not.toHaveBeenCalled();
+  mockState={...mockState,isDownloading:false,downloadProgress:undefined};
+  await act(async()=>{finish({isNew:true,isRollBackToEmbedded:false,manifest});await running; r.render(tree());});
+  expect(latest.phase).toBe('ready');expect(reload).not.toHaveBeenCalled();
+ }finally{await act(async()=>r.unmount());}
+});

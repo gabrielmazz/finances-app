@@ -1,4 +1,4 @@
-import AppUpdate from '@/components/app/app-update';
+import { AppUpdateModal } from '@/components/app/app-update';
 import { AppUpdateProvider } from '@/contexts/AppUpdateContext';
 import FeatureUnavailableNotice from '@/components/app/feature-unavailable';
 import { AppBootstrapScreen } from '@/components/app/startup-status';
@@ -59,9 +59,7 @@ const PresentationStack = ({ fontsPending, retry }: BootstrapProps) => {
                     <FeatureUnavailableNotice showWorkspace message={message} />
                 </SafeAreaView>
             )}
-			{(pathname === APP_ROUTE_PATHS.home || pathname === APP_ROUTE_PATHS.login) && (
-                <AppUpdate compact />
-            )}
+			<AppUpdateModal autoPrompt={pathname === APP_ROUTE_PATHS.home || pathname === APP_ROUTE_PATHS.login} />
 			<WebAppShell showWorkspace={showWorkspace}>
 				<Stack screenOptions={{ headerShown: false }} screenLayout={layoutScreen}>
 					<Stack.Screen name="index" />

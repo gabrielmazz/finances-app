@@ -1,46 +1,103 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
 import { HStack } from '@/components/ui/hstack';
 import { VStack } from '@/components/ui/vstack';
-import { DownloadIcon } from '@/components/ui/icon';
-import { LUMUS_CLASS_NAMES } from '@/design-system/tokens';
+import { DownloadIcon, Icon } from '@/components/ui/icon';
+import { Modal, ModalBackdrop, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/modal';
+import { Heading } from '@/components/ui/heading';
+import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
 import { Text } from '@/components/ui/text';
 import { useAppUpdate } from '@/contexts/AppUpdateContext';
 import { releaseLabel } from '@/domain/appRelease';
+import { AppUpdateProgress } from './app-update-progress';
 
-export default function AppUpdate({ compact = false }: { compact?: boolean }) {
-  const update=useAppUpdate();
-  const visible=!!update.candidate;
-  const busy=['checking','downloading','applying'].includes(update.phase);
-  if(compact&&(!update.supported||!visible||update.dismissed))return null;
-  const ready=update.phase==='ready'||Platform.OS==='web'&&visible;
-  const next=update.candidate?.release ? releaseLabel(update.candidate.release) : update.candidate?.rollback ? 'Versão de recuperação' : 'Nova atualização';
-  const message=!update.supported?'Atualizações automáticas indisponíveis neste ambiente.':update.phase==='checking'?'Verificando atualizações…':
-    update.phase==='downloading'?`Baixando atualização${typeof update.progress==='number'?' · '+Math.round(update.progress*100)+'%':''}…`:
-    update.phase==='applying'?'Aplicando atualização…':visible?ready?'Atualização pronta. Salve o que estiver editando antes de aplicar.':'Uma nova revisão está disponível para baixar.':
-    update.phase==='current'?'Você está usando a versão mais recente.':'Verifique se existe uma revisão mais recente.';
-  const content = (
-    <Box className={compact?`border-b ${LUMUS_CLASS_NAMES.divider} ${LUMUS_CLASS_NAMES.surfaceFill} px-4 py-3`:`${LUMUS_CLASS_NAMES.cardBordered} px-4 py-4`} testID={compact?'app-update-banner':'app-update-settings'}>
+type Update = ReturnType<typeof useAppUpdate>;
+function candidateLabel(update: Update) {
+  return update.candidate?.release ? releaseLabel(update.candidate.release) : update.candidate?.rollback ? 'Versão de recuperação' : 'Nova atualização';
+}
+function isBusy(update: Update) {
+  return ['checking','downloading','applying'].includes(update.phase);
+}
+
+/** Settings retains an unobtrusive entry point; the one central modal owns the operation UI. */
+export default function AppUpdate() {
+  const update = useAppUpdate();
+  const busy = isBusy(update);
+  return (
+    <Box className={`${ui.cardBordered} px-4 py-4`} testID="app-update-settings">
       <VStack className="gap-3">
         <VStack className="gap-1">
-          <Text className={`text-base font-semibold ${LUMUS_CLASS_NAMES.heading}`}>{visible?'Atualização disponível':'Atualizações do aplicativo'}</Text>
-          <Text className={`text-xs ${LUMUS_CLASS_NAMES.helper}`}>Versão instalada: {update.currentVersion}{visible?' · '+next:''}</Text>
-          <Text className={`text-sm leading-5 ${LUMUS_CLASS_NAMES.body}`} accessibilityLiveRegion="polite">{message}</Text>
-          {update.error?<Text className={`text-xs ${LUMUS_CLASS_NAMES.errorText}`} accessibilityLiveRegion="polite">{update.error}</Text>:null}
+          <Text className={`text-base font-semibold ${ui.heading}`}>Atualizações do aplicativo</Text>
+          <Text className={`text-xs ${ui.helper}`}>Versão instalada: {update.currentVersion}</Text>
+          <Text className={`text-sm leading-5 ${ui.body}`} accessibilityLiveRegion="polite">
+            {!update.supported?'Atualizações automáticas indisponíveis neste ambiente.':busy?'Verificando ou preparando atualização…':update.candidate?`Disponível: ${candidateLabel(update)}`:update.phase==='current'?'Você está usando a versão mais recente.':'Verifique se existe uma revisão mais recente.'}
+          </Text>
+          {update.error?<Text className={`text-xs ${ui.errorText}`}>{update.error}</Text>:null}
         </VStack>
-        <HStack className="flex-wrap items-center gap-2">
-          {update.supported&&visible?<Button className={LUMUS_CLASS_NAMES.primaryButton} size="sm" isDisabled={busy} onPress={()=>void (ready?update.apply():update.download())}>
-            {!busy&&!ready?<ButtonIcon as={DownloadIcon} size="sm" />:null}
-            <ButtonText className={LUMUS_CLASS_NAMES.primaryButtonText}>{busy?'Aguarde…':ready?'Aplicar atualização':'Baixar atualização'}</ButtonText>
+        {update.supported ? <HStack className="flex-wrap items-center gap-2">
+          {update.candidate?<Button className={ui.primaryButton} size="sm" isDisabled={busy} onPress={update.present}>
+            <ButtonIcon as={DownloadIcon} size="sm" /><ButtonText className={ui.primaryButtonText}>Ver atualização</ButtonText>
           </Button>:null}
-          {update.supported&&!compact?<Button variant="outline" size="sm" isDisabled={busy||update.phase==='ready'} onPress={()=>void update.check()}><ButtonText>Verificar atualizações</ButtonText></Button>:null}
-          {compact&&visible?<Button variant="link" size="sm" isDisabled={update.phase==='applying'} onPress={update.dismiss}><ButtonText>Mais tarde</ButtonText></Button>:null}
-        </HStack>
+          <Button variant="outline" size="sm" isDisabled={busy||update.phase==='ready'} onPress={()=>void update.check()}><ButtonText>Verificar atualizações</ButtonText></Button>
+        </HStack>:null}
       </VStack>
     </Box>
   );
-  return compact ? <SafeAreaView edges={['top']} className="bg-background-0">{content}</SafeAreaView> : content;
+}
+
+/** Mounted once at the app root; active download/apply cannot be dismissed or restarted twice. */
+export function AppUpdateModal({ autoPrompt }: { autoPrompt: boolean }) {
+  const update=useAppUpdate();
+  const web=Platform.OS==='web';
+  const busy=isBusy(update);
+  const ready=update.phase==='ready';
+  const applying=update.phase==='applying';
+  const downloading=update.phase==='downloading';
+  const visible=update.supported&&!!update.candidate&&(!update.dismissed||downloading||applying)
+    &&(autoPrompt||update.presentationRequested||downloading||applying);
+  const next=candidateLabel(update);
+  if(!visible)return null;
+  const close=()=>{if(!busy)update.dismiss()};
+  const message=applying?'Preparando a reinicialização. Aguarde um instante.':downloading?'Baixando os arquivos da atualização.':ready?'Download concluído. Salve o que estiver editando antes de aplicar.':web?'Salve o que estiver editando antes de atualizar a página.':'Baixe a nova revisão para depois aplicá-la.';
+  const value=web?undefined:ready||applying?1:downloading?update.progress??0:0;
+  const label=web?'Verificando a nova versão':applying?'Download concluído':ready?'Download concluído':'Download da atualização';
+  return (
+    <Modal isOpen onClose={close} size="md" closeOnOverlayClick={!busy} isKeyboardDismissable={!busy}>
+      <ModalBackdrop />
+      <ModalContent className={ui.modal} testID="app-update-modal">
+        <ModalHeader>
+          <HStack className="min-w-0 flex-1 items-center gap-3">
+            <Box className="h-12 w-12 items-center justify-center rounded-control bg-lumus-accent">
+              <Icon as={DownloadIcon} className="text-white" size="lg" />
+            </Box>
+            <VStack className="min-w-0 flex-1 gap-1">
+              <Heading size="md" className={ui.heading}>Atualização disponível</Heading>
+              <Text className={`text-xs ${ui.helper}`}>Lumus Finanças</Text>
+            </VStack>
+          </HStack>
+        </ModalHeader>
+        <ModalBody>
+          <VStack className="gap-4">
+            <Box className={`${ui.cardTinted} p-3`}>
+              <VStack className="gap-2">
+                <HStack className="flex-wrap items-center justify-between gap-2"><Text className={ui.helper}>Versão instalada</Text><Text className={`font-semibold ${ui.body}`}>{update.currentVersion}</Text></HStack>
+                <HStack className="flex-wrap items-center justify-between gap-2"><Text className={ui.helper}>Nova versão</Text><Text className={`font-bold ${ui.heading}`}>{next}</Text></HStack>
+              </VStack>
+            </Box>
+            <Text className={`text-sm leading-5 ${ui.body}`} accessibilityLiveRegion="polite">{message}</Text>
+            {(!web||applying)?<AppUpdateProgress label={label} value={value}/>:null}
+            {update.error?<Text className={`text-xs ${ui.errorText}`} accessibilityLiveRegion="polite">{update.error}</Text>:null}
+          </VStack>
+        </ModalBody>
+        <ModalFooter className="flex-col items-stretch">
+          <Button className={`w-full ${ui.primaryButton}`} isDisabled={busy} onPress={()=>void (ready||web?update.apply():update.download())}>
+            <ButtonText className={ui.primaryButtonText}>{busy?'Aguarde…':ready||web?'Aplicar atualização':'Baixar atualização'}</ButtonText>
+          </Button>
+          <Button className="w-full" variant="link" action="secondary" isDisabled={busy} onPress={close}><ButtonText>Mais tarde</ButtonText></Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
 }

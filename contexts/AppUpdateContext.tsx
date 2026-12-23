@@ -8,8 +8,8 @@ type Candidate = { key: string; release: AppRelease | null; rollback?: boolean }
 type Phase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'applying' | 'current' | 'error';
 type UpdateContextValue = {
   currentVersion: string; candidate: Candidate | null; phase: Phase; supported: boolean;
-  progress?: number; error: string | null; dismissed: boolean;
-  check: () => Promise<void>; download: () => Promise<void>; apply: () => Promise<void>; dismiss: () => void;
+  progress?: number; error: string | null; dismissed: boolean; presentationRequested: boolean;
+  check: () => Promise<void>; download: () => Promise<void>; apply: () => Promise<void>; dismiss: () => void; present: () => void;
 };
 const Context = React.createContext<UpdateContextValue | null>(null);
 const CHECK_INTERVAL = 15 * 60 * 1000;
@@ -45,6 +45,7 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
   const [downloaded, setDownloaded] = React.useState<Candidate | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
+  const [presentationRequested, setPresentationRequested] = React.useState(false);
   const lock = React.useRef(false), lastCheck = React.useRef(0), alive = React.useRef(true);
   React.useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
   const pending = !web && native.isUpdatePending ? sdkCandidate(native.downloadedUpdate) ?? candidate ?? nativeCandidate(null) : null;
@@ -66,11 +67,13 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
         if (!alive.current) return;
         const next=isNewerRelease(CURRENT_APP_RELEASE,release)?{key:releaseLabel(release),release}:null;
         setCandidate(next);setPhase(next?'available':'current');
+        if(manual)setPresentationRequested(!!next);
       } else {
         const result=await Updates.checkForUpdateAsync();
         if (!alive.current) return;
         const next=result.isAvailable||result.isRollBackToEmbedded ? nativeCandidate(result.manifest,result.isRollBackToEmbedded):null;
         setCandidate(next);setPhase(next?'available':'current');
+        if(manual)setPresentationRequested(!!next);
       }
       if(manual)setDismissedKey(null);
     } catch {
@@ -110,7 +113,7 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
         // Revalidate before reload so a withdrawn/stale release isn't applied.
         const release=await webRelease();
         if(!isNewerRelease(CURRENT_APP_RELEASE,release)){
-          setCandidate(null);setPhase('current');lock.current=false;return;
+          setCandidate(null);setPhase('current');setPresentationRequested(false);lock.current=false;return;
         }
         window.location.reload();
       }else{
@@ -120,8 +123,10 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
     }catch{if(alive.current){setError('Não foi possível aplicar a atualização. Tente novamente.');setPhase('error');}lock.current=false;}
   },[web,supported,busy,offered,ready]);
   return <Context.Provider value={{currentVersion:APP_RELEASE_LABEL,candidate:offered,phase:effectivePhase,supported,
-    progress:native.downloadProgress,error,dismissed:!!offered&&dismissedKey===offered.key,
-    check:()=>check(true),download,apply,dismiss:()=>setDismissedKey(offered?.key??null)}}>{children}</Context.Provider>;
+    progress:web?undefined:native.downloadProgress,error,dismissed:!!offered&&dismissedKey===offered.key,presentationRequested,
+    check:()=>check(true),download,apply,
+    present:()=>{setDismissedKey(null);setPresentationRequested(true)},
+    dismiss:()=>{if(lock.current||effectivePhase==='downloading'||effectivePhase==='applying')return;setDismissedKey(offered?.key??null);setPresentationRequested(false)}}}>{children}</Context.Provider>;
 }
 
 export function useAppUpdate() {
