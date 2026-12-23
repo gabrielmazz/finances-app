@@ -220,3 +220,7 @@ O APK 2.0.2 anterior inclui verificação nativa ON_LOAD: a primeira revisão co
 A central apresenta uma única janela modal nas telas de login e início, ou por ação explícita em Configurações. O download no Android apresenta a porcentagem fornecida pelo Expo Updates (0 a 100%); se já foi baixado pelo APK, apresenta 100%. Durante download/aplicação, os controles de fechar e repetir ficam indisponíveis. A Web mostra um indicador indeterminado durante a verificação e a recarga controlada pelo navegador, sem simular bytes transferidos. A atualização continua dependendo da escolha de aplicar e falhas preservam a versão em execução.
 
 O login oferece também “Lembrar minha senha”, independente do e-mail. O aplicativo armazena apenas a preferência de preenchimento, não a senha: a credencial é gerenciada pelo sistema Android/iOS ou navegador e depende da confirmação/funcionamento do gerenciador local. Para excluir uma senha que o gerenciador já salvou, utilize o próprio gerenciador. Não há novo módulo nativo nem mudança do runtime 2.0.2.
+
+## Revisão 2.0.2-rev6 — preparada para homologação
+
+As preferências de e-mail e senha ficam lado a lado no login, sem texto auxiliar visível. O comportamento de autenticação e do gerenciador de credenciais permanece o mesmo da rev5. A seção “Atualizações do aplicativo” agora ocupa um accordion próprio, imediatamente depois de “Tema do aplicativo” em Configurações, com consulta da versão instalada, verificação manual e reabertura do modal quando há atualização.

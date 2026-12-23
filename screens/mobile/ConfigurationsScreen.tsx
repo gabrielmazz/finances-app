@@ -123,6 +123,7 @@ type AccordionItem = {
 	showTagsTable?: boolean;
 	showValueVisibilitySwitch?: boolean;
 	showThemeSwitch?: boolean;
+	showAppUpdate?: boolean;
 	showActionShortcut?: boolean;
 };
 
@@ -193,6 +194,14 @@ const accordionItems: AccordionItem[] = [
 		cardTitle: 'Aparência do aplicativo',
 		Illustration: ConfigurationIllustration,
 		showThemeSwitch: true,
+	},
+	{
+		id: 'app-updates',
+		group: 'advanced',
+		title: 'Atualizações do aplicativo',
+		content: 'Verifique se existe uma nova revisão e aplique a atualização quando estiver disponível.',
+		Illustration: ConfigurationIllustration,
+		showAppUpdate: true,
 	},
 ];
 
@@ -1309,7 +1318,6 @@ export default function ConfigurationsScreen() {
 						) : (
 
 							<VStack className={`mt-4 gap-4 ${webDashboardClassNames.webContentFrame} ${webDashboardClassNames.webContentPadding}`}>
-								<AppUpdate />
 
 								{visibleAccordionItems.some(item => item.group === 'relations') ? (
 									<Heading className="text-lg uppercase tracking-widest" size="lg">
@@ -1356,6 +1364,7 @@ export default function ConfigurationsScreen() {
 												</AccordionHeader>
 
 												<AccordionContent className="px-0">
+											{item.showAppUpdate && openConfigurationSection === item.id ? <AppUpdate /> : null}
 
 													{item.showBanksTable ? (
 														<VStack className="gap-3">

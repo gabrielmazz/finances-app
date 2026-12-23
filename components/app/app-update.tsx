@@ -29,8 +29,7 @@ export default function AppUpdate() {
     <Box className={`${ui.cardBordered} px-4 py-4`} testID="app-update-settings">
       <VStack className="gap-3">
         <VStack className="gap-1">
-          <Text className={`text-base font-semibold ${ui.heading}`}>Atualizações do aplicativo</Text>
-          <Text className={`text-xs ${ui.helper}`}>Versão instalada: {update.currentVersion}</Text>
+          <Text className={`text-base font-semibold ${ui.heading}`}>Versão instalada: {update.currentVersion}</Text>
           <Text className={`text-sm leading-5 ${ui.body}`} accessibilityLiveRegion="polite">
             {!update.supported?'Atualizações automáticas indisponíveis neste ambiente.':busy?'Verificando ou preparando atualização…':update.candidate?`Disponível: ${candidateLabel(update)}`:update.phase==='current'?'Você está usando a versão mais recente.':'Verifique se existe uma revisão mais recente.'}
           </Text>

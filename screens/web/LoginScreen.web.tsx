@@ -37,6 +37,7 @@ import { AlertCircleIcon,CheckIcon,EyeIcon,EyeOffIcon } from '@/components/ui/ic
 import { Input,InputField,InputIcon,InputSlot } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
+import { HStack } from '@/components/ui/hstack';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import {
@@ -439,17 +440,16 @@ export default function LoginScreen() {
 										) : null}
 
 										{access.mode === 'login' ? (
-											<VStack className="mb-4 gap-1">
-												<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="min-h-touch">
-													<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-													<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
+											<HStack className="mb-4 w-full items-center gap-2" testID="login-remember-options">
+												<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="min-h-touch min-w-0 flex-1">
+													<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+													<CheckboxLabel className={cn(bodyText, 'shrink text-xs')}>Lembrar meu email</CheckboxLabel>
 												</Checkbox>
-												<Checkbox value="remember-login-password" aria-label="Lembrar minha senha" isChecked={passwordManager.enabled} onChange={passwordManager.changeEnabled} isDisabled={isBusy} className="min-h-touch">
-													<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-													<CheckboxLabel className={bodyText}>Lembrar minha senha</CheckboxLabel>
+												<Checkbox value="remember-login-password" aria-label="Lembrar minha senha" isChecked={passwordManager.enabled} onChange={passwordManager.changeEnabled} isDisabled={isBusy} className="min-h-touch min-w-0 flex-1">
+													<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+													<CheckboxLabel className={cn(bodyText, 'shrink text-xs')}>Lembrar minha senha</CheckboxLabel>
 												</Checkbox>
-												<Text className={cn(helperText, 'text-xs')}>O gerenciador do navegador pode salvar e preencher a senha. Para excluir uma senha salva, use o próprio gerenciador.</Text>
-											</VStack>
+											</HStack>
 										) : null}
 
 										<Button
