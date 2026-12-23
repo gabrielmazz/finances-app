@@ -32,8 +32,9 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
             <Text className={ui.helper}>Escolha o que esta pessoa pode fazer nas suas contas.</Text>
             <DrawerBody className="my-0 flex-1 shrink">
               {LINKED_PERMISSION_GROUPS.map(group => (
-                <View key={group.title} className="mb-4">
+                <View key={group.title} className={cn(ui.card, 'mb-3 p-3')}>
                   <Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>{group.title}</Text>
+                  <Text className={cn(ui.helper, 'mb-2')}>{group.description}</Text>
                   {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
                     <View key={key} className="min-w-0 flex-row items-center gap-1">
                       <Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}

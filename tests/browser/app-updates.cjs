@@ -2,8 +2,12 @@
 const {chromium}=require('playwright');
 const {createWebServer}=require('../../script/serve_web.cjs');
 const assert=require('node:assert/strict');
+const path=require('node:path');
+const currentRelease=require('../../public/lumus-release.json');
+const nextRelease={...currentRelease,revision:currentRelease.revision+1};
+const label=r=>r.revision?`${r.version}-rev${r.revision}`:r.version;
 (async()=>{
- const server=createWebServer('dist/rev3-local');
+ const server=createWebServer(process.env.LUMUS_WEB_EXPORT || path.resolve('dist/mvp-'+currentRelease.version+'/web'));
  await new Promise(resolve=>server.listen(4173,'127.0.0.1',resolve));
  const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
  let page;
@@ -15,7 +19,7 @@ const assert=require('node:assert/strict');
    if(u.hostname!=='127.0.0.1')return route.abort();
    if(u.pathname==='/lumus-release.json'){
     manifestRequests++;
-    return route.fulfill({json:{version:'2.0.2',revision:newRelease?4:3}});
+    return route.fulfill({json:newRelease?nextRelease:currentRelease});
    }
    if (route.request().isNavigationRequest() && u.pathname==='/web')documents++;
    return route.continue();
@@ -24,8 +28,8 @@ const assert=require('node:assert/strict');
   await page.goto('http://127.0.0.1:4173/web');
   const banner=page.locator('[data-testid="app-update-banner"], [testid="app-update-banner"]');
   await banner.getByText('Atualização disponível',{exact:true}).waitFor();
-  assert.ok((await banner.innerText()).includes('2.0.2-rev3'));
-  assert.ok((await banner.innerText()).includes('2.0.2-rev4'));
+  assert.ok((await banner.innerText()).includes(label(currentRelease)));
+  assert.ok((await banner.innerText()).includes(label(nextRelease)));
   if(process.env.LUMUS_UPDATE_SCREENSHOT)await page.screenshot({path:process.env.LUMUS_UPDATE_SCREENSHOT});
   assert.ok(manifestRequests>=1);assert.equal(documents,1);
   newRelease=false;
@@ -39,6 +43,6 @@ const assert=require('node:assert/strict');
   const before=documents;
   await Promise.all([page.waitForEvent('load'),banner.getByRole('button',{name:'Aplicar atualização',exact:true}).click()]);
   assert.ok(documents>before);
-  console.log('PASS: Web shows revision 3 -> 4; reload occurs only on user apply and withdrawn release is not applied.');
+  console.log('PASS: Web shows '+label(currentRelease)+' -> '+label(nextRelease)+'; reload occurs only on user apply and withdrawn release is not applied.');
  }catch(e){if(page){console.error((await page.locator('body').innerText()).slice(0,2500));if(process.env.LUMUS_UPDATE_SCREENSHOT)await page.screenshot({path:process.env.LUMUS_UPDATE_SCREENSHOT});}throw e;}finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -1,5 +1,6 @@
 import { APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { useSession } from '@/hooks/useSession';
+import { useRememberedLoginEmail } from '@/hooks/useRememberedLoginEmail';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { LUMUS_FORM_CLASS_NAMES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useAccountAccess,type AccountAccessMode } from '@/hooks/useAccountAccess';
@@ -20,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Grainient from '../../components/web/visuals/Grainient';
 import StrokeText from '../../components/web/visuals/StrokeText';
 
+import { Checkbox,CheckboxIcon,CheckboxIndicator,CheckboxLabel } from '@/components/ui/checkbox';
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import {
 FormControl,
@@ -29,14 +31,13 @@ FormControlErrorText,
 FormControlHelper,
 FormControlHelperText,
 } from '@/components/ui/form-control';
-import { AlertCircleIcon,EyeIcon,EyeOffIcon } from '@/components/ui/icon';
+import { AlertCircleIcon,CheckIcon,EyeIcon,EyeOffIcon } from '@/components/ui/icon';
 import { Input,InputField,InputIcon,InputSlot } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import {
-clampEmailInput,
 clampPasswordInput,
 } from '@/utils/loginSecurity';
 
@@ -61,7 +62,7 @@ export default function LoginScreen() {
 	const isSplitLayout = width >= 768;
 	const identityHeight = isSplitLayout ? Math.max(height, 680) : 360;
 
-	const [email, setEmail] = useState('');
+	const { email, changeEmail, rememberEmail, changeRememberEmail, onLoginSuccess } = useRememberedLoginEmail();
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [emailError, setEmailError] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export default function LoginScreen() {
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const authFormRef = useRef<HTMLFormElement>(null);
 	const access = useAccountAccess({
-		email, password, setPassword, setEmailError, setPasswordError,
+		email, password, setPassword, setEmailError, setPasswordError, onLoginSuccess,
 		focusField: field => (field === 'name' ? nameInputRef : field === 'email' ? emailInputRef : passwordInputRef).current?.focus(),
 	});
 	const isBusy = access.isSubmitting;
@@ -130,9 +131,9 @@ export default function LoginScreen() {
 
 
 	const handleEmailChange = useCallback((value: string) => {
-		setEmail(clampEmailInput(value));
+		changeEmail(value);
 		setEmailError(null);
-	}, []);
+	}, [changeEmail]);
 
 	const handlePasswordChange = useCallback((value: string) => {
 		setPassword(clampPasswordInput(value));
@@ -425,6 +426,13 @@ export default function LoginScreen() {
 													</FormControlHelper>
 												) : null}
 											</FormControl>
+										) : null}
+
+										{access.mode === 'login' ? (
+											<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="mb-4 min-h-touch">
+												<CheckboxIndicator><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+												<CheckboxLabel className={bodyText}>Lembrar meu email</CheckboxLabel>
+											</Checkbox>
 										) : null}
 
 										<Button

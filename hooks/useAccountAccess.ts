@@ -12,6 +12,7 @@ type Options = {
 	email: string;
 	password: string;
 	setPassword(value: string): void;
+	onLoginSuccess(email: string): Promise<void>;
 	setEmailError(value: string | null): void;
 	setPasswordError(value: string | null): void;
 	focusField(field: 'name' | 'email' | 'password'): void;
@@ -77,7 +78,10 @@ export function useAccountAccess(options: Options) {
 				});
 			} else {
 				if (mode === 'register') await register(client, name, email, options.password);
-				else await login(client, email, options.password);
+				else {
+					await login(client, email, options.password);
+					await options.onLoginSuccess(email);
+				}
 				options.setPassword('');
 				if (mode === 'register') await session.reload();
 			}

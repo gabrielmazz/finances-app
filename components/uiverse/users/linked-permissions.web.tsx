@@ -26,10 +26,11 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
           <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void editor.save(); }}>
             <p className={ui.helper}>Escolha o que esta pessoa pode fazer nas suas contas.</p>
             {LINKED_PERMISSION_GROUPS.map(group => (
-              <fieldset key={group.title} className="min-w-0">
-                <legend className={cn(ui.body, 'font-bold')}>{group.title}</legend>
+              <fieldset key={group.title} className={cn(ui.card, 'min-w-0 px-3 pb-2')}>
+                <legend className={cn(ui.body, 'px-1 font-bold')}>{group.title}</legend>
+                <p className={cn(ui.helper, 'mb-2')}>{group.description}</p>
                 {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
-                  <div key={key} className="inline-flex max-w-full items-center gap-1">
+                  <div key={key} className="flex max-w-full items-center gap-1">
                     <Checkbox color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}
                       onChange={event => editor.toggle(key, event.currentTarget.checked)}
                       className="w-fit max-w-full"
