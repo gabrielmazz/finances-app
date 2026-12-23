@@ -1,4 +1,5 @@
 import React from 'react';
+import ApkBridgeDownload from './apk-bridge-download';
 import { Platform } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
@@ -52,18 +53,21 @@ export function AppUpdateModal({ autoPrompt }: { autoPrompt: boolean }) {
   const web=Platform.OS==='web';
   const busy=isBusy(update);
   const ready=update.phase==='ready';
+  const apk=update.candidate?.android;
   const applying=update.phase==='applying';
   const downloading=update.phase==='downloading';
   const visible=update.supported&&!!update.candidate&&(!update.dismissed||downloading||applying)
     &&(autoPrompt||update.presentationRequested||downloading||applying);
   const next=candidateLabel(update);
-  if(!visible)return null;
+  
   const close=()=>{if(!busy)update.dismiss()};
-  const message=applying?'Preparando a reinicialização. Aguarde um instante.':downloading?'Baixando os arquivos da atualização.':ready?'Download concluído. Salve o que estiver editando antes de aplicar.':web?'Salve o que estiver editando antes de atualizar a página.':'Baixe a nova revisão para depois aplicá-la.';
+  const message=apk?(update.bridgeUrl?'Download solicitado. Acompanhe o progresso nas notificações do Android. Quando concluir, toque no arquivo para instalar por cima do Lumus.':'Esta versão exige uma atualização completa. O APK será baixado pelo Android sem abrir o GitHub.'):applying?'Preparando a reinicialização. Aguarde um instante.':downloading?'Baixando os arquivos da atualização.':ready?'Download concluído. Salve o que estiver editando antes de aplicar.':web?'Salve o que estiver editando antes de atualizar a página.':'Baixe a nova revisão para depois aplicá-la.';
   const value=web?undefined:ready||applying?1:downloading?update.progress??0:0;
   const label=web?'Verificando a nova versão':applying?'Download concluído':ready?'Download concluído':'Download da atualização';
   return (
-    <Modal isOpen onClose={close} size="md" closeOnOverlayClick={!busy} isKeyboardDismissable={!busy}>
+    <>
+    {update.bridgeUrl?<ApkBridgeDownload url={update.bridgeUrl}/>:null}
+    {visible?<Modal isOpen onClose={close} size="md" closeOnOverlayClick={!busy} isKeyboardDismissable={!busy}>
       <ModalBackdrop />
       <ModalContent className={ui.modal} testID="app-update-modal">
         <ModalHeader>
@@ -86,17 +90,18 @@ export function AppUpdateModal({ autoPrompt }: { autoPrompt: boolean }) {
               </VStack>
             </Box>
             <Text className={`text-sm leading-5 ${ui.body}`} accessibilityLiveRegion="polite">{message}</Text>
-            {(!web||applying)?<AppUpdateProgress label={label} value={value}/>:null}
+            {(!apk&&(!web||applying))?<AppUpdateProgress label={label} value={value}/>:null}
             {update.error?<Text className={`text-xs ${ui.errorText}`} accessibilityLiveRegion="polite">{update.error}</Text>:null}
           </VStack>
         </ModalBody>
         <ModalFooter className="flex-col items-stretch">
-          <Button className={`w-full ${ui.primaryButton}`} isDisabled={busy} onPress={()=>void (ready||web?update.apply():update.download())}>
-            <ButtonText className={ui.primaryButtonText}>{busy?'Aguarde…':ready||web?'Aplicar atualização':'Baixar atualização'}</ButtonText>
+          <Button className={`w-full ${ui.primaryButton}`} isDisabled={busy} onPress={()=>void (apk&&update.bridgeUrl?update.openDownloads():ready||web?update.apply():update.download())}>
+            <ButtonText className={ui.primaryButtonText}>{busy?'Aguarde…':apk&&update.bridgeUrl?'Abrir downloads do Android':apk?'Baixar APK':ready||web?'Aplicar atualização':'Baixar atualização'}</ButtonText>
           </Button>
           <Button className="w-full" variant="link" action="secondary" isDisabled={busy} onPress={close}><ButtonText>Mais tarde</ButtonText></Button>
         </ModalFooter>
       </ModalContent>
-    </Modal>
+    </Modal>:null}
+    </>
   );
 }

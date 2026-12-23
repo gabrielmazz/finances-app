@@ -6,7 +6,9 @@ import currentRelease from '../public/lumus-release.json';
 import {releaseLabel} from '../domain/appRelease';
 let mockPlatform='android';
 let mockState: any;
-jest.mock('react-native',()=>({Platform:{get OS(){return mockPlatform}},AppState:{currentState:'active',addEventListener:jest.fn(()=>({remove:jest.fn()}))}}));
+const mockOpenURL=jest.fn();
+const mockSendIntent=jest.fn();
+jest.mock('react-native',()=>({Platform:{get OS(){return mockPlatform}},Linking:{openURL:(...args:unknown[])=>mockOpenURL(...args),sendIntent:(...args:unknown[])=>mockSendIntent(...args)},AppState:{currentState:'active',addEventListener:jest.fn(()=>({remove:jest.fn()}))}}));
 jest.mock('expo-updates',()=>({isEnabled:true,useUpdates:()=>mockState,UpdateInfoType:{NEW:'new',ROLLBACK:'rollback'},checkForUpdateAsync:jest.fn(),fetchUpdateAsync:jest.fn(),reloadAsync:jest.fn()}));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT=true;
 let latest: ReturnType<typeof useAppUpdate>;
@@ -17,6 +19,7 @@ const check=Updates.checkForUpdateAsync as jest.Mock,download=Updates.fetchUpdat
 const tree=()=>React.createElement(AppUpdateProvider,null,React.createElement(Consumer));
 beforeEach(()=>{
  (globalThis as any).__DEV__=false;mockPlatform='android';
+ global.fetch=jest.fn().mockResolvedValue({ok:true,json:async()=>null}) as any;mockOpenURL.mockReset().mockResolvedValue(undefined);mockSendIntent.mockReset().mockResolvedValue(undefined);
  mockState={currentlyRunning:{isEmergencyLaunch:false},isStartupProcedureRunning:false,isUpdatePending:false,isUpdateAvailable:false,isChecking:false,isDownloading:false,isRestarting:false};
  check.mockReset().mockResolvedValue({isAvailable:true,isRollBackToEmbedded:false,manifest});
  download.mockReset().mockResolvedValue({isNew:true,isRollBackToEmbedded:false,manifest});
@@ -77,5 +80,17 @@ test('reports real native download progress and prevents dismiss/apply during a 
   mockState={...mockState,isDownloading:false,downloadProgress:undefined};
   await act(async()=>{finish({isNew:true,isRollBackToEmbedded:false,manifest});await running; r.render(tree());});
   expect(latest.phase).toBe('ready');expect(reload).not.toHaveBeenCalled();
+ }finally{await act(async()=>r.unmount());}
+});
+
+test('new signed APK opens the allowlisted GitHub download after explicit action, never triggers OTA reload',async()=>{
+ const apk={version:'99.0.0',url:'https://github.com/gabrielmazz/finances-app/releases/download/v99.0.0/Lumus-Financas-99.0.0.apk',sha256:'a'.repeat(64),sizeBytes:100000};
+ (global.fetch as jest.Mock).mockResolvedValue({ok:true,json:async()=>apk});
+ const r=createRoot();await act(async()=>r.render(tree()));
+ try{
+   expect(latest.candidate?.android?.version).toBe(apk.version);
+   expect(mockOpenURL).not.toHaveBeenCalled();
+   await act(async()=>latest.download());
+   expect(latest.bridgeUrl).toBe(apk.url);expect(mockOpenURL).not.toHaveBeenCalled();await latest.openDownloads();expect(mockSendIntent).toHaveBeenCalledWith('android.intent.action.VIEW_DOWNLOADS');expect(download).not.toHaveBeenCalled();expect(reload).not.toHaveBeenCalled();
  }finally{await act(async()=>r.unmount());}
 });

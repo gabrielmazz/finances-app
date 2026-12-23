@@ -1,13 +1,15 @@
 import React from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import * as Updates from 'expo-updates';
 import { CURRENT_APP_RELEASE, APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { isNewerRelease, parseAppRelease, releaseFromManifest, releaseLabel, type AppRelease } from '@/domain/appRelease';
 
-type Candidate = { key: string; release: AppRelease | null; rollback?: boolean };
+import { ANDROID_RELEASE_MANIFEST, parseAndroidRelease, type AndroidRelease } from '@/domain/androidRelease';
+
+type Candidate = { key: string; release: AppRelease | null; rollback?: boolean; android?: AndroidRelease };
 type Phase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'applying' | 'current' | 'error';
 type UpdateContextValue = {
-  currentVersion: string; candidate: Candidate | null; phase: Phase; supported: boolean;
+  currentVersion: string; candidate: Candidate | null; phase: Phase; supported: boolean; bridgeUrl: string | null; openDownloads: ()=>Promise<void>;
   progress?: number; error: string | null; dismissed: boolean; presentationRequested: boolean;
   check: () => Promise<void>; download: () => Promise<void>; apply: () => Promise<void>; dismiss: () => void; present: () => void;
 };
@@ -35,6 +37,18 @@ async function webRelease(): Promise<AppRelease> {
   } finally { clearTimeout(timeout); }
 }
 
+async function androidRelease(): Promise<Candidate | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(ANDROID_RELEASE_MANIFEST, {cache: 'no-store', signal: controller.signal});
+    if (!response.ok) return null;
+    const android = parseAndroidRelease(await response.json(), CURRENT_APP_RELEASE);
+    return android ? {key: 'apk:' + android.version, release: {version: android.version, revision: 0}, android} : null;
+  } catch { return null; }
+  finally { clearTimeout(timeout); }
+}
+
 export function AppUpdateProvider({children}: React.PropsWithChildren) {
   const web = Platform.OS === 'web';
   const native = Updates.useUpdates();
@@ -42,6 +56,8 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
   const supported = web || (Updates.isEnabled && !native.currentlyRunning.isEmergencyLaunch && (typeof __DEV__ === 'undefined' || !__DEV__));
   const [phase, setPhase] = React.useState<Phase>('idle');
   const [candidate, setCandidate] = React.useState<Candidate | null>(null);
+  const [binary, setBinary] = React.useState<Candidate | null>(null);
+  const [bridgeUrl,setBridgeUrl]=React.useState<string|null>(null);
   const [downloaded, setDownloaded] = React.useState<Candidate | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
@@ -51,7 +67,7 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
   const pending = !web && native.isUpdatePending ? sdkCandidate(native.downloadedUpdate) ?? candidate ?? nativeCandidate(null) : null;
   const available = !web && native.isUpdateAvailable ? sdkCandidate(native.availableUpdate) ?? candidate ?? nativeCandidate(null) : null;
   const ready = pending ?? downloaded;
-  const offered = ready ?? available ?? candidate;
+  const offered = ready ?? binary ?? available ?? candidate;
   const effectivePhase: Phase = phase==='applying' || (!web && native.isRestarting) ? 'applying'
     : phase==='downloading' || (!web && native.isDownloading) ? 'downloading'
     : phase==='checking' || (!web && native.isChecking) ? 'checking'
@@ -69,8 +85,11 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
         setCandidate(next);setPhase(next?'available':'current');
         if(manual)setPresentationRequested(!!next);
       } else {
-        const result=await Updates.checkForUpdateAsync();
+        const [result, apk] = await Promise.all([Updates.checkForUpdateAsync().catch(() => null), Platform.OS==='android' ? androidRelease() : Promise.resolve(null)]);
         if (!alive.current) return;
+        setBinary(apk);
+        if(apk){setPhase('available'); if(manual){setPresentationRequested(true);setDismissedKey(null);} return;}
+        if(!result)throw Error('update/native-response');
         const next=result.isAvailable||result.isRollBackToEmbedded ? nativeCandidate(result.manifest,result.isRollBackToEmbedded):null;
         setCandidate(next);setPhase(next?'available':'current');
         if(manual)setPresentationRequested(!!next);
@@ -96,6 +115,14 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
     if(web||!supported||lock.current||busy||!offered||ready)return;
     lock.current=true;setPhase('downloading');setError(null);
     try{
+      if(offered.android){
+        const fresh=await androidRelease();
+        if(!fresh?.android || fresh.android.version!==offered.android.version || fresh.android.sha256!==offered.android.sha256){
+          setBinary(fresh);setPhase(fresh?'available':'current');return;
+        }
+        setBridgeUrl(fresh.android.url);
+        setPhase('available');return;
+      }
       const result=await Updates.fetchUpdateAsync();
       if(!alive.current)return;
       if(result.isNew||result.isRollBackToEmbedded){
@@ -122,7 +149,7 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
       }
     }catch{if(alive.current){setError('Não foi possível aplicar a atualização. Tente novamente.');setPhase('error');}lock.current=false;}
   },[web,supported,busy,offered,ready]);
-  return <Context.Provider value={{currentVersion:APP_RELEASE_LABEL,candidate:offered,phase:effectivePhase,supported,
+  return <Context.Provider value={{currentVersion:APP_RELEASE_LABEL,candidate:offered,phase:effectivePhase,supported,bridgeUrl,openDownloads:async()=>{await Linking.sendIntent('android.intent.action.VIEW_DOWNLOADS').catch(()=>{});},
     progress:web?undefined:native.downloadProgress,error,dismissed:!!offered&&dismissedKey===offered.key,presentationRequested,
     check:()=>check(true),download,apply,
     present:()=>{setDismissedKey(null);setPresentationRequested(true)},
