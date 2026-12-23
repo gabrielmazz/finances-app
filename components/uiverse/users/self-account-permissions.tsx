@@ -47,16 +47,22 @@ export default function SelfAccountPermissions() {
 					</DrawerHeader>
 					<Text className={ui.helper}>Ative os recursos especiais que você quer usar na sua conta.</Text>
 					<DrawerBody className="my-0 flex-1 shrink">
-						<Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>Permissões especiais</Text>
-						{SELF_ACCOUNT_PERMISSION_OPTIONS.map(([key, label]) => <View key={key} className="min-w-0 flex-row items-center gap-1">
-							<Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}
-								onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 py-2">
-								<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-								<CheckboxLabel className={cn(ui.body, 'max-w-[230px]')}>{label}</CheckboxLabel>
-							</Checkbox>
-							<FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
-								content={SELF_ACCOUNT_PERMISSION_HELP[key]} textClassName={ui.body} />
-						</View>)}
+						<View className={cn(ui.card, 'mb-3 p-3')}>
+							<View className="mb-1 min-w-0 flex-row items-center gap-1">
+								<Text accessibilityRole="header" className={cn(ui.body, 'shrink font-bold')}>Permissões especiais</Text>
+								<FormInfoPopover accessibilityLabel="Informações sobre permissões especiais"
+									content="Controle operações especiais na sua própria conta. Você pode ativar ou desativar cada recurso individualmente." textClassName={ui.body} />
+							</View>
+							{SELF_ACCOUNT_PERMISSION_OPTIONS.map(([key, label]) => <View key={key} className="min-w-0 flex-row items-center gap-1">
+								<Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}
+									onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 shrink py-2">
+									<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
+									<CheckboxLabel className={cn(ui.body, 'shrink')}>{label}</CheckboxLabel>
+								</Checkbox>
+								<FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
+									content={SELF_ACCOUNT_PERMISSION_HELP[key]} textClassName={ui.body} />
+							</View>)}
+						</View>
 					</DrawerBody>
 					{editor.error && <Text accessibilityRole="alert" className={ui.errorText}>{editor.error}</Text>}
 					<DrawerFooter className="flex-wrap gap-2">

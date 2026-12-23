@@ -4,6 +4,7 @@ import {
 	signInWithEmailAndPassword,
 	signOut,
 } from 'firebase/auth';
+import { stopFinancialReminders } from './notifications/financialReminders';
 import { saveProfileName, type AccountClient } from '../firebase/profiles';
 import { validateProfileName } from '../domain/profile';
 import { financialProjectAllowsWrites } from '../firebase/config';
@@ -37,5 +38,6 @@ export async function requestPasswordReset(client: AccountClient, email: string)
 	}
 }
 export async function logout(client: AccountClient) {
+	await stopFinancialReminders(client.auth.currentUser?.uid).catch(() => {});
 	await signOut(client.auth);
 }

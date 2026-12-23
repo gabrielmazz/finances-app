@@ -1112,7 +1112,7 @@ setPendingAction(null);
 																					{ label: 'Recebimento', value: formatConfiguredMonthlyDueLabel(gain.dueDay, gain.usesBusinessDays) },
 																					{ label: 'Neste mês', value: formatGainResolvedDateLabel(gain) },
 																					{ label: 'Tag', value: tagMetadata?.name ?? tagsMap[gain.tagId] ?? 'Sem tag' },
-																					{ label: 'Lembrete', value: gain.reminderEnabled === false ? 'Desativado' : 'Ativado' },
+																					{ label: 'Lembrete', value: gain.reminderEnabled ? 'Ativado' : 'Desativado' },
 																					...(gain.installmentLabel ? [{ label: 'Parcelas', value: gain.installmentLabel }] : []),
 																					...(gain.installmentLabel ? [{ label: 'Início', value: formatMandatoryInstallmentDateLabel(gain.installmentStartDate ?? null) }] : []),
 																					...(gain.installmentLabel ? [{ label: 'Fim', value: formatMandatoryInstallmentDateLabel(gain.installmentEndDate ?? null) }] : []),

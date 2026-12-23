@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Checkbox, Drawer, MantineProvider } from '@mantine/core';
 import '@mantine/core/styles.css';
 import { useAppTheme } from '@/contexts/ThemeContext';
@@ -10,6 +11,7 @@ import FormInfoPopover from '@/components/uiverse/shared/form-info-popover';
 
 export default function LinkedPermissions({ uid, person }: { uid: string; person: LinkedRelationship }) {
   const editor = useLinkedPermissionsEditor(uid, person);
+  const sectionId = useId();
   const { themeMode } = useAppTheme();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -25,15 +27,18 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
           title={`Permissões de ${person.name}`} classNames={{ title: cn(ui.body, 'font-bold'), content: ui.surfaceFill, header: ui.surfaceFill }}>
           <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void editor.save(); }}>
             <p className={ui.helper}>Escolha o que esta pessoa pode fazer nas suas contas.</p>
-            {LINKED_PERMISSION_GROUPS.map(group => (
-              <fieldset key={group.title} className={cn(ui.card, 'min-w-0 px-3 pb-2')}>
-                <legend className={cn(ui.body, 'px-1 font-bold')}>{group.title}</legend>
-                <p className={cn(ui.helper, 'mb-2')}>{group.description}</p>
+            {LINKED_PERMISSION_GROUPS.map((group, groupIndex) => (
+              <fieldset key={group.title} aria-labelledby={`${sectionId}-${groupIndex}`} className={cn(ui.card, 'min-w-0 p-3')}>
+                <div className="mb-1 flex min-w-0 items-center gap-1">
+                  <h3 id={`${sectionId}-${groupIndex}`} className={cn(ui.body, 'min-w-0 font-bold')}>{group.title}</h3>
+                  <FormInfoPopover accessibilityLabel={`Informações sobre ${group.title.toLowerCase()}`}
+                    content={group.description} textClassName={ui.body} />
+                </div>
                 {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
                   <div key={key} className="flex max-w-full items-center gap-1">
                     <Checkbox color="yellow" label={label} checked={editor.draft.includes(key)} disabled={editor.saving}
                       onChange={event => editor.toggle(key, event.currentTarget.checked)}
-                      className="w-fit max-w-full"
+                      className="w-fit min-w-0 max-w-full"
                       classNames={{ body: 'min-h-12 min-w-0 items-center', label: cn(ui.body, 'max-w-[280px] py-2'), input: ui.focusRing }} />
                     <FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
                       content={LINKED_PERMISSION_HELP[key]!} textClassName={ui.body} />

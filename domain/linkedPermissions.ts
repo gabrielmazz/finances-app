@@ -19,6 +19,8 @@ const LINKED_PERMISSION_OPTIONS = [
   ['transfers', 'Registrar e estornar transferências'],
   ['withdrawals', 'Registrar e estornar saques'],
   ['balance-adjustment', 'Registrar e reverter ajustes de saldo'],
+  ['expense-reminder', 'Receber notificações dos meus gastos previstos'],
+  ['gain-reminder', 'Receber notificações dos meus ganhos previstos'],
 ] as const;
 
 export type LinkedPermission = (typeof LINKED_PERMISSION_OPTIONS)[number][0];
@@ -40,6 +42,7 @@ export const LINKED_PERMISSION_GROUPS = [
   permissionGroup('Ajustes e estornos obrigatórios', 'Controle correções de valores e estornos de pagamentos ou recebimentos.', ['expense-cycle-adjust', 'expense-cycle-reverse', 'gain-cycle-adjust', 'gain-cycle-reverse']),
   permissionGroup('Contas e categorias', 'Controle o cadastro e a manutenção das contas e categorias.', ['banks', 'categories']),
   permissionGroup('Operações bancárias', 'Controle movimentações entre contas e ajustes do saldo.', ['transfers', 'withdrawals', 'balance-adjustment']),
+  permissionGroup('Notificações financeiras', 'Autorize esta pessoa a receber lembretes dos seus compromissos previstos. Não concede autorização para registrar, editar ou estornar lançamentos.', ['expense-reminder', 'gain-reminder']),
 ] as const;
 
 export const SELF_ACCOUNT_PERMISSION_KEYS = ['balance-adjustment', 'expense-cycle-adjust', 'gain-cycle-adjust'] as const;

@@ -1,3 +1,4 @@
+import FinancialReminderSync from '@/components/app/financial-reminder-sync';
 import { AppUpdateModal } from '@/components/app/app-update';
 import { AppUpdateProvider } from '@/contexts/AppUpdateContext';
 import FeatureUnavailableNotice from '@/components/app/feature-unavailable';
@@ -107,6 +108,7 @@ function AppProviders({ retry }: { retry: () => void }) {
 					<RouteVisibilityProvider>
 						<SessionProvider>
 							<BankAccountsProvider>
+								<FinancialReminderSync />
 								<LayoutWithTheme fontsPending={!iconFontsLoaded && !iconFontsError} retry={retry} />
 							</BankAccountsProvider>
 						</SessionProvider>

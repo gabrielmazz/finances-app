@@ -4,12 +4,13 @@ import * as Updates from 'expo-updates';
 import { CURRENT_APP_RELEASE, APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { isNewerRelease, parseAppRelease, releaseFromManifest, releaseLabel, type AppRelease } from '@/domain/appRelease';
 
+import { canInstallApkInternally, discardDownloadedApk, downloadVerifiedApk, openVerifiedApk } from '@/application/androidUpgrade';
 import { ANDROID_RELEASE_MANIFEST, parseAndroidRelease, type AndroidRelease } from '@/domain/androidRelease';
 
 type Candidate = { key: string; release: AppRelease | null; rollback?: boolean; android?: AndroidRelease };
 type Phase = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'applying' | 'current' | 'error';
 type UpdateContextValue = {
-  currentVersion: string; candidate: Candidate | null; phase: Phase; supported: boolean; bridgeUrl: string | null; openDownloads: ()=>Promise<void>;
+  currentVersion: string; candidate: Candidate | null; phase: Phase; supported: boolean; internalInstaller: boolean;
   progress?: number; error: string | null; dismissed: boolean; presentationRequested: boolean;
   check: () => Promise<void>; download: () => Promise<void>; apply: () => Promise<void>; dismiss: () => void; present: () => void;
 };
@@ -57,7 +58,7 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
   const [phase, setPhase] = React.useState<Phase>('idle');
   const [candidate, setCandidate] = React.useState<Candidate | null>(null);
   const [binary, setBinary] = React.useState<Candidate | null>(null);
-  const [bridgeUrl,setBridgeUrl]=React.useState<string|null>(null);
+  const [apkProgress, setApkProgress] = React.useState<number|undefined>();
   const [downloaded, setDownloaded] = React.useState<Candidate | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [dismissedKey, setDismissedKey] = React.useState<string | null>(null);
@@ -120,8 +121,15 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
         if(!fresh?.android || fresh.android.version!==offered.android.version || fresh.android.sha256!==offered.android.sha256){
           setBinary(fresh);setPhase(fresh?'available':'current');return;
         }
-        setBridgeUrl(fresh.android.url);
-        setPhase('available');return;
+        if(canInstallApkInternally){
+          setApkProgress(0);
+          await downloadVerifiedApk(fresh.android,setApkProgress);
+          if(alive.current){setDownloaded(fresh);setPhase('ready');}
+        }else{
+          await Linking.openURL(fresh.android.url);
+          setPhase('available');setDismissedKey(offered.key);setPresentationRequested(false);
+        }
+        return;
       }
       const result=await Updates.fetchUpdateAsync();
       if(!alive.current)return;
@@ -136,6 +144,15 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
     if(!supported||lock.current||busy||!(web?offered:ready))return;
     lock.current=true;setPhase('applying');setError(null);
     try{
+      if(!web && ready?.android){
+        const fresh=await androidRelease();
+        if(!fresh?.android || fresh.android.version!==ready.android.version || fresh.android.sha256!==ready.android.sha256){
+          await discardDownloadedApk(ready.android);setDownloaded(null);setBinary(fresh);setPhase(fresh?'available':'current');lock.current=false;return;
+        }
+        await openVerifiedApk(fresh.android);
+        // If Android returns because the user canceled, keep the verified download available.
+        setPhase('ready');lock.current=false;return;
+      }
       if(web){
         // Revalidate before reload so a withdrawn/stale release isn't applied.
         const release=await webRelease();
@@ -149,8 +166,8 @@ export function AppUpdateProvider({children}: React.PropsWithChildren) {
       }
     }catch{if(alive.current){setError('Não foi possível aplicar a atualização. Tente novamente.');setPhase('error');}lock.current=false;}
   },[web,supported,busy,offered,ready]);
-  return <Context.Provider value={{currentVersion:APP_RELEASE_LABEL,candidate:offered,phase:effectivePhase,supported,bridgeUrl,openDownloads:async()=>{await Linking.sendIntent('android.intent.action.VIEW_DOWNLOADS').catch(()=>{});},
-    progress:web?undefined:native.downloadProgress,error,dismissed:!!offered&&dismissedKey===offered.key,presentationRequested,
+  return <Context.Provider value={{currentVersion:APP_RELEASE_LABEL,candidate:offered,phase:effectivePhase,supported,internalInstaller:canInstallApkInternally,
+    progress:web?undefined:offered?.android?apkProgress:native.downloadProgress,error,dismissed:!!offered&&dismissedKey===offered.key,presentationRequested,
     check:()=>check(true),download,apply,
     present:()=>{setDismissedKey(null);setPresentationRequested(true)},
     dismiss:()=>{if(lock.current||effectivePhase==='downloading'||effectivePhase==='applying')return;setDismissedKey(offered?.key??null);setPresentationRequested(false)}}}>{children}</Context.Provider>;

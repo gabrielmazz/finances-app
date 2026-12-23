@@ -1,5 +1,5 @@
 import {
-  collection, deleteDoc, doc, getDocFromServer, limit, onSnapshot, query,
+  collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
   runTransaction, serverTimestamp, setDoc, startAfter, Timestamp, where, type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
@@ -246,4 +246,37 @@ export function watchRelationships(client: AccountClient, uid: string, onValue: 
   }
   subscribe(0);
   return stop;
+}
+
+// Used by the Android reminder worker. Only server-confirmed, active relationships qualify.
+export async function readReminderRelationshipPermissions(client: AccountClient, uid: string, other: string) {
+  assertSession(client, uid);
+  const snapshot = await getDocFromServer(relationshipRef(client, uid, other));
+  assertSession(client, uid);
+  if (!snapshot.exists() || parsePair(snapshot.data(), uid, other).status !== 'linked') return [];
+  return parseLinkedPermissions(snapshot.data()[permissionField(other, uid)]);
+}
+
+export async function readReminderRelationships(client: AccountClient, uid: string) {
+  assertSession(client, uid);
+  const related: { id: string; permissions: readonly LinkedPermission[] }[] = [];
+  let after: QueryDocumentSnapshot | undefined;
+  for (;;) {
+    const page = await getDocsFromServer(query(collection(client.db, 'financialUserLinks'),
+      where('participants', 'array-contains', uid), ...(after ? [startAfter(after)] : []), limit(pageSize)));
+    assertSession(client, uid);
+    for (const snapshot of page.docs) {
+      const [first, second] = snapshot.id.split(':');
+      const other = first === uid ? second : first;
+      if (!other || !validId(other) || other === uid || snapshot.ref.path !== relationshipRef(client, uid, other).path) continue;
+      try {
+        if (parsePair(snapshot.data(), uid, other).status !== 'linked') continue;
+        const permissions = parseLinkedPermissions(snapshot.data()[permissionField(other, uid)]);
+        if (permissions.some(permission => permission === 'expense-reminder' || permission === 'gain-reminder'))
+          related.push({ id: other, permissions });
+      } catch { /* Invalid or legacy links never authorize delivery. */ }
+    }
+    if (page.size < pageSize) return related;
+    after = page.docs.at(-1);
+  }
 }

@@ -1,3 +1,4 @@
+import { parseMandatoryReminder } from '../utils/mandatoryReminderConfig';
 import { collection, deleteField, doc, documentId, getDocFromServer, getDocsFromServer, limit, orderBy, query, runTransaction, serverTimestamp, startAfter, Timestamp, where, type DocumentData } from 'firebase/firestore';
 import { bankContextKey, requireBankEnvironment, requireBankReadEnvironment } from './banks';
 import { readCategory } from './categories';
@@ -23,7 +24,7 @@ export function parseMandatory(id: string, data: DocumentData): MandatoryTemplat
   const last = data.lastMovementDate?.toDate();
   return {
     ...validateMandatory({
-      type: data.type, paymentMethod: data.paymentMethod === 'credit' ? 'credit' : undefined,
+      ...parseMandatoryReminder(data), type: data.type, paymentMethod: data.paymentMethod === 'credit' ? 'credit' : undefined,
       name: data.name, valueInCents: data.valueInCents, categoryId: data.categoryId,
       categorySource: data.categorySource, description: data.description, dueDay: data.dueDay,
       usesBusinessDays: data.usesBusinessDays, installmentTotal: data.installmentTotal,

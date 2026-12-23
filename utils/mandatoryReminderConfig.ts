@@ -40,3 +40,22 @@ export const isMandatoryReminderConfigured = (source: ReminderConfigurationSourc
 		isValidReminderMinute(source.reminderMinute)
 	);
 };
+
+export type MandatoryReminder = {
+ reminderConfigVersion: 1;
+ reminderEnabled: boolean;
+ reminderDaysBefore: MandatoryReminderDaysBefore;
+ reminderOnDueDate: boolean;
+ reminderHour: number;
+ reminderMinute: number;
+};
+
+export function parseMandatoryReminder(source: ReminderConfigurationSource): MandatoryReminder | undefined {
+ if (!source || source.reminderConfigVersion !== 1 || typeof source.reminderEnabled !== 'boolean'
+   || typeof source.reminderOnDueDate !== 'boolean' || typeof source.reminderDaysBefore !== 'number'
+   || ![0,1,2,3].includes(source.reminderDaysBefore) || !isValidReminderHour(source.reminderHour)
+   || !isValidReminderMinute(source.reminderMinute) || (source.reminderEnabled && source.reminderDaysBefore === 0 && !source.reminderOnDueDate)) return undefined;
+ return { reminderConfigVersion: 1, reminderEnabled: source.reminderEnabled,
+   reminderDaysBefore: source.reminderDaysBefore as MandatoryReminderDaysBefore, reminderOnDueDate: source.reminderOnDueDate,
+   reminderHour: source.reminderHour, reminderMinute: source.reminderMinute };
+}

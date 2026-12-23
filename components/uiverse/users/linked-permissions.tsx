@@ -33,14 +33,17 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
             <DrawerBody className="my-0 flex-1 shrink">
               {LINKED_PERMISSION_GROUPS.map(group => (
                 <View key={group.title} className={cn(ui.card, 'mb-3 p-3')}>
-                  <Text accessibilityRole="header" className={cn(ui.body, 'font-bold')}>{group.title}</Text>
-                  <Text className={cn(ui.helper, 'mb-2')}>{group.description}</Text>
+                  <View className="mb-1 min-w-0 flex-row items-center gap-1">
+                    <Text accessibilityRole="header" className={cn(ui.body, 'shrink font-bold')}>{group.title}</Text>
+                    <FormInfoPopover accessibilityLabel={`Informações sobre ${group.title.toLowerCase()}`}
+                      content={group.description} textClassName={ui.body} />
+                  </View>
                   {group.options.map(([key, label]) => LINKED_PERMISSION_HELP[key] ? (
                     <View key={key} className="min-w-0 flex-row items-center gap-1">
                       <Checkbox value={key} isChecked={editor.draft.includes(key)} isDisabled={editor.saving}
-                        onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 py-2">
+                        onChange={checked => editor.toggle(key, checked)} accessibilityLabel={label} className="min-h-12 min-w-0 shrink py-2">
                         <CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-                        <CheckboxLabel className={cn(ui.body, 'max-w-[230px]')}>{label}</CheckboxLabel>
+                        <CheckboxLabel className={cn(ui.body, 'shrink')}>{label}</CheckboxLabel>
                       </Checkbox>
                       <FormInfoPopover accessibilityLabel={`Informações sobre ${label.toLowerCase()}`}
                         content={LINKED_PERMISSION_HELP[key]!} textClassName={ui.body} />

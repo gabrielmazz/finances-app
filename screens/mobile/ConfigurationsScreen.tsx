@@ -1,4 +1,5 @@
 import AppUpdate from '@/components/app/app-update';
+import FinancialReminderSettings from '@/components/app/financial-reminder-settings';
 import { Input, InputField } from '@/components/ui/input';
 import {
 	Select,
@@ -124,6 +125,7 @@ type AccordionItem = {
 	showValueVisibilitySwitch?: boolean;
 	showThemeSwitch?: boolean;
 	showAppUpdate?: boolean;
+	showFinancialReminders?: boolean;
 	showActionShortcut?: boolean;
 };
 
@@ -202,6 +204,14 @@ const accordionItems: AccordionItem[] = [
 		content: 'Verifique se existe uma nova revisão e aplique a atualização quando estiver disponível.',
 		Illustration: ConfigurationIllustration,
 		showAppUpdate: true,
+	},
+	{
+		id: 'financial-reminders',
+		group: 'advanced',
+		title: 'Notificações financeiras',
+		content: 'Gerencie o recebimento de lembretes no Android.',
+		Illustration: ConfigurationIllustration,
+		showFinancialReminders: true,
 	},
 ];
 
@@ -1365,6 +1375,7 @@ export default function ConfigurationsScreen() {
 
 												<AccordionContent className="px-0">
 											{item.showAppUpdate && openConfigurationSection === item.id ? <AppUpdate /> : null}
+										{item.showFinancialReminders && openConfigurationSection === item.id ? <FinancialReminderSettings /> : null}
 
 													{item.showBanksTable ? (
 														<VStack className="gap-3">
