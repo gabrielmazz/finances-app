@@ -1435,7 +1435,8 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 	};
 	const allMovementsTotals = sumMovements(movements);
 	const filteredTotals = sumMovements(visibleMovements);
-	const formatPeriodTotal = (amount: number) => !allMovementsTotals.valid || !filteredTotals.valid || hasAmbiguousMovementIds(movements) || (!recentMovements && (movementList.loading || movementList.error || movementList.cursor || movementList.issues > 0)) ? '—' : formatCurrencyBRL(amount);
+	const renderedMovements = recentMovements ? visibleMovements : visibleMovements.slice(0, movementList.displayLimit);
+	const formatPeriodTotal = (amount: number) => !recentMovements && movementList.loading ? 'Calculando…' : !allMovementsTotals.valid || !filteredTotals.valid || hasAmbiguousMovementIds(movements) || (!recentMovements && (movementList.loading || movementList.error || movementList.cursor || movementList.cashIncomplete || movementList.issues > 0)) ? '—' : formatCurrencyBRL(amount);
 	const allMovementsBalanceInCents = allMovementsTotals.totalGains - allMovementsTotals.totalExpenses;
 	const filteredBalanceInCents = filteredTotals.totalGains - filteredTotals.totalExpenses;
 
@@ -2069,7 +2070,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 					</View>
 				) : (
 					<View className={webDashboardClassNames.timeline}>
-						{visibleMovements.map((movement, index) => {
+						{renderedMovements.map((movement, index) => {
 							const movementTone = getMovementTone(movement);
 							const tagMetadata = recentMovements
 								? { name: movement.tagName, icon: { iconFamily: movement.tagIconFamily, iconName: movement.tagIconName, iconStyle: movement.tagIconStyle } }
@@ -2198,7 +2199,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 							className={webDashboardClassNames.timelineDotRecent}
 											style={{ backgroundColor: movementTone.accentColor }}
 										/>
-										{index < visibleMovements.length - 1 ? (
+										{index < renderedMovements.length - 1 ? (
 											<View
 												className={webDashboardClassNames.timelineLine}
 												style={{ backgroundColor: movementTone.lineColor }}
@@ -2388,6 +2389,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 								</View>
 							);
 						})}
+						{!recentMovements && renderedMovements.length < visibleMovements.length ? (
+							<Button variant="outline" onPress={movementList.loadMore}><ButtonText>Carregar mais</ButtonText></Button>
+						) : null}
 					</View>
 				)
 			) : null}
