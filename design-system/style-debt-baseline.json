@@ -1,10 +1,4 @@
 {
-  "components/ui/grid/index.tsx": {
-    "inlineStyleProps": 1,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
   "components/ui/input/index.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 0,
@@ -36,12 +30,6 @@
     "useScreenStyles": 0
   },
   "components/ui/icon/index.web.tsx": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 1,
-    "useScreenStyles": 0
-  },
-  "components/ui/alert/index.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 0,
     "arbitraryTailwindValues": 1,
@@ -138,12 +126,6 @@
     "useScreenStyles": 0
   },
   "components/ui/gluestack-ui-provider/index.web.tsx": {
-    "inlineStyleProps": 3,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "components/ui/gluestack-ui-provider/index.next15.tsx": {
     "inlineStyleProps": 3,
     "rawHexLiterals": 0,
     "arbitraryTailwindValues": 0,
@@ -344,12 +326,6 @@
   "components/web/banks/bank-actionsheet-selector.web.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 5,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "components/web/shared/loader.web.tsx": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 1,
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 0
   },

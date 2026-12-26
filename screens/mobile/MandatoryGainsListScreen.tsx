@@ -1191,7 +1191,7 @@ setPendingAction(null);
 
 									{typeof gain.installmentTotal === 'number' && !gain.isInstallmentComplete && list.canAct('advance', gain.id) ? (
 										<TouchableOpacity activeOpacity={0.85} onPress={() => handleCalendarAction('advance', gain)}
-											style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+											className="flex-row items-center gap-2 py-2">
 											<Icon as={CheckCircleIcon} size="sm" className="text-white" />
 											<Text className="text-xs font-semibold text-white">Adiantar parcelas</Text>
 										</TouchableOpacity>

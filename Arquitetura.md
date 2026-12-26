@@ -48,7 +48,9 @@ Atualizar o documento do módulo e este Active Context quando comportamento/arqu
 
 ## Active Context
 
-- 2026-12-21, metadados locais do app 2.0.2: `app.json`, pacote, lockfile e versões nas telas de login estão alinhados; Android local usa `versionCode` 18 e o destino de exportação/Hosting Web aponta para `dist/mvp-2.0.2/web`. Nenhum build, deploy ou update OTA foi gerado/publicado; o contador remoto do EAS não foi sincronizado. Ver [[Processo de Release]].
+- 2026-12-21, limpeza estática de módulos: removidos `App.tsx` (não é o entry configurado; `index.ts` inicia Expo Router), primitivas Gluestack sem importadores, wrappers e componentes sem chamadas e um tipo de apresentação sem consumidor. O baseline de dívida de estilos acompanha a remoção. Rotas, telas, variantes, assets, evidências, ferramentas de recuperação e componentes citados pelos roteiros atuais foram preservados. Referências locais verificadas estaticamente; suítes não executadas. Ver [[Organização do Código]].
+
+- 2026-12-21, release 2.0.2: APK Android `arm64-v8a` gerado com `versionCode` 18 e exportação Web publicada no Hosting oficial. Os 135 arquivos publicados correspondem à exportação local; o APK e as verificações constam em [[Processo de Release]]. Não houve publicação do APK em App Distribution nem update OTA; o contador remoto do EAS não foi sincronizado.
 
 - 2026-12-21, adiantamento de parcelas em ganhos e despesas obrigatórios: o rótulo **Quitar parcelas** virou **Adiantar parcelas** nas listas e calendários Web/Mobile. Parcelas extras no ciclo já pago viram movimentos separados e preservam o pagamento/recebimento original; o modelo soma o valor e as parcelas do ciclo. O desfazer continua disponível para ciclos com um único movimento. Depois de um adiantamento separado, a ação fica oculta porque o cancelamento excede o limite de avaliação das Rules do Firestore. A edição dos modelos Web voltou a abrir após corrigir o provider usado pelo popover informativo. Rules locais e candidatas aceitam IDs adicionais. Nenhuma Rule publicada ou serviço remoto foi alterado. Ver [[Despesas Fixas]], [[Receitas Fixas]], [[Transações de Despesas]] e [[Transações de Receitas]].
 

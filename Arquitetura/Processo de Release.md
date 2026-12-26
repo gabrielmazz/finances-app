@@ -166,9 +166,15 @@ A exportação Expo Web 2.0.0 foi publicada no Hosting oficial do projeto `finan
 
 `npm run web:verify-icon-fonts` confirmou 19 fontes TTF. O Hosting publicou 135 arquivos; `/` e `/web` responderam HTTP 200 com o mesmo HTML local, e os 135 arquivos remotos foram comparados byte a byte com a exportação. Um smoke test Chromium abriu a tela de login, navegou para `/web` e não registrou erro de página. O relatório está em [hosting-verified.json](../dist/mvp-2.0.0/validation/hosting-verified.json). Esta publicação alterou somente Hosting; não houve atualização OTA nem alteração de Rules, índices ou dados financeiros.
 
-## Metadados locais do app 2.0.2 — 21/12/2026
+## Release Android e Web 2.0.2 — 21/12/2026
 
-`npm run version:set -- 2.0.2` alinhou `app.json`, `package.json`, `package-lock.json` e as versões exibidas nas telas de login. O `versionName` local é 2.0.2, o `versionCode` Android é 18, e o runtime acompanha `expo.version` por `app.config.ts`. O comando de exportação Web e a configuração de Hosting apontam para `dist/mvp-2.0.2/web`. Esta alteração prepara os metadados, sem gerar ou distribuir build, publicar update ou sincronizar o contador remoto do EAS. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o contador remoto para que o `versionCode` seja maior que 18.
+`npm run version:set -- 2.0.2` alinhou `app.json`, `package.json`, `package-lock.json` e as versões das telas de login. O Android usa `versionCode` 18; o runtime acompanha `expo.version` por `app.config.ts`.
+
+O APK de release para `arm64-v8a` foi gerado com `:app:assembleRelease` e salvo em [Lumus-Financas-2.0.2-arm64.apk](../dist/mvp-2.0.2/Lumus-Financas-2.0.2-arm64.apk). O pacote é `com.gabrielmazz.lumusfinances`, `versionName` 2.0.2, `versionCode` 18, tamanho 51.210.680 bytes e SHA-256 `e7131fc1c7952f1aecc6eb21a927c9fbea39782c570226bf626e90b1774a705f`. `zipalign -c -P 16 -v 4` e `apksigner verify` passaram. O APK usa o certificado Android Debug já registrado para as versões locais, SHA-256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`.
+
+A exportação de produção em `dist/mvp-2.0.2/web` foi publicada no Hosting oficial do projeto `finances-app-e8685`, em [finances-app-e8685.web.app/web](https://finances-app-e8685.web.app/web). O deploy usou `firebase.web.production.json` e publicou 135 arquivos. `/` e `/web` responderam HTTP 200 e entregam o `index.html` local; todos os 135 arquivos remotos correspondem byte a byte à exportação. `npm run web:verify-icon-fonts` confirmou 19 fontes, e `npm run lint:styles` passou. O registro de validação está em [release-verified.json](../dist/mvp-2.0.2/validation/release-verified.json).
+
+Esta etapa publicou somente Hosting e gerou o APK local: não houve upload do APK em App Distribution, update OTA, alteração de Rules ou sincronização do contador remoto do EAS. Antes do próximo build EAS de produção com `autoIncrement`, conferir/ajustar o contador remoto para que o `versionCode` seja maior que 18.
 
 ## Release Web 1.8.2 — 15/12/2026
 
