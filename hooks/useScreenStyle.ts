@@ -97,8 +97,6 @@ export function useScreenStyles() {
 		dividerClassName: LUMUS_CLASS_NAMES.divider,
 		warningCardClassName: 'rounded-control bg-warning-50 dark:bg-warning-950',
 		warningTextClassName: 'text-warning-800 dark:text-warning-200',
-		assistantAvailableTextClassName: LUMUS_CLASS_NAMES.successText,
-		assistantUnavailableTextClassName: 'text-warning-700 dark:text-warning-300',
 		compactCardClassName: '',
 		tintedCardClassName: LUMUS_CLASS_NAMES.cardTinted,
 		notTintedCardClassName: LUMUS_CLASS_NAMES.cardBordered,

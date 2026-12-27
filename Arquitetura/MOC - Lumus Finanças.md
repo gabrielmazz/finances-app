@@ -22,15 +22,13 @@ O frontend preservado em [[Remoção do Backend]] recebeu a [[Fundação Firebas
 - [[Monitoramento de Investimentos]]
 - [[Transferências]]
 - [[Resgate de Caixa]]
-- [[Balanço Mensal]]
+- [[Histórico de Saldos Legados]]
 - [[Ajuste de Saldo]]
 - [[Análise por Categoria]]
 - [[Previsão de Fluxo de Caixa]]
 - [[Gerenciamento de Tags]]
 - [[Gerenciamento de Usuários]]
 - [[Perfil do Usuário]]
-- [[Anotações Locais]]
-- [[Assistente Lumus]]
 - [[Configurações]]
 - [[Notificações]]
 
@@ -39,4 +37,4 @@ O frontend preservado em [[Remoção do Backend]] recebeu a [[Fundação Firebas
 
 ## Etapa04
 
-[[Gerenciamento de Bancos]] e [[Dashboard Home]] recebem contas/abertura reais no emulador, sem migração ou publicação. Evidências, limites e ativação controlada em `docs/stage-04-report.md`. Outros módulos financeiros permanecem indisponíveis.
+[[Gerenciamento de Bancos]] e [[Dashboard Home]] recebem contas/abertura reais no emulador, sem migração ou publicação. [[Previsão de Fluxo de Caixa]] foi reativada como leitura derivada do razão atual, sem gravações. Evidências, limites e ativação controlada de contas/bancos em `docs/stage-04-report.md`.

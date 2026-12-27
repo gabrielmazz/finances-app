@@ -30,7 +30,6 @@ type FinancialForecastCommitment,
 type FinancialForecastCommitmentKind,
 type FinancialForecastPeriod,
 } from '@/utils/financialForecast';
-import { APP_ROUTE_PATHS,navigateToRoute } from '@/utils/navigation';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import FinancialForecastIllustration from '../../assets/UnDraw/financialForecast.svg';
@@ -61,6 +60,8 @@ const getCommitmentKindLabel = (kind: FinancialForecastCommitmentKind) => {
 		case 'scheduled-expense':
 		case 'scheduled-gain':
 			return 'Lançamento agendado';
+		case 'credit-expense':
+			return 'Crédito';
 		case 'investment-outflow':
 			return 'Aporte em investimento';
 		case 'investment-inflow':
@@ -77,6 +78,10 @@ const getCommitmentDetail = (commitment: FinancialForecastCommitment) => {
 
 	if (commitment.kind === 'investment-liquidity') {
 		return 'Informativo: não entra como resgate automático';
+	}
+
+	if (commitment.kind === 'credit-expense') {
+		return 'Compra no cartão; sem vencimento de fatura disponível para projetar a saída de caixa';
 	}
 
 	if (commitment.kind === 'variable-expense' || commitment.kind === 'variable-gain') {
@@ -273,9 +278,7 @@ export default function FinancialForecastScreenWeb() {
 										<PopoverContent className="max-w-tooltip" style={infoCardStyle}>
 											<PopoverBody className="px-3 py-3">
 												<Text className={`${bodyText} text-xs leading-5`}>
-													A previsão prioriza compromissos fixos e lançamentos futuros. A estimativa variável
-													inclui somente categorias recorrentes em pelo menos 2 dos 3 últimos meses fechados,
-													ignorando gastos pontuais. Ela é apenas uma simulação e não cria transações.
+															A base usa saldos atuais confirmados. A estimativa variável inclui apenas categorias presentes em pelo menos 2 dos 3 últimos meses fechados. Compras no crédito aparecem como informação porque o vencimento da fatura não está disponível. Liquidez de investimento não é tratada como resgate. A previsão não cria transações.
 												</Text>
 											</PopoverBody>
 										</PopoverContent>
@@ -392,29 +395,30 @@ export default function FinancialForecastScreenWeb() {
 												</View>
 											</HStack>
 
-											{forecast.hasScheduledMonthlyOpenings && <Text className={LUMUS_CLASS_NAMES.helper}>Há saldos mensais agendados. Esta previsão parte do saldo atual e estima receitas e despesas; essas contagens futuras não são antecipadas como entradas de dinheiro.</Text>}
-											{forecast.missingSnapshotBankNames.length > 0 ? (
+							{forecast.accountCount === 0 || forecast.unverifiedAccountNames.length > 0 ? (
 												<View className="rounded-card border border-lumus-accent/60 bg-lumus-accent-soft px-4 py-3.5 dark:border-lumus-accent-dark/40 dark:bg-lumus-accent-dark/10">
 													<VStack className="gap-3">
 														<HStack className="items-start gap-2">
 															<Info size={17} color={runtimeColors.accentStrong} className="mt-px" />
 															<Text className={`${bodyText} flex-1 text-xs leading-5`}>
-																O saldo inicial de {forecast.missingSnapshotBankNames.join(', ')} ainda não
-																foi incluído porque não há um saldo mensal cadastrado.
+												{forecast.accountCount === 0
+													? 'Nenhuma conta ativa foi encontrada. O saldo inicial da previsão parte de R$ 0,00.'
+													: `O saldo de ${forecast.unverifiedAccountNames.join(', ')} não foi incluído porque não pôde ser verificado.`}
 															</Text>
 														</HStack>
-														<Pressable
-															onPress={() => navigateToRoute(APP_ROUTE_PATHS.registerMonthlyBalance)}
-															accessibilityRole="button"
-															className="min-h-touch self-start justify-center rounded-control px-1 focus-visible:ring-2 focus-visible:ring-lumus-focus"
-														>
-															<Text className={`${LUMUS_CLASS_NAMES.warningText} text-xs font-bold`}>
-																Cadastrar saldos mensais
-															</Text>
-														</Pressable>
 													</VStack>
 												</View>
 											) : null}
+							{forecast.creditCardOutstandingInCents !== null && forecast.creditCardOutstandingInCents > 0 ? (
+								<Text className={LUMUS_CLASS_NAMES.helper}>
+									Compras pendentes no cartão: {formatCurrencyBRL(forecast.creditCardOutstandingInCents)}. Como a consulta não fornece o vencimento da fatura, esse valor não foi distribuído no fluxo projetado.
+								</Text>
+							) : null}
+							{forecast.creditCardOutstandingError ? (
+								<Text className={LUMUS_CLASS_NAMES.helper}>
+									Não foi possível consultar as compras pendentes no cartão. A previsão bancária não inclui esse valor.
+								</Text>
+							) : null}
 											<VStack className="w-full min-w-0 gap-3">
 												<HStack className="items-center justify-between gap-3">
 													<HStack className="items-center gap-2">

@@ -36,7 +36,7 @@ describe('base visual independente', () => {
 		expect(active.filter((file) => /from ['"](?:firebase\/(?:functions|storage|ai|remote-config)|@react-native-firebase)/.test(fs.readFileSync(file, 'utf8')))).toEqual([]);
 	});
 
-	it('mantém todos os arquivos de tela e de rota inventariados antes da remoção', () => {
+	it('mantém o inventário de telas e rotas alinhado com o app ativo', () => {
 		const inventory = JSON.parse(fs.readFileSync('docs/backend-removal-manifest.json', 'utf8')) as {
 			preservedScreens: string[];
 			preservedRoutes: string[];

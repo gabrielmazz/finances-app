@@ -4,7 +4,7 @@ import { financialLedgerAllowsWrites, investmentWritesEnabled, selectedFinancial
 // A preferência local não habilita módulos cuja reconstrução ainda não terminou.
 const availableRoutes: ReadonlySet<RouteVisibilityKey> = new Set([
 	'homeDashboard', 'addRegisterBank', 'addRegisterTag', 'addRegisterGain', 'addRegisterExpenses', 'bankMovements', 'profile',
-	'addUserRelation', 'categoryAnalysis',
+	'addUserRelation', 'categoryAnalysis', 'financialForecast',
 ]);
 
 export function isRebuiltRoute(key: RouteVisibilityKey): boolean {

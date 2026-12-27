@@ -7,7 +7,7 @@ export const copyPdfToNamedCacheFile = async (sourceUri: string, fileName: strin
 		return sourceUri;
 	}
 
-	const directory = isolateRequest ? `${FileSystem.cacheDirectory}assistant-report-${Date.now()}-${Math.random().toString(36).slice(2)}/` : FileSystem.cacheDirectory;
+	const directory = isolateRequest ? `${FileSystem.cacheDirectory}financial-report-${Date.now()}-${Math.random().toString(36).slice(2)}/` : FileSystem.cacheDirectory;
 	if (isolateRequest) await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
 	const destinationUri = `${directory}${fileName}`;
 

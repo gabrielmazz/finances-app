@@ -4,7 +4,7 @@ import React from 'react';
 import { POST_SUBMIT_SCREEN_OPTIONS,type PostSubmitScreenKey } from '@/contexts/PostSubmitBehaviorContext';
 import { isRebuiltRoute } from '@/utils/availableRoutes';
 
-export type RouteVisibilityKey = PostSubmitScreenKey | 'lumusAssistant' | 'annotations'
+export type RouteVisibilityKey = PostSubmitScreenKey
 	| 'homeDashboard' | 'bankMovements' | 'categoryAnalysis' | 'financialForecast' | 'bankBalanceAdjustment' | 'profile';
 
 export type RouteVisibilityByKey = Record<RouteVisibilityKey, boolean>;
@@ -20,8 +20,6 @@ type RouteVisibilityContextValue = {
 const STORAGE_KEY = '@finances/route-visibility:frontend-v1';
 const routeVisibilityKeys: RouteVisibilityKey[] = [
 	...POST_SUBMIT_SCREEN_OPTIONS.map((item) => item.key),
-	'lumusAssistant',
-	'annotations',
 	'homeDashboard',
 	'bankMovements',
 	'categoryAnalysis',

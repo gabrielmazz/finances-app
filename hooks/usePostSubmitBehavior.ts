@@ -41,9 +41,6 @@ const navigateToPostSubmitDestination = (destination: PostSubmitDestinationKey) 
 		case 'addRegisterGain':
 			redirectToRoute(APP_ROUTE_PATHS.addRegisterGain);
 			return;
-		case 'registerMonthlyBalance':
-			redirectToRoute(APP_ROUTE_PATHS.registerMonthlyBalance);
-			return;
 		case 'transferScreen':
 			redirectToRoute(APP_ROUTE_PATHS.transferScreen);
 			return;

@@ -19,10 +19,8 @@ const platformRoute = (path: string) => `${APP_PLATFORM_PREFIX}${path}`;
 export const APP_ROUTE_PATHS = {
 	login: platformRoute(''),
 	home: platformRoute('/home'),
-	lumusAssistant: platformRoute('/lumus-assistant'),
 	categoryAnalysis: platformRoute('/category-analysis'),
 	financialForecast: platformRoute('/financial-forecast'),
-	annotations: platformRoute('/annotations'),
 	addRegisterBank: platformRoute('/add-register-bank'),
 	addRegisterExpenses: platformRoute('/add-register-expenses'),
 	addRegisterGain: platformRoute('/add-register-gain'),
@@ -34,7 +32,6 @@ export const APP_ROUTE_PATHS = {
 	addUserRelation: platformRoute('/add-user-relation'),
 	profile: platformRoute('/profile'),
 	screenSettings: platformRoute('/screen-settings'),
-	registerMonthlyBalance: platformRoute('/register-monthly-balance'),
 	bankMovements: platformRoute('/bank-movements'),
 	bankBalanceAdjustment: platformRoute('/bank-balance-adjustment'),
 	bankSummary: platformRoute('/bank-summary'),
@@ -62,12 +59,9 @@ export const ROUTE_VISIBILITY_PATHS: Record<RouteVisibilityKey, readonly AppRout
 	addFinance: [APP_ROUTE_PATHS.financialList, APP_ROUTE_PATHS.addFinance],
 	addRescue: [APP_ROUTE_PATHS.addRescue],
 	transferScreen: [APP_ROUTE_PATHS.transferScreen],
-	registerMonthlyBalance: [APP_ROUTE_PATHS.registerMonthlyBalance],
 	addRegisterBank: [APP_ROUTE_PATHS.addRegisterBank],
 	addRegisterTag: [APP_ROUTE_PATHS.addRegisterTag],
 	addUserRelation: [APP_ROUTE_PATHS.addUserRelation],
-	lumusAssistant: [APP_ROUTE_PATHS.lumusAssistant],
-	annotations: [APP_ROUTE_PATHS.annotations],
 };
 
 export const getRouteVisibilityKeyForPath = (pathname: AppRoutePath): RouteVisibilityKey | null => {
@@ -92,8 +86,6 @@ export const getPostSubmitDestinationPath = (destination: PostSubmitDestinationK
 			return APP_ROUTE_PATHS.addRegisterExpenses;
 		case 'addRegisterGain':
 			return APP_ROUTE_PATHS.addRegisterGain;
-		case 'registerMonthlyBalance':
-			return APP_ROUTE_PATHS.registerMonthlyBalance;
 		case 'transferScreen':
 			return APP_ROUTE_PATHS.transferScreen;
 		case 'addRescue':

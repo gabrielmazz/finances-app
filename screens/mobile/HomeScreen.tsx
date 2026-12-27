@@ -39,16 +39,6 @@ import {
 } from '@/components/ui/checkbox';
 import { Image } from '@/components/ui/image';
 import {
-Modal,
-ModalBackdrop,
-ModalBody,
-ModalCloseButton,
-ModalContent,
-ModalFooter,
-ModalHeader,
-ModalTitle,
-} from '@/components/ui/modal';
-import {
 Popover,
 PopoverBackdrop,
 PopoverBody,
@@ -70,7 +60,7 @@ import { PieChart } from 'react-native-gifted-charts';
 import { getLumusMandatoryMovementTone } from '@/design-system/tokens';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
-import { ArrowDownCircle,ArrowUpCircle,CalendarDays,Info } from 'lucide-react-native';
+import { ArrowDownCircle,ArrowUpCircle,Info } from 'lucide-react-native';
 import HomeScreenIllustration from '../../assets/UnDraw/homeScreen.svg';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
@@ -357,10 +347,6 @@ export default function HomeScreen() {
 		heroHeight,
 		infoCardStyle,
 		insets,
-		modalContentClassName,
-		submitButtonCancelClassName,
-		submitButtonClassName,
-		submitButtonTextClassName,
 		skeletonBaseColor,
 		skeletonHighlightColor,
 		webDashboardClassNames,
@@ -394,8 +380,6 @@ export default function HomeScreen() {
 		</Popover>
 	);
 
-	const [isMonthlyBalanceModalOpen, setIsMonthlyBalanceModalOpen] = React.useState(false);
-	const [dismissedMonthlyBalancePromptKey, setDismissedMonthlyBalancePromptKey] = React.useState<string | null>(null);
 	const [currentUserFirstName] = React.useState<string | null>(authDisplayFirstName);
 	const homeReadError = overview.error || overview.warning;
 	const [isRefreshing, setIsRefreshing] = React.useState(false);
@@ -458,39 +442,6 @@ export default function HomeScreen() {
 	const currentMonthGainsByBankId = overview.data.currentMonthGainsByBankId;
 
 	const investmentPortfolio = investments.data.portfolio;
-	// Segue [[Balanço Mensal]]: banco sem snapshot do mês corrente não tem saldo confiável.
-	const missingMonthlyBalanceBanks = React.useMemo(
-		() => bankBalances.filter(bank => bank.balanceInCents === null),
-		[bankBalances],
-	);
-	const monthlyBalancePromptKey = React.useMemo(() => {
-		if (missingMonthlyBalanceBanks.length === 0) {
-			return null;
-		}
-
-		return [...missingMonthlyBalanceBanks]
-			.map(bank => bank.id)
-			.sort((left, right) => left.localeCompare(right))
-			.join('|');
-	}, [missingMonthlyBalanceBanks]);
-	const currentMonthReferenceLabel = React.useMemo(
-		() =>
-			new Intl.DateTimeFormat('pt-BR', {
-				month: 'long',
-				year: 'numeric',
-			}).format(new Date()),
-		[],
-	);
-	const missingMonthlyBalanceBankNamesPreview = React.useMemo(() => {
-		const visibleBankNames = missingMonthlyBalanceBanks.slice(0, 3).map(bank => bank.name);
-		const remainingCount = missingMonthlyBalanceBanks.length - visibleBankNames.length;
-
-		if (remainingCount <= 0) {
-			return visibleBankNames.join(', ');
-		}
-
-		return `${visibleBankNames.join(', ')} e mais ${remainingCount}`;
-	}, [missingMonthlyBalanceBanks]);
 	const bankCarouselItems = React.useMemo<HomeBankCarouselItem[]>(() => {
 		const bankItems = bankBalances.map<HomeBankCarouselItem>(bank => ({
 			...bank,
@@ -610,49 +561,6 @@ export default function HomeScreen() {
 		);
 	}, [investmentDistributionItems, selectedInvestmentPopoverTarget]);
 
-	React.useEffect(() => {
-		if (overview.loading) {
-			setDismissedMonthlyBalancePromptKey(null);
-			setIsMonthlyBalanceModalOpen(false);
-		}
-	}, [overview.loading]);
-
-	React.useEffect(() => {
-		if (
-			overview.loading ||
-			overview.error ||
-			!monthlyBalancePromptKey ||
-			dismissedMonthlyBalancePromptKey === monthlyBalancePromptKey
-		) {
-			return;
-		}
-
-		// Legacy ambiguity is explained inline; never prompt another opening.
-		setIsMonthlyBalanceModalOpen(false);
-	}, [
-		dismissedMonthlyBalancePromptKey,
-		monthlyBalancePromptKey,
-		overview.error,
-		overview.loading,
-	]);
-
-	const handleCloseMonthlyBalanceModal = React.useCallback(() => {
-		if (monthlyBalancePromptKey) {
-			setDismissedMonthlyBalancePromptKey(monthlyBalancePromptKey);
-		}
-
-		setIsMonthlyBalanceModalOpen(false);
-	}, [monthlyBalancePromptKey]);
-
-	const handleOpenMonthlyBalanceRegistration = React.useCallback(() => {
-		if (monthlyBalancePromptKey) {
-			setDismissedMonthlyBalancePromptKey(monthlyBalancePromptKey);
-		}
-
-		setIsMonthlyBalanceModalOpen(false);
-		navigateToRoute(APP_ROUTE_PATHS.bankMovements);
-	}, [monthlyBalancePromptKey]);
-
 	const selectedInvestmentPopoverColor = React.useMemo(() => {
 		if (!selectedInvestmentPopoverInvestment) {
 			return null;
@@ -678,15 +586,6 @@ export default function HomeScreen() {
 			shadowColor: hexToRgba(accentColor, isDarkMode ? 0.38 : 0.22) ?? accentColor,
 		};
 	}, [isDarkMode, selectedInvestmentPopoverColor]);
-	const monthlyBalanceModalPalette = React.useMemo(
-		() => ({
-			iconBackground: isDarkMode ? 'rgba(250, 204, 21, 0.16)' : '#FEF9C3',
-			iconColor: isDarkMode ? '#FDE047' : '#CA8A04',
-			submitIconColor: isDarkMode ? '#0F172A' : '#FFFFFF',
-		}),
-		[isDarkMode],
-	);
-
 	React.useEffect(() => {
 		if (!selectedInvestmentPopoverTarget) {
 			return;
@@ -1582,76 +1481,6 @@ export default function HomeScreen() {
 						</View>
 					</View>
 
-					<Modal isOpen={isMonthlyBalanceModalOpen} onClose={handleCloseMonthlyBalanceModal}>
-						<ModalBackdrop />
-						<ModalContent className={`max-w-[380px] ${modalContentClassName}`}>
-							<ModalHeader>
-								<ModalTitle>Contas antigas em conciliação</ModalTitle>
-								<ModalCloseButton onPress={handleCloseMonthlyBalanceModal} />
-							</ModalHeader>
-
-							<ModalBody>
-								<VStack className="gap-4">
-									<HStack className="items-start gap-3">
-										<View
-											className="h-11 w-11 items-center justify-center rounded-2xl"
-											style={{
-												backgroundColor: monthlyBalanceModalPalette.iconBackground,
-											}}
-										>
-											<CalendarDays size={22} color={monthlyBalanceModalPalette.iconColor} />
-										</View>
-
-										<VStack className="flex-1 gap-1">
-											<Text className={`${bodyText} text-sm leading-5`}>
-												Revise as contas antigas: {currentMonthReferenceLabel} para manter o
-												resumo dos bancos correto.
-											</Text>
-											<Text className={`${helperText} text-xs leading-4`}>
-												{missingMonthlyBalanceBanks.length === 1
-													? `Conta pendente: ${missingMonthlyBalanceBankNamesPreview}.`
-													: `Contas pendentes: ${missingMonthlyBalanceBankNamesPreview}.`}
-											</Text>
-										</VStack>
-									</HStack>
-								</VStack>
-							</ModalBody>
-
-							<ModalFooter className="pt-2">
-								<HStack className="w-full items-center gap-3 pt-4">
-									<Button
-										action="secondary"
-										className={`${submitButtonCancelClassName} min-w-0 flex-1 px-3`}
-										onPress={handleCloseMonthlyBalanceModal}
-									>
-										<ButtonText
-											className={`${bodyText} text-center text-sm`}
-											numberOfLines={1}
-											adjustsFontSizeToFit
-											minimumFontScale={0.86}
-										>
-											Agora não
-										</ButtonText>
-									</Button>
-
-									<Button
-										className={`${submitButtonClassName} min-w-0 flex-1 px-3`}
-										onPress={handleOpenMonthlyBalanceRegistration}
-									>
-										<CalendarDays size={16} color={monthlyBalanceModalPalette.submitIconColor} />
-										<ButtonText
-											className={`${submitButtonTextClassName} text-center text-sm`}
-											numberOfLines={1}
-											adjustsFontSizeToFit
-											minimumFontScale={0.86}
-										>
-											Registrar saldo
-										</ButtonText>
-									</Button>
-								</HStack>
-							</ModalFooter>
-						</ModalContent>
-					</Modal>
 				</View>
 			</View>
 		</SafeAreaView>

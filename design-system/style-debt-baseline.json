@@ -65,12 +65,6 @@
     "arbitraryTailwindValues": 1,
     "useScreenStyles": 0
   },
-  "components/ui/chatAi/index.tsx": {
-    "inlineStyleProps": 5,
-    "rawHexLiterals": 2,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
   "components/ui/checkbox/index.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 0,
@@ -197,18 +191,6 @@
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 1
   },
-  "components/mobile/assistant/assistant-cards.native.tsx": {
-    "inlineStyleProps": 89,
-    "rawHexLiterals": 50,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "components/mobile/assistant/assistant-route-boundary.native.tsx": {
-    "inlineStyleProps": 2,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 1
-  },
   "components/mobile/categories/category-availability-selector.native.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 2,
@@ -248,12 +230,6 @@
   "components/uiverse/reports/financial-forecast-chart.tsx": {
     "inlineStyleProps": 2,
     "rawHexLiterals": 2,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "components/uiverse/annotations/annotation-markdown-editor.tsx": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 12,
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 0
   },
@@ -341,18 +317,6 @@
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 1
   },
-  "components/web/assistant/assistant-route-boundary.web.tsx": {
-    "inlineStyleProps": 2,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 1
-  },
-  "components/web/assistant/assistant-cards.web.tsx": {
-    "inlineStyleProps": 89,
-    "rawHexLiterals": 46,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
   "components/web/motion/AnimatedContent.jsx": {
     "inlineStyleProps": 1,
     "rawHexLiterals": 0,
@@ -431,27 +395,9 @@
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 0
   },
-  "screens/mobile/AddRegisterMonthlyBalanceScreen.tsx": {
-    "inlineStyleProps": 10,
-    "rawHexLiterals": 7,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 1
-  },
   "screens/mobile/BankMovementsScreen.tsx": {
     "inlineStyleProps": 80,
     "rawHexLiterals": 137,
-    "arbitraryTailwindValues": 1,
-    "useScreenStyles": 1
-  },
-  "screens/mobile/LumusAssistantScreen.tsx": {
-    "inlineStyleProps": 6,
-    "rawHexLiterals": 2,
-    "arbitraryTailwindValues": 8,
-    "useScreenStyles": 1
-  },
-  "screens/mobile/LocalAnnotationsScreen.tsx": {
-    "inlineStyleProps": 7,
-    "rawHexLiterals": 0,
     "arbitraryTailwindValues": 1,
     "useScreenStyles": 1
   },
@@ -581,23 +527,11 @@
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 1
   },
-  "screens/web/AddRegisterMonthlyBalanceScreen.web.tsx": {
-    "inlineStyleProps": 10,
-    "rawHexLiterals": 7,
-    "arbitraryTailwindValues": 1,
-    "useScreenStyles": 1
-  },
   "screens/web/AddUserRelationScreen.web.tsx": {
     "inlineStyleProps": 8,
     "rawHexLiterals": 2,
     "arbitraryTailwindValues": 1,
     "useScreenStyles": 1
-  },
-  "screens/web/LumusAssistantScreen.web.tsx": {
-    "inlineStyleProps": 3,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
   },
   "screens/web/AddMandatoryGainsScreen.web.tsx": {
     "inlineStyleProps": 9,
@@ -695,27 +629,9 @@
     "arbitraryTailwindValues": 1,
     "useScreenStyles": 1
   },
-  "utils/annotationRichText.ts": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 1,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
   "utils/mandatoryPeriodSummaryPdf.ts": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 38,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "utils/categoryAnalysisPdf.ts": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 38,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
-  "utils/localNotifications.ts": {
-    "inlineStyleProps": 0,
-    "rawHexLiterals": 1,
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 0
   },
