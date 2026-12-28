@@ -1,5 +1,5 @@
 import { validCents } from './money';
-import { validId } from './banks';
+import { validId, type BankAccount } from './banks';
 import type { CategorySource } from './categories';
 import { referenceInstant } from './referenceTime';
 import { financialDateKey } from '../utils/financialCivilDate';
@@ -33,6 +33,7 @@ export type Movement = MovementInput & {
 };
 export type BankOperationInput = Pick<MovementInput, 'amountCents' | 'date' | 'time' | 'referenceTreatment' | 'explanation'> & { accountId: string };
 export type BankTransferInput = BankOperationInput & { destinationAccountId: string; destinationReferenceTreatment?: ReferenceChoice };
+export const CASH_DEPOSIT_MOVEMENT_NAME = 'Depósito bancário';
 export type BankLedgerInput = BankOperationInput & Pick<MovementInput, 'name' | 'type' | 'paymentFormats'> & (
   { operation: 'cash-withdrawal' } |
   { operation: 'balance-adjustment'; adjustmentPreviousBalanceCents: number; adjustmentTargetBalanceCents: number } |
@@ -114,4 +115,42 @@ export function hasAmbiguousMovementIds(items: { id: string; type: string; stora
     seen.set(key, item.storageSource);
   }
   return false;
+}
+
+export class MovementReferenceConfirmationRequired extends Error {
+  constructor(readonly accountId: string, readonly accountName: string, readonly referenceAt: Date) {
+    super('movements/reference-confirmation-required');
+  }
+}
+
+export function reconcileMovement<T extends Pick<MovementInput, 'date' | 'time' | 'paymentMethod' | 'referenceTreatment'>>(account: BankAccount, value: T, preserveOccurrence = false): T {
+  const { date, time, referenceTreatment } = value;
+  if ('paymentMethod' in value && value.paymentMethod === 'credit') return value;
+  if (!account.openingDate) throw Error('movements/invalid-account');
+  if (account.referenceAt) {
+    const day = movementDate(date).getTime();
+    const referenceDay = financialDateKey(account.referenceAt);
+    if (day < referenceDay) {
+      if (referenceTreatment !== undefined && referenceTreatment !== 'historical') throw Error('movements/invalid-reference-treatment');
+      return { ...value, referenceTreatment: 'historical' };
+    }
+    if (day === referenceDay) {
+      if (referenceTreatment === 'included' || referenceTreatment === 'after') return value;
+      if (referenceTreatment !== undefined) throw Error('movements/invalid-reference-treatment');
+      if (!time) throw new MovementReferenceConfirmationRequired(account.id, account.name, account.referenceAt);
+      if (movementInstant(date, time) <= account.referenceAt) {
+        if (preserveOccurrence) return { ...value, referenceTreatment: 'included' };
+        throw Error('movements/before-reference');
+      }
+      return value;
+    }
+    // Older references around the UTC-02/UTC-03 boundary can need an explicit
+    // classification in Rules even when the São Paulo day is known to be later.
+    if (!time && (referenceTreatment === undefined || referenceTreatment === 'after') && account.referenceAt.getUTCFullYear() < 2020 &&
+      date === new Date(account.referenceAt.getTime() - 2 * 3600000).toISOString().slice(0, 10)) {
+      return { ...value, referenceTreatment: 'after' };
+    }
+  } else if (date < account.openingDate) throw Error('movements/before-opening');
+  if (referenceTreatment !== undefined) throw Error('movements/invalid-reference-treatment');
+  return value;
 }

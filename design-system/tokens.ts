@@ -137,6 +137,30 @@ export const LUMUS_CREDIT_MOVEMENT_TONE = {
 	cardGradient: LUMUS_INVESTMENT_BASE_TONE.cardGradient,
 };
 
+export const LUMUS_CASH_RESCUE_TONE = {
+	accentColor: '#06B6D4',
+	amountColor: '#06B6D4',
+	lineColor: 'rgba(6, 182, 212, 0.3)',
+	iconGradient: ['#0E7490', '#22D3EE'] as [string, string],
+	cardGradient: ['#0E7490', '#22D3EE'] as [string, string],
+};
+
+export const LUMUS_BANK_TRANSFER_TONE = {
+	accentColor: '#F59E0B',
+	amountColor: '#F59E0B',
+	lineColor: 'rgba(245, 158, 11, 0.3)',
+	iconGradient: ['#92400E', '#F59E0B'] as [string, string],
+	cardGradient: ['#78350F', '#F59E0B'] as [string, string],
+};
+
+export const LUMUS_CASH_DEPOSIT_TONE = {
+	accentColor: LUMUS_MANDATORY_PENDING_COLORS.gain.light.accent,
+	amountColor: LUMUS_MANDATORY_PENDING_COLORS.gain.light.accent,
+	lineColor: LUMUS_MANDATORY_PENDING_COLORS.gain.light.line,
+	iconGradient: LUMUS_MANDATORY_PENDING_COLORS.gain.gradient,
+	cardGradient: LUMUS_MANDATORY_PENDING_COLORS.gain.gradient,
+};
+
 export const LUMUS_LAYOUT_TOKENS = {
 	contentMaxWidth: 1180,
 	compactBreakpoint: 1024,

@@ -1,4 +1,8 @@
 import AppUpdate from '@/components/app/app-update';
+import ConfigurationAccordionCard from '@/components/app/configuration-accordion-card';
+import ThemeSettingsIllustration from '@/assets/UnDraw/themeSettings.svg';
+import AppUpdateIllustration from '@/assets/UnDraw/appUpdate.svg';
+import FinancialRemindersIllustration from '@/assets/UnDraw/financialReminders.svg';
 import FinancialReminderSettings from '@/components/app/financial-reminder-settings';
 import { Input, InputField } from '@/components/ui/input';
 import {
@@ -194,7 +198,7 @@ const accordionItems: AccordionItem[] = [
 		title: 'Tema do aplicativo',
 		content: 'Alterne entre o modo claro e escuro para personalizar a aparência do app.',
 		cardTitle: 'Aparência do aplicativo',
-		Illustration: ConfigurationIllustration,
+		Illustration: ThemeSettingsIllustration,
 		showThemeSwitch: true,
 	},
 	{
@@ -202,7 +206,7 @@ const accordionItems: AccordionItem[] = [
 		group: 'advanced',
 		title: 'Atualizações do aplicativo',
 		content: 'Verifique se existe uma nova revisão e aplique a atualização quando estiver disponível.',
-		Illustration: ConfigurationIllustration,
+		Illustration: AppUpdateIllustration,
 		showAppUpdate: true,
 	},
 	{
@@ -210,7 +214,7 @@ const accordionItems: AccordionItem[] = [
 		group: 'advanced',
 		title: 'Notificações financeiras',
 		content: 'Gerencie o recebimento de lembretes no Android.',
-		Illustration: ConfigurationIllustration,
+		Illustration: FinancialRemindersIllustration,
 		showFinancialReminders: true,
 	},
 ];
@@ -255,7 +259,6 @@ type PaginatedTableResult<T> = {
 
 // Limite por página segue a convenção documentada em [[Configurações]].
 const CONFIGURATIONS_TABLE_PAGE_SIZE = 5;
-const CONFIGURATION_ACCORDION_ILLUSTRATION_SIZE = 82;
 
 const getTagReferenceMessage = (references: TagReferenceSummary) => {
 	const items = [
@@ -1205,51 +1208,18 @@ export default function ConfigurationsScreen() {
 	);
 
 	const renderAccordionCard = React.useCallback(
-		(
-			item: AccordionItem,
-			{
-				children,
-				action,
-			}: {
-				children?: React.ReactNode;
-				action?: React.ReactNode;
-			} = {},
-		) => {
-			const Illustration = item.Illustration;
-
-			return (
-				<Box className={`${notTintedCardClassName} px-4 py-4`}>
-					<VStack className="gap-4">
-						<HStack className="items-center gap-4">
-							<View
-								className="shrink-0 items-center justify-center"
-								style={{
-									width: CONFIGURATION_ACCORDION_ILLUSTRATION_SIZE,
-									height: CONFIGURATION_ACCORDION_ILLUSTRATION_SIZE,
-								}}
-							>
-								<Illustration
-									width={CONFIGURATION_ACCORDION_ILLUSTRATION_SIZE}
-									height={CONFIGURATION_ACCORDION_ILLUSTRATION_SIZE}
-									className="opacity-90"
-								/>
-							</View>
-							<VStack className="min-w-0 flex-1 gap-1">
-								<Text className="text-base font-semibold">
-									{item.cardTitle ?? item.title}
-								</Text>
-								<Text className={`${helperText} text-sm leading-5`}>
-									{item.content}
-								</Text>
-							</VStack>
-						</HStack>
-						{children}
-						{action}
-					</VStack>
-				</Box>
-			);
-		},
-		[helperText, notTintedCardClassName],
+		(item: AccordionItem, { children, action }: { children?: React.ReactNode; action?: React.ReactNode } = {}) => (
+			<ConfigurationAccordionCard
+				title={item.cardTitle ?? item.title}
+				description={item.content}
+				Illustration={item.Illustration}
+				action={action}
+				testID={`configuration-card-${item.id}`}
+			>
+				{children}
+			</ConfigurationAccordionCard>
+		),
+		[],
 	);
 
 	const renderTablePagination = React.useCallback(
@@ -1374,8 +1344,8 @@ export default function ConfigurationsScreen() {
 												</AccordionHeader>
 
 												<AccordionContent className="px-0">
-											{item.showAppUpdate && openConfigurationSection === item.id ? <AppUpdate /> : null}
-										{item.showFinancialReminders && openConfigurationSection === item.id ? <FinancialReminderSettings /> : null}
+											{item.showAppUpdate && openConfigurationSection === item.id ? <AppUpdate Illustration={item.Illustration} /> : null}
+										{item.showFinancialReminders && openConfigurationSection === item.id ? <FinancialReminderSettings Illustration={item.Illustration} /> : null}
 
 													{item.showBanksTable ? (
 														<VStack className="gap-3">

@@ -1,6 +1,8 @@
 [
   {
-    "files": ["screens/mobile/PerfilPersonScreen.tsx"],
+    "files": [
+      "screens/mobile/PerfilPersonScreen.tsx"
+    ],
     "reason": "O ScrollView reserva espaço calculado pelo teclado, e o hero/sheet acompanham viewport e safe area.",
     "limitation": "Teclado, safe area e altura do hero mudam em runtime e não podem ser representados por classes estáticas.",
     "risk": "Mudanças no teclado ou safe area podem encobrir controles ou desalojar a sobreposição do sheet.",
@@ -8,7 +10,10 @@
     "owner": "profile-ui"
   },
   {
-    "files": ["components/ui/gluestack-ui-provider/index.tsx", "components/ui/gluestack-ui-provider/config.ts"],
+    "files": [
+      "components/ui/gluestack-ui-provider/index.tsx",
+      "components/ui/gluestack-ui-provider/config.ts"
+    ],
     "reason": "O provider Gluestack injeta variáveis CSS por meio da propriedade style.",
     "limitation": "A API do provider não aceita as variáveis de tema por className.",
     "risk": "Alterações no formato das variáveis podem quebrar claro/escuro.",
@@ -16,7 +21,10 @@
     "owner": "design-system"
   },
   {
-    "files": ["components/mobile/recurring/date-calendar.native.tsx", "components/web/recurring/date-calendar.web.tsx"],
+    "files": [
+      "components/mobile/recurring/date-calendar.native.tsx",
+      "components/web/recurring/date-calendar.web.tsx"
+    ],
     "reason": "O ScrollView do modal de resumo recebe contentContainerStyle pela API do React Native.",
     "limitation": "A composição do conteúdo interno não possui contentContainerClassName compatível em todas as plataformas.",
     "risk": "O conteúdo pode voltar a ocupar toda a altura se a API da biblioteca mudar.",
@@ -24,7 +32,9 @@
     "owner": "recurring-ui"
   },
   {
-    "files": ["components/mobile/feedback/notifier-alert.native.tsx"],
+    "files": [
+      "components/mobile/feedback/notifier-alert.native.tsx"
+    ],
     "reason": "react-native-notifier recebe containerStyle e cores resolvidas por uma API imperativa.",
     "limitation": "A biblioteca não oferece className/NativeWind na configuração de Notifier.showNotification.",
     "risk": "O toast pode divergir dos tokens se o adaptador for ignorado.",
@@ -32,7 +42,9 @@
     "owner": "feedback-ui"
   },
   {
-    "files": ["components/shared/banks/bank-card-surface.tsx"],
+    "files": [
+      "components/shared/banks/bank-card-surface.tsx"
+    ],
     "reason": "A cor do cartão é um dado do banco e alimenta gradientes SVG e sombra por plataforma em runtime.",
     "limitation": "Cores arbitrárias de dados não podem ser enumeradas como classes Tailwind; React Native Web exige boxShadow em vez dos props de sombra legados.",
     "risk": "Uma cor escolhida pelo usuário pode produzir contraste insuficiente.",
@@ -40,7 +52,10 @@
     "owner": "banking-ui"
   },
   {
-    "files": ["components/web/visuals/Grainient.jsx", "components/web/visuals/Grainient.css"],
+    "files": [
+      "components/web/visuals/Grainient.jsx",
+      "components/web/visuals/Grainient.css"
+    ],
     "reason": "O efeito WebGL exige uniforms numéricos, canvas e clip-path controlados pela API OGL.",
     "limitation": "Uniforms e dimensões do canvas não são representáveis por classes.",
     "risk": "Uso excessivo de GPU ou contraste variável.",
@@ -48,7 +63,10 @@
     "owner": "web-visuals"
   },
   {
-    "files": ["components/web/visuals/StrokeText.jsx", "components/web/visuals/StrokeText.css"],
+    "files": [
+      "components/web/visuals/StrokeText.jsx",
+      "components/web/visuals/StrokeText.css"
+    ],
     "reason": "A animação de traço depende de atributos SVG, medidas de texto e timeline GSAP.",
     "limitation": "Atributos SVG calculados e a variável de altura não são classes estáticas.",
     "risk": "Movimento excessivo e diferenças entre fontes.",
@@ -56,7 +74,10 @@
     "owner": "web-visuals"
   },
   {
-    "files": ["components/web/visuals/Carousel.jsx", "components/web/visuals/Carousel.css"],
+    "files": [
+      "components/web/visuals/Carousel.jsx",
+      "components/web/visuals/Carousel.css"
+    ],
     "reason": "O carrossel legado usa Embla e propriedades CSS calculadas para perspectiva e posicionamento.",
     "limitation": "Transformações por índice e variáveis CSS mudam continuamente em runtime.",
     "risk": "CSS local pode divergir da escala canônica.",
@@ -64,7 +85,10 @@
     "owner": "web-visuals"
   },
   {
-    "files": ["components/web/navigation/StaggeredMenu.jsx", "components/web/navigation/StaggeredMenu.css"],
+    "files": [
+      "components/web/navigation/StaggeredMenu.jsx",
+      "components/web/navigation/StaggeredMenu.css"
+    ],
     "reason": "O menu animado usa seletores DOM e estados data controlados por uma timeline GSAP.",
     "limitation": "Parte da animação depende de regras descendentes e variáveis CSS coordenadas com consultas DOM.",
     "risk": "A folha local pode criar uma segunda paleta.",
@@ -72,15 +96,9 @@
     "owner": "navigation-ui"
   },
   {
-    "files": ["components/uiverse/**/*.tsx"],
-    "reason": "Gráficos Mantine, Recharts e Expo DOM recebem cores, dimensões e conteúdo de iframe por propriedades JavaScript.",
-    "limitation": "As bibliotecas não resolvem classes NativeWind para todos os elementos internos.",
-    "risk": "Paletas e foco podem divergir entre gráficos.",
-    "alternative": "Usar tokens resolvidos do design system e classes nos containers.",
-    "owner": "data-visualization"
-  },
-  {
-    "files": ["screens/web/AddFinanceScreen.web.tsx"],
+    "files": [
+      "screens/web/AddFinanceScreen.web.tsx"
+    ],
     "reason": "O hero Web combina a altura calculada do viewport com camadas absolutas exigidas pelo canvas Grainient e pela imagem de fundo do React Native Web.",
     "limitation": "A altura do hero e o posicionamento das camadas dependem de dimensões em runtime que as classes NativeWind não conseguem resolver.",
     "risk": "Uma alteração no shell ou no canvas pode desalojar a sobreposição entre hero e sheet.",
@@ -88,15 +106,9 @@
     "owner": "web-investments"
   },
   {
-    "files": ["screens/web/LumusAssistantScreen.web.tsx"],
-    "reason": "O hero do assistente segue a composição Web de despesas; a imagem React Native requer posicionamento e dimensões explícitos, enquanto altura/safe area do hero e sobreposição do sheet dependem do viewport.",
-    "limitation": "O tamanho do hero e a dimensão da imagem precisam acompanhar o viewport no runtime.",
-    "risk": "Mudanças no empilhamento podem expor o fundo do shell ou ocultar a animação sobre o wallpaper.",
-    "alternative": "A geometria fixa permanece nas classes compartilhadas; os estilos inline ficam limitados à imagem e aos valores calculados do viewport.",
-    "owner": "assistant-ui"
-  },
-  {
-    "files": ["design-system/mantine.ts"],
+    "files": [
+      "design-system/mantine.ts"
+    ],
     "reason": "Mantine expõe classNames, CSS variables e styles para partes internas que não recebem classes NativeWind diretamente.",
     "limitation": "O prop styles aceita propriedades inline sem pseudo-seletores; Tabs e TagsInput expõem estados internos por atributos próprios.",
     "risk": "Uma atualização do Mantine pode renomear slots ou variáveis.",
@@ -104,7 +116,9 @@
     "owner": "design-system"
   },
   {
-    "files": ["components/uiverse/categories/category-analysis-bank-donut-chart.tsx"],
+    "files": [
+      "components/uiverse/categories/category-analysis-bank-donut-chart.tsx"
+    ],
     "reason": "O DonutChart Mantine é isolado em Expo DOM; a camada HTML central depende do tamanho dinâmico do gráfico e de posicionamento absoluto.",
     "limitation": "O NativeWind da tela não estiliza de forma confiável elementos HTML dentro do documento Expo DOM; Mantine e Recharts recebem dimensões/cores por props.",
     "risk": "A camada central pode perder alinhamento se a geometria do gráfico for alterada sem atualizar seu tamanho responsivo.",
@@ -112,7 +126,9 @@
     "owner": "data-visualization"
   },
   {
-    "files": ["app.json"],
+    "files": [
+      "app.json"
+    ],
     "reason": "O plugin nativo do DateTimePicker exige cores Android serializadas no manifesto Expo.",
     "limitation": "O arquivo JSON de configuração não pode importar tokens TypeScript nem interpretar classes.",
     "risk": "A paleta nativa pode divergir se esses valores forem alterados isoladamente.",
@@ -120,7 +136,9 @@
     "owner": "native-platform"
   },
   {
-    "files": ["screens/web/PerfilPersonScreen.web.tsx"],
+    "files": [
+      "screens/web/PerfilPersonScreen.web.tsx"
+    ],
     "reason": "A altura do hero e a sobreposição do sheet dependem do viewport/safe area; a imagem React Native no Web precisa cobrir explicitamente a camada absoluta.",
     "limitation": "Essas dimensões mudam em runtime e a imagem não cobre o hero de forma confiável apenas com classes NativeWind no DOM.",
     "risk": "Alterações no empilhamento podem revelar o fundo escuro do shell ou deixar uma faixa lateral sem wallpaper.",
@@ -128,7 +146,9 @@
     "owner": "profile-ui"
   },
   {
-    "files": ["screens/web/AddRegisterBankScreen.web.tsx"],
+    "files": [
+      "screens/web/AddRegisterBankScreen.web.tsx"
+    ],
     "reason": "A altura do hero, a sobreposição do sheet e o espaço de rolagem do teclado dependem das dimensões atuais do viewport e da safe area.",
     "limitation": "A geometria muda em runtime e o ScrollView não expõe a mesma API de classe para seu contentContainerStyle em todas as plataformas.",
     "risk": "Uma alteração no viewport ou na área segura pode cobrir os campos ou quebrar a sobreposição entre o hero e o formulário.",
@@ -136,7 +156,10 @@
     "owner": "banking-ui"
   },
   {
-    "files": ["screens/mobile/FinancialForecastScreen.tsx", "screens/web/FinancialForecastScreen.web.tsx"],
+    "files": [
+      "screens/mobile/FinancialForecastScreen.tsx",
+      "screens/web/FinancialForecastScreen.web.tsx"
+    ],
     "reason": "A sobreposição do hero usa viewport/safe area em runtime; ScrollView, Expo DOM e expo-linear-gradient recebem geometria por APIs de plataforma. O resumo projetado aplica o gradiente semântico positivo/negativo compartilhado com a Análise por Categoria.",
     "limitation": "As classes não resolvem altura do hero, recuo do conteúdo rolável, tamanho do WebView ou posição da imagem React Native no navegador; expo-linear-gradient exige cores e geometria por props.",
     "risk": "Mudanças de viewport ou da ponte Expo DOM podem cortar o hero ou o gráfico; alterações na paleta semântica podem reduzir o contraste do resumo.",
@@ -144,7 +167,11 @@
     "owner": "cash-flow-report-ui"
   },
   {
-    "files": ["screens/mobile/BankBalanceAdjustmentScreen.tsx", "screens/web/BankBalanceAdjustmentScreen.web.tsx", "design-system/native-styles.ts"],
+    "files": [
+      "screens/mobile/BankBalanceAdjustmentScreen.tsx",
+      "screens/web/BankBalanceAdjustmentScreen.web.tsx",
+      "design-system/native-styles.ts"
+    ],
     "reason": "Altura do hero, sobreposição do formulário e espaço do teclado dependem do viewport e safe area; a imagem React Native Web recebe geometria explícita.",
     "limitation": "Classes não resolvem medidas calculadas em runtime nem contentContainerStyle do ScrollView em ambas as plataformas.",
     "risk": "Mudanças na altura ou no teclado podem cortar campos ou desalojar o hero.",
@@ -152,7 +179,9 @@
     "owner": "banking-ui"
   },
   {
-    "files": ["components/web/shared/web-select-field.tsx"],
+    "files": [
+      "components/web/shared/web-select-field.tsx"
+    ],
     "reason": "O menu é renderizado em um portal no body do navegador para escapar do empilhamento e do recorte dos formulários; posição, largura e altura disponíveis dependem dos limites atuais do trigger e do viewport.",
     "limitation": "A geometria do portal muda com redimensionamento e rolagem e não pode ser expressa em classes estáticas.",
     "risk": "Sem recalcular a posição ao rolar ou redimensionar, a lista pode se desprender do seletor.",
@@ -160,7 +189,9 @@
     "owner": "form-controls"
   },
   {
-    "files": ["screens/web/ConfigurationsScreen.web.tsx"],
+    "files": [
+      "screens/web/ConfigurationsScreen.web.tsx"
+    ],
     "reason": "A composição Web legada usa altura do hero e sobreposição calculadas pelo viewport, além de cores resolvidas nas APIs de ícone e popover.",
     "limitation": "O ScrollView exige contentContainerStyle e a geometria dinâmica não pode ser representada por classes estáticas.",
     "risk": "As cores e classes arbitrárias anteriores ainda precisam de migração visual específica; a linha de base impede aumento dessa dívida.",
@@ -168,7 +199,10 @@
     "owner": "configurations-web"
   },
   {
-    "files": ["components/uiverse/banks/bank-movements-category-tags-input.tsx", "screens/mobile/BankMovementsScreen.tsx"],
+    "files": [
+      "components/uiverse/banks/bank-movements-category-tags-input.tsx",
+      "screens/mobile/BankMovementsScreen.tsx"
+    ],
     "reason": "O Mantine TagsInput é apresentado pelo Expo DOM no Mobile; o WebView precisa acompanhar o conteúdo e manter o documento transparente.",
     "limitation": "O dropdown flutuante não participa da altura normal do documento DOM, então o componente reserva espaço com classes da escala para o menu visível.",
     "risk": "Mudanças nas dimensões das opções ou no comportamento de sizing do Expo DOM podem recortar o menu.",

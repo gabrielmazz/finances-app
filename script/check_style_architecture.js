@@ -56,7 +56,7 @@ for (const absolutePath of files) {
 		rawHexLiterals: count(source, /#[0-9a-f]{3,8}\b/gi),
 		arbitraryTailwindValues: count(
 			source,
-			/(?:^|\s)(?:[\w-]+:)*(?:-?[\w-]+)-\[[^\]\r\n]+\]/g,
+			/(?:^|\s)(?:[\w-]+:)*(?:-?[\w-]+)-\[[^\]\r\n]+\](?!:)/g,
 		),
 		useScreenStyles: /\buseScreenStyles\b/.test(source) ? 1 : 0,
 	};

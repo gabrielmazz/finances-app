@@ -922,10 +922,10 @@ export default function AddRegisterExpensesScreen() {
 									/>
 									{!moneyFormat && !isTemplateLocked && (supportsNewPaymentFields || editableMovement?.paymentMethod) ? (
 						<VStack className="mt-3">
-							<HStack className="mb-2 ml-1 items-center gap-2">
+							<HStack className="ml-1 items-center gap-2">
 								<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Modalidade do pagamento</Text>
 								<Popover
-									placement="bottom"
+									pl
 									size="md"
 									offset={0}
 									shouldFlip

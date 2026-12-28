@@ -9,7 +9,6 @@ export type PostSubmitScreenKey =
 	| 'addFinance'
 	| 'addRescue'
 	| 'transferScreen'
-	| 'registerMonthlyBalance'
 	| 'addRegisterBank'
 	| 'addRegisterTag'
 	| 'addUserRelation';
@@ -21,7 +20,6 @@ export type PostSubmitDestinationKey =
 	| 'categoryAnalysis'
 	| 'addRegisterExpenses'
 	| 'addRegisterGain'
-	| 'registerMonthlyBalance'
 	| 'transferScreen'
 	| 'addRescue'
 	| 'mandatoryExpenses'
@@ -96,11 +94,6 @@ export const POST_SUBMIT_SCREEN_OPTIONS: Array<{
 		description: 'Define o destino depois de concluir uma transferência.',
 	},
 	{
-		key: 'registerMonthlyBalance',
-		label: 'Saldo mensal',
-		description: 'Define o destino depois de salvar um saldo mensal.',
-	},
-	{
 		key: 'addRegisterBank',
 		label: 'Bancos',
 		description: 'Define o destino depois de cadastrar um banco.',
@@ -151,11 +144,6 @@ export const POST_SUBMIT_DESTINATION_OPTIONS: Array<{
 		key: 'addRegisterGain',
 		label: 'Registrar ganho',
 		description: 'Abre o formulário de receitas.',
-	},
-	{
-		key: 'registerMonthlyBalance',
-		label: 'Saldo mensal',
-		description: 'Abre o registro de saldo mensal.',
 	},
 	{
 		key: 'transferScreen',

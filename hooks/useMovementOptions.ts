@@ -37,7 +37,7 @@ export function categoryMatchesBank(scope: BankScope | null, category: string | 
   catch { return false; }
 }
 
-export function useMovementOptions(type: MovementType, editing: Movement | null, selectedBankId: string | null, templateId?: string | null) {
+export function useMovementOptions(type: MovementType, editing: Movement | null, selectedBankId: string | null, templateId?: string | null, enabled = true) {
   const permission: LinkedPermission = templateId ? `${type}-cycle-confirm` : editing ? `${type}-manage` : `${type}-create`;
   const { accounts, banks, optionsError } = useMovementBanks(permission);
   const destination = editing ? (editing.isFromMandatory ? `mandatory-${type}` as const : type) : `movement-${type}` as const;
@@ -55,7 +55,7 @@ export function useMovementOptions(type: MovementType, editing: Movement | null,
     try { return resolveScopedRecord(workspace, bank.id).scope.id === target?.id; }
     catch { return false; }
   }) : banks;
-  const categories = useCategories(true, destination, target);
+  const categories = useCategories(enabled, destination, target);
   const tags = React.useMemo(() => categories.items.filter(item => categorySupports(item, type) && (!workspace?.owners ||
     (target ? canUseLinkedPermission(target, permission) : canUseRecordPermission(workspace, item.id, permission)))).flatMap(item => {
     const tag = { id: `${item.source}:${target ? scopedRecordId(target.id, item.id) : item.id}`, name: item.name, usageType: item.usageType ?? undefined, iconFamily: item.iconFamily, iconName: item.iconName, iconStyle: item.iconStyle };

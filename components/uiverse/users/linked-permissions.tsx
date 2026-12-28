@@ -2,8 +2,8 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Checkbox, CheckboxIcon, CheckboxIndicator, CheckboxLabel } from '@/components/ui/checkbox';
-import { Drawer, DrawerBackdrop, DrawerBody, DrawerContent, DrawerFooter, DrawerHeader } from '@/components/ui/drawer';
-import { CheckIcon } from '@/components/ui/icon';
+import { Drawer, DrawerBackdrop, DrawerBody, DrawerCloseButton, DrawerContent, DrawerFooter, DrawerHeader } from '@/components/ui/drawer';
+import { CheckIcon, CloseIcon, Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
 import { LINKED_PERMISSION_GROUPS, LINKED_PERMISSION_HELP } from '@/domain/linkedPermissions';
@@ -24,13 +24,16 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
       {editor.saved && <Text className={ui.helper} accessibilityLiveRegion="polite">Permissões salvas.</Text>}
       <Drawer isOpen={editor.opened} onClose={editor.close} anchor="bottom" size="lg">
         <DrawerBackdrop />
-        <DrawerContent className={cn(ui.surfaceFill, 'rounded-t-2xl p-0')} accessibilityLabel="Permissões">
-          <SafeAreaView edges={['bottom', 'left', 'right']} className="flex-1 gap-3 p-4">
-            <DrawerHeader>
-              <Text accessibilityRole="header" className={cn(ui.body, 'text-lg font-bold')}>Permissões de {person.name}</Text>
+        <DrawerContent inset className={cn(ui.modal, 'flex-col overflow-hidden p-0 h-3/4 w-auto')} accessibilityLabel="Permissões">
+          <SafeAreaView edges={['bottom', 'left', 'right']} className="min-h-0 flex-1 gap-4 p-5 sm:p-6">
+            <DrawerHeader className="min-h-touch items-center gap-3 px-5 py-5">
+              <Text accessibilityRole="header" className={cn('min-w-0 flex-1 text-base sm:text-lg', ui.heading)}>Permissões de {person.name}</Text>
+              <DrawerCloseButton className="rounded-full" accessibilityLabel="Fechar permissões" onPress={editor.close} disabled={editor.saving}>
+                <Icon as={CloseIcon} size="sm" className={ui.helper} />
+              </DrawerCloseButton>
             </DrawerHeader>
             <Text className={ui.helper}>Escolha o que esta pessoa pode fazer nas suas contas.</Text>
-            <DrawerBody className="my-0 flex-1 shrink">
+            <DrawerBody className="my-0 min-h-0 flex-1">
               {LINKED_PERMISSION_GROUPS.map(group => (
                 <View key={group.title} className={cn(ui.card, 'mb-3 p-3')}>
                   <View className="mb-1 min-w-0 flex-row items-center gap-1">
@@ -59,10 +62,7 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
               ))}
             </DrawerBody>
             {editor.error && <Text accessibilityRole="alert" className={ui.errorText}>{editor.error}</Text>}
-            <DrawerFooter className="flex-wrap gap-2">
-              <Button variant="outline" onPress={editor.close} isDisabled={editor.saving} className={ui.secondaryButton}>
-                <ButtonText className={ui.body}>Fechar</ButtonText>
-              </Button>
+            <DrawerFooter className="mt-auto gap-2 pt-3">
               <Button onPress={() => void editor.save()} isDisabled={editor.saving || !editor.changed} className={ui.primaryButton}>
                 <ButtonText className={ui.primaryButtonText}>{editor.saving ? 'Salvando…' : 'Salvar permissões'}</ButtonText>
               </Button>

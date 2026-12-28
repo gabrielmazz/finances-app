@@ -30,16 +30,6 @@ import { Button,ButtonText } from "@/components/ui/button";
 import { VStack } from "@/components/ui/vstack";
 import { ChevronDownIcon,ChevronUpIcon,Icon } from "@/components/ui/icon";
 import {
-Modal,
-ModalBackdrop,
-ModalBody,
-ModalCloseButton,
-ModalContent,
-ModalFooter,
-ModalHeader,
-ModalTitle,
-} from "@/components/ui/modal";
-import {
 Popover,
 PopoverBackdrop,
 PopoverBody,
@@ -489,11 +479,6 @@ export default function HomeScreen() {
 		if (destination) navigateToRoute(destination.pathname, destination.params);
 	}, []);
 
-	const [isMonthlyBalanceModalOpen, setIsMonthlyBalanceModalOpen] =
-		React.useState(false);
-	const [dismissedPrompt, setDismissedPrompt] = React.useState<string | null>(
-		null,
-	);
 	const compact = width < 720;
 	const desktop = width >= 1024;
 	const requestedBankCarouselWidth = compact ? width : 610;
@@ -513,14 +498,6 @@ export default function HomeScreen() {
 		],
 		[overview.data.bankBalances, overview.data.cashSummary],
 	);
-	const missingBanks = overview.data.bankBalances.filter(
-		(bank) => bank.balanceInCents === null,
-	);
-	const promptKey =
-		missingBanks
-			.map((bank) => bank.id)
-			.sort()
-			.join("|") || null;
 	const portfolio = investments.data.portfolio;
 	const shouldShowInvestmentSection =
 		investments.loading || Boolean(investments.error) || portfolio.investmentCount > 0;
@@ -575,16 +552,6 @@ export default function HomeScreen() {
 		[expensesByBankId, gainsByBankId, isDarkMode, monthlyTotals, shouldHideValues],
 	);
 
-	React.useEffect(() => {
-		if (
-			!overview.loading &&
-			!overview.error &&
-			promptKey &&
-			dismissedPrompt !== promptKey
-		)
-			setIsMonthlyBalanceModalOpen(false);
-	}, [dismissedPrompt, overview.error, overview.loading, promptKey]);
-
 	const handleRefresh = React.useCallback(async () => {
 		setIsRefreshing(true);
 		try {
@@ -593,10 +560,6 @@ export default function HomeScreen() {
 			setIsRefreshing(false);
 		}
 	}, [reload]);
-	const closeMonthlyBalance = React.useCallback(() => {
-		setDismissedPrompt(promptKey);
-		setIsMonthlyBalanceModalOpen(false);
-	}, [promptKey]);
 	return (
 		<SafeAreaView
 			className={webDashboardClassNames.screen}
@@ -1104,34 +1067,7 @@ export default function HomeScreen() {
 				</View>
 			</ScrollView>
 			<Navigator defaultValue={0} />
-			<Modal isOpen={isMonthlyBalanceModalOpen} onClose={closeMonthlyBalance}>
-				<ModalBackdrop />
-				<ModalContent>
-					<ModalHeader>
-						<ModalTitle>Contas antigas em conciliação</ModalTitle>
-						<ModalCloseButton onPress={closeMonthlyBalance} />
-					</ModalHeader>
-					<ModalBody>
-						<Text style={{ color: webDashboardPalette.primaryText }}>
-							Revise as contas antigas:{" "}
-							{missingBanks.map((bank) => bank.name).join(", ")} O saldo não será estimado nem substituído por uma nova abertura.
-						</Text>
-					</ModalBody>
-					<ModalFooter>
-						<Button variant="outline" onPress={closeMonthlyBalance}>
-							<ButtonText>Agora não</ButtonText>
-						</Button>
-						<Button
-							onPress={() => {
-								closeMonthlyBalance();
-								navigateToRoute(APP_ROUTE_PATHS.bankMovements);
-							}}
-						>
-							<ButtonText>Ver contas</ButtonText>
-						</Button>
-					</ModalFooter>
-				</ModalContent>
-			</Modal>
+
 		</SafeAreaView>
 	);
 }

@@ -12,6 +12,8 @@ Hero, campos de identificação, edição do nome e acesso a vínculos permanece
 
 O usuário completa explicitamente o nome de um perfil ausente. **Contas vinculadas** mostra os nomes dos vínculos ativos e os convites pendentes. **Gerenciar vínculos** permite enviar, aceitar, recusar ou cancelar convites e desvincular. O aceite libera a consulta nos dois sentidos. Em **Permissões**, ao lado de cada vínculo ativo, o titular escolhe as ações financeiras que a outra pessoa pode executar em suas contas, inclusive ajuste de saldo e ajuste do valor efetivo de pagamentos e recebimentos obrigatórios. A seção **Conta principal** tem seu próprio botão **Permissões**, onde o titular pode habilitar ou revogar esses recursos para uso na própria conta. Cada opção fica desligada por padrão; o ajuste de ciclo também exige a permissão de confirmar esse ciclo. As contas vinculadas aparecem na Home e nos formulários. Os grupos financeiros continuam com seleção própria. O Perfil continua restrito ao próprio titular, incluindo o e-mail. Os grupos administrativos usam claim Auth e grant em `_authorizations`. Ver [[Gerenciamento de Usuários]] e [[Segurança e Preparação para Produção]].
 
+Os drawers de permissões da conta principal e dos vínculos seguem o painel da Central de Lançamentos Rápidos: superfície inset, título e botão acessível de fechar no cabeçalho, opções em área rolável e salvamento no rodapé. No Web, o painel abre à direita; no Mobile, abre como painel inferior.
+
 ## Arquivos de apresentação
 
 PerfilPersonScreen em `screens/mobile/` e, quando existente, `screens/web/`. Os adaptadores em `app/` e os componentes usados por essas telas permanecem no projeto.

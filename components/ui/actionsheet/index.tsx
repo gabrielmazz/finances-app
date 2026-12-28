@@ -25,7 +25,7 @@ const ActionsheetContent = React.forwardRef<
 	return (
 		<BaseActionsheetContent
 			ref={ref}
-			className={`web:w-full web:max-w-[1120px] web:self-center ${className ?? ''}`}
+			className={`web:w-full web:max-w-content web:self-center ${className ?? ''}`}
 			{...props}
 		/>
 	);

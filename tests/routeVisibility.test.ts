@@ -15,15 +15,13 @@ describe('route visibility preferences', () => {
 
 		expect(
 			normalizeRouteVisibility({
-				lumusAssistant: false,
 				addRegisterExpenses: false,
-				annotations: false,
+				financialForecast: false,
 			}),
 		).toMatchObject({
-			lumusAssistant: false,
 			addRegisterExpenses: false,
 			addRegisterGain: true,
-			annotations: false,
+			financialForecast: false,
 		});
 	});
 
@@ -32,10 +30,9 @@ describe('route visibility preferences', () => {
 
 		expect(Object.values(normalizeRouteVisibility(null)).every(value => value === true)).toBe(true);
 		expect(normalizeRouteVisibility(null)).toMatchObject({
-			lumusAssistant: true,
 			addRegisterExpenses: true,
 			addRegisterGain: true,
-			annotations: true,
+			financialForecast: true,
 		});
 	});
 

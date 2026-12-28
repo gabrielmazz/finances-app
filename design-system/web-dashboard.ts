@@ -4,6 +4,7 @@ import { LUMUS_CLASS_NAMES } from './tokens';
 export const WEB_DASHBOARD_CLASS_NAMES = {
 	screen: 'flex-1 w-screen',
 	fill: 'flex-1 w-screen',
+	quickEntriesHero: 'h-64 web:h-hero',
 	hero: 'absolute inset-x-0 top-0 w-screen overflow-hidden',
 	heroImage: 'absolute inset-0 h-full w-full',
 	heroContent: 'flex-1 items-center justify-start gap-3.5 px-6',

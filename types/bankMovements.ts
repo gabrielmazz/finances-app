@@ -50,6 +50,7 @@ export type MovementRecord = {
 	creditPurchaseId?: string;
 	cashRescueSourceBankName?: string | null;
 	isBankTransfer?: boolean;
+	isCashDeposit?: boolean;
 	bankTransferPairId?: string | null;
 	bankTransferDirection?: 'incoming' | 'outgoing' | null;
 	bankTransferSourceBankId?: string | null;

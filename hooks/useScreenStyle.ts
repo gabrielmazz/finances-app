@@ -18,6 +18,7 @@ WEB_EXPENSE_CLASS_NAMES,
 WEB_SELECT_CLASS_NAMES,
 WEB_TIME_PICKER_CLASS_NAMES,
 } from '@/design-system/web-forms';
+import { PAYMENT_CHOICE_CLASS_NAMES } from '@/design-system/transactions';
 
 export {
 WEB_DASHBOARD_CLASS_NAMES,
@@ -97,8 +98,6 @@ export function useScreenStyles() {
 		dividerClassName: LUMUS_CLASS_NAMES.divider,
 		warningCardClassName: 'rounded-control bg-warning-50 dark:bg-warning-950',
 		warningTextClassName: 'text-warning-800 dark:text-warning-200',
-		assistantAvailableTextClassName: LUMUS_CLASS_NAMES.successText,
-		assistantUnavailableTextClassName: 'text-warning-700 dark:text-warning-300',
 		compactCardClassName: '',
 		tintedCardClassName: LUMUS_CLASS_NAMES.cardTinted,
 		notTintedCardClassName: LUMUS_CLASS_NAMES.cardBordered,
@@ -117,10 +116,8 @@ export function useScreenStyles() {
 		insets,
 		labelText: LUMUS_CLASS_NAMES.label,
 		switchRadioClassName: 'items-center gap-3',
-		switchRadioIndicatorClassName:
-			'data-[checked=true]:border-lumus-accent data-[checked=true]:bg-lumus-accent/20',
-		switchRadioIconClassName:
-			'fill-lumus-accent-pressed text-lumus-accent-pressed dark:fill-lumus-accent dark:text-lumus-accent',
+		switchRadioIndicatorClassName: PAYMENT_CHOICE_CLASS_NAMES.indicator,
+		switchRadioIconClassName: PAYMENT_CHOICE_CLASS_NAMES.icon,
 		switchRadioLabelClassName: '',
 		addTagButtonClassName: `${LUMUS_CLASS_NAMES.iconButton} ${LUMUS_CLASS_NAMES.surface}`,
 		tableBaseClassName: 'w-full web:table-fixed',

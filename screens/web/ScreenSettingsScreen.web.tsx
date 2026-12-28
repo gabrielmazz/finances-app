@@ -1,3 +1,4 @@
+import QuickEntriesIllustration from '@/assets/UnDraw/quickEntries.svg';
 import React from 'react';
 import { KeyboardAvoidingView,Platform,Pressable,Image as RNImage,ScrollView,StatusBar,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,18 +10,16 @@ import AddMandatoryGainsScreenIllustration from '@/assets/UnDraw/addMandatoryGai
 import AddRegisterBankScreenIllustration from '@/assets/UnDraw/addRegisterBankScreen.svg';
 import AddRegisterExpensesScreenIllustration from '@/assets/UnDraw/addRegisterExpanseScreen.svg';
 import AddRegisterGainScreenIllustration from '@/assets/UnDraw/addRegisterGainScreen.svg';
-import AddRegisterMonthlyBalanceScreenIllustration from '@/assets/UnDraw/addRegisterMonthlyBalanceScreen.svg';
 import AddRegisterTagScreenIllustration from '@/assets/UnDraw/addRegisterTagScreen.svg';
 import AddRescueScreenIllustration from '@/assets/UnDraw/addRescue.svg';
 import AddUserRelationScreenIllustration from '@/assets/UnDraw/addUserRelationScreen.svg';
 import CategoryAnalysisScreenIllustration from '@/assets/UnDraw/analyzeGainExpensesTag.svg';
-import AnnotationIllustration from '@/assets/UnDraw/annotationScreen.svg';
 import BankBalanceAdjustmentIllustration from '@/assets/UnDraw/bankBalanceAdjustmentScreen.svg';
 import BankMovementsIllustration from '@/assets/UnDraw/bankMovementsScreen.svg';
 import ConfigurationsScreenIllustration from '@/assets/UnDraw/configurationsScreen.svg';
 import FinancialListScreenIllustration from '@/assets/UnDraw/financialListScreen.svg';
+import FinancialForecastIllustration from '@/assets/UnDraw/financialForecast.svg';
 import HomeScreenIllustration from '@/assets/UnDraw/homeScreen.svg';
-import LumusAssistantScreenIllustration from '@/assets/UnDraw/lumusAssistantScreen.svg';
 import MandatoryExpensesListScreenIllustration from '@/assets/UnDraw/mandatoryExpensesListScreen.svg';
 import MandatoryGainsListScreenIllustration from '@/assets/UnDraw/mandatoryGainsListScreen.svg';
 import ProfileIllustration from '@/assets/UnDraw/perfilPersonScreen.svg';
@@ -51,16 +50,6 @@ import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
 import { ChevronDownIcon,ChevronUpIcon } from '@/components/ui/icon';
 import { Input,InputField } from '@/components/ui/input';
-import {
-Modal,
-ModalBackdrop,
-ModalBody,
-ModalCloseButton,
-ModalContent,
-ModalFooter,
-ModalHeader,
-ModalTitle,
-} from '@/components/ui/modal';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
@@ -106,7 +95,6 @@ type StandaloneVisibilitySetting = {
 	description: string;
 	searchableText: string;
 	Illustration: React.ComponentType<any>;
-	isDevelopmentOnly?: boolean;
 };
 
 const normalizeSearchText = (value: string) =>
@@ -149,13 +137,6 @@ const screenSettingsCategories: ScreenSettingsCategory[] = [
 				label: 'Registrar saque em dinheiro',
 				description: 'Configure o comportamento após registrar um saque.',
 				Illustration: AddRescueScreenIllustration,
-			},
-			{
-				key: 'registerMonthlyBalance',
-				mode: 'create',
-				label: 'Registrar saldo mensal',
-				description: 'Configure o comportamento após salvar um saldo para o mês.',
-				Illustration: AddRegisterMonthlyBalanceScreenIllustration,
 			},
 		],
 	},
@@ -249,13 +230,6 @@ const screenSettingsCategories: ScreenSettingsCategory[] = [
 				Illustration: AddMandatoryGainsScreenIllustration,
 			},
 			{
-				key: 'registerMonthlyBalance',
-				mode: 'edit',
-				label: 'Editar saldo mensal',
-				description: 'Escolha a tela para abrir depois de atualizar o saldo do mês.',
-				Illustration: AddRegisterMonthlyBalanceScreenIllustration,
-			},
-			{
 				key: 'addRegisterBank',
 				mode: 'edit',
 				label: 'Editar banco',
@@ -292,7 +266,12 @@ const standaloneVisibilitySettings: readonly StandaloneVisibilitySetting[] = [
 	{
 		key: 'financialForecast', label: 'Previsão financeira',
 		description: 'Libere a projeção de fluxo de caixa.',
-		searchableText: 'previsão planejamento fluxo caixa futuro', Illustration: FinancialListScreenIllustration,
+		searchableText: 'previsão planejamento fluxo caixa futuro', Illustration: FinancialForecastIllustration,
+	},
+	{
+		key: 'quickEntries', label: 'Lançamentos rápidos',
+		description: 'Permita preparar e registrar várias movimentações em uma lista.',
+		searchableText: 'central lote lista lançamento rápido', Illustration: QuickEntriesIllustration,
 	},
 	{
 		key: 'bankBalanceAdjustment', label: 'Ajuste de saldo',
@@ -304,21 +283,6 @@ const standaloneVisibilitySettings: readonly StandaloneVisibilitySetting[] = [
 		description: 'Libere o perfil e os dados da conta. O vínculo de usuários tem controle próprio.',
 		searchableText: 'perfil conta usuário dados', Illustration: ProfileIllustration,
 	},
-	{
-		key: 'lumusAssistant',
-		label: 'Assistente Lumus',
-		description: 'Defina se o assistente inteligente fica disponível neste aparelho.',
-		searchableText: 'Lumus IA Assistente inteligente Configure o acesso ao assistente',
-		Illustration: LumusAssistantScreenIllustration,
-	},
-	{
-		key: 'annotations',
-		label: 'Anotações',
-		description: 'Defina se suas páginas locais ficam disponíveis no menu Home deste aparelho.',
-		searchableText: 'Anotações páginas locais notas listas checklist organização',
-		Illustration: AnnotationIllustration,
-		isDevelopmentOnly: true,
-	},
 ];
 
 const returnDestinationIllustrationByKey: Record<PostSubmitDestinationKey, React.ComponentType<any>> = {
@@ -329,7 +293,6 @@ const returnDestinationIllustrationByKey: Record<PostSubmitDestinationKey, React
 	categoryAnalysis: CategoryAnalysisScreenIllustration,
 	addRegisterExpenses: AddRegisterExpensesScreenIllustration,
 	addRegisterGain: AddRegisterGainScreenIllustration,
-	registerMonthlyBalance: AddRegisterMonthlyBalanceScreenIllustration,
 	transferScreen: TransferScreenIllustration,
 	addRescue: AddRescueScreenIllustration,
 	mandatoryExpenses: MandatoryExpensesListScreenIllustration,
@@ -369,7 +332,6 @@ export default function ScreenSettingsScreenWeb() {
 		null,
 	);
 	const [returnDestinationSearch, setReturnDestinationSearch] = React.useState('');
-	const [isAnnotationDevelopmentNoticeOpen, setIsAnnotationDevelopmentNoticeOpen] = React.useState(false);
 	const returnDestinationSheetSnapPoints = React.useMemo(() => [86], []);
 
 	const filteredCategories = React.useMemo(() => {
@@ -430,19 +392,10 @@ export default function ScreenSettingsScreenWeb() {
 
 	const handleStandaloneVisibilityChange = React.useCallback(
 		(item: StandaloneVisibilitySetting, toggleValue: boolean) => {
-			const isVisible = item.isDevelopmentOnly ? !toggleValue : toggleValue;
-			setRouteVisibility(item.key, isVisible);
-
-			if (item.key === 'annotations' && isVisible) {
-				setIsAnnotationDevelopmentNoticeOpen(true);
-			}
+			setRouteVisibility(item.key, toggleValue);
 		},
 		[setRouteVisibility],
 	);
-
-	const handleCloseAnnotationDevelopmentNotice = React.useCallback(() => {
-		setIsAnnotationDevelopmentNoticeOpen(false);
-	}, []);
 
 	const handleDestinationChange = React.useCallback(
 		(screenKey: PostSubmitScreenKey, mode: PostSubmitBehaviorMode, destination: PostSubmitDestinationKey) => {
@@ -734,8 +687,6 @@ export default function ScreenSettingsScreenWeb() {
 
 						{filteredStandaloneVisibilitySettings.map((item) => {
 							const isScreenVisible = isRouteVisible(item.key);
-							const isDevelopmentOnly = item.isDevelopmentOnly === true;
-							const toggleValue = isDevelopmentOnly ? !isScreenVisible : isScreenVisible;
 							const Illustration = item.Illustration;
 
 							return (
@@ -754,11 +705,7 @@ export default function ScreenSettingsScreenWeb() {
 																	{item.label}
 																</AccordionTitleText>
 																<Text className={`${helperText} text-xs`} numberOfLines={1}>
-																	{isDevelopmentOnly
-																		? isScreenVisible
-																			? 'Em desenvolvimento: visível para testes neste aparelho'
-																			: 'Em desenvolvimento: oculta no app'
-																		: isScreenVisible
+															{isScreenVisible
 																			? 'Visível no navigator deste aparelho'
 																			: 'Oculta do navigator e sem acesso neste aparelho'}
 																</Text>
@@ -778,16 +725,14 @@ export default function ScreenSettingsScreenWeb() {
 															<HStack className="items-center justify-between gap-4">
 																<VStack className="min-w-0 flex-1 gap-1">
 																	<Text className={`${bodyText} text-sm font-semibold`}>
-																		{isDevelopmentOnly ? 'Em desenvolvimento' : 'Mostrar no app'}
+																	Mostrar no app
 																	</Text>
 																	<Text className={`${helperText} text-xs`}>
-																		{isDevelopmentOnly
-																			? 'Enquanto ativada, esta tela permanece oculta. Desative para liberá-la para testes neste aparelho.'
-																			: 'Quando desativada, a tela sai do navigator e a rota fica bloqueada neste aparelho.'}
+																	Quando desativada, a tela sai do navigator e a rota fica bloqueada neste aparelho.
 																	</Text>
 																</VStack>
 																<Switch
-																	value={toggleValue}
+																	value={isScreenVisible}
 																	onValueChange={(value) => handleStandaloneVisibilityChange(item, value)}
 																	isDisabled={isLoadingRouteVisibility}
 																	trackColor={switchTrackColor}
@@ -913,31 +858,6 @@ export default function ScreenSettingsScreenWeb() {
 						</KeyboardAvoidingView>
 					</ActionsheetContent>
 				</Actionsheet>
-
-				<Modal isOpen={isAnnotationDevelopmentNoticeOpen} onClose={handleCloseAnnotationDevelopmentNotice}>
-					<ModalBackdrop />
-					<ModalContent className="max-w-[360px]">
-						<ModalHeader>
-							<ModalTitle>Anotações em desenvolvimento</ModalTitle>
-							<ModalCloseButton onPress={handleCloseAnnotationDevelopmentNotice} />
-						</ModalHeader>
-						<ModalBody>
-							<Text className={`${bodyText} text-sm leading-5`}>
-								Esta tela ainda está em desenvolvimento e pode mudar antes de ficar pronta para uso geral.
-							</Text>
-						</ModalBody>
-						<ModalFooter>
-							<Button
-								action="primary"
-								variant="solid"
-								onPress={handleCloseAnnotationDevelopmentNotice}
-								className="w-full"
-							>
-								<ButtonText>Entendi</ButtonText>
-							</Button>
-						</ModalFooter>
-					</ModalContent>
-				</Modal>
 
 				<View className="relative z-navigation shrink-0">
 					<Navigator defaultValue={2} onHardwareBack={handleBackToConfigurations} />

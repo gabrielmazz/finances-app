@@ -1,4 +1,7 @@
 import React from 'react';
+import type { SvgProps } from 'react-native-svg';
+import { RefreshCw } from 'lucide-react-native';
+import ConfigurationAccordionCard from './configuration-accordion-card';
 import { Platform } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
@@ -22,32 +25,48 @@ function isBusy(update: Update) {
 }
 
 /** Settings retains an unobtrusive entry point; the one central modal owns the operation UI. */
-export default function AppUpdate() {
+export default function AppUpdate({ Illustration }: { Illustration: React.ComponentType<SvgProps> }) {
   const update = useAppUpdate();
   const busy = isBusy(update);
+  const status = !update.supported ? 'Atualizações automáticas indisponíveis neste ambiente.'
+    : busy ? 'Verificando ou preparando atualização…'
+    : update.candidate ? `Disponível: ${candidateLabel(update)}`
+    : update.phase === 'current' ? 'Você está usando a versão mais recente.'
+    : 'Verifique se existe uma revisão mais recente.';
   return (
-    <Box className={`${ui.cardBordered} px-4 py-4`} testID="app-update-settings">
-      <VStack className="gap-3">
-        <VStack className="gap-1">
-          <Text className={`text-base font-semibold ${ui.heading}`}>Versão instalada: {update.currentVersion}</Text>
-          <Text className={`text-sm leading-5 ${ui.body}`} accessibilityLiveRegion="polite">
-            {!update.supported?'Atualizações automáticas indisponíveis neste ambiente.':busy?'Verificando ou preparando atualização…':update.candidate?`Disponível: ${candidateLabel(update)}`:update.phase==='current'?'Você está usando a versão mais recente.':'Verifique se existe uma revisão mais recente.'}
-          </Text>
-          {update.error?<Text className={`text-xs ${ui.errorText}`}>{update.error}</Text>:null}
+    <ConfigurationAccordionCard
+      title={`Versão instalada: ${update.currentVersion}`}
+      description={status}
+      liveDescription
+      Illustration={Illustration}
+      testID="app-update-settings"
+      action={update.supported ? (
+        <VStack className="gap-2">
+          {update.candidate ? (
+            <Button className={`w-full justify-center ${ui.primaryButton}`} size="md" isDisabled={busy} onPress={update.present}>
+              <ButtonIcon as={DownloadIcon} size="md" /><ButtonText className={ui.primaryButtonText}>Ver atualização</ButtonText>
+            </Button>
+          ) : null}
+          <Button
+            variant={update.candidate ? 'outline' : 'solid'}
+            className={update.candidate ? 'w-full justify-center' : `w-full justify-center ${ui.primaryButton}`}
+            size="md"
+            isDisabled={busy || update.phase === 'ready'}
+            onPress={() => void update.check()}
+          >
+            <ButtonIcon as={RefreshCw} size="md" />
+            <ButtonText className={update.candidate ? undefined : ui.primaryButtonText}>Verificar atualizações</ButtonText>
+          </Button>
         </VStack>
-        {update.supported ? <HStack className="flex-wrap items-center gap-2">
-          {update.candidate?<Button className={ui.primaryButton} size="sm" isDisabled={busy} onPress={update.present}>
-            <ButtonIcon as={DownloadIcon} size="sm" /><ButtonText className={ui.primaryButtonText}>Ver atualização</ButtonText>
-          </Button>:null}
-          <Button variant="outline" size="sm" isDisabled={busy||update.phase==='ready'} onPress={()=>void update.check()}><ButtonText>Verificar atualizações</ButtonText></Button>
-        </HStack>:null}
-      </VStack>
-    </Box>
+      ) : null}
+    >
+      {update.error ? <Text className={`text-xs ${ui.errorText}`} accessibilityLiveRegion="polite">{update.error}</Text> : null}
+    </ConfigurationAccordionCard>
   );
 }
 
 /** Mounted once at the app root; active download/apply cannot be dismissed or restarted twice. */
-export function AppUpdateModal({ autoPrompt }: { autoPrompt: boolean }) {
+export function AppUpdateModal() {
   const update=useAppUpdate();
   const web=Platform.OS==='web';
   const busy=isBusy(update);
@@ -55,8 +74,7 @@ export function AppUpdateModal({ autoPrompt }: { autoPrompt: boolean }) {
   const apk=update.candidate?.android;
   const applying=update.phase==='applying';
   const downloading=update.phase==='downloading';
-  const visible=update.supported&&!!update.candidate&&(!update.dismissed||downloading||applying)
-    &&(autoPrompt||update.presentationRequested||downloading||applying);
+  const visible=update.supported&&!!update.candidate&&(!update.dismissed||downloading||applying);
   const next=candidateLabel(update);
   if(!visible)return null;
   const close=()=>{if(!busy)update.dismiss()};

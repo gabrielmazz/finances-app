@@ -545,7 +545,7 @@ service cloud.firestore {
       return data.operation == 'credit-card-payment' && data.type == 'expense'
         && data.creditPurchaseId is string && data.creditPurchaseId.matches('^[A-Za-z0-9]{20}(-[0-9]{4}-(0[1-9]|1[0-2])(-a[1-9][0-9]{0,9})?)?$')
         && exists(purchasePath) && before.status == 'posted' && before.get('paymentMethod','') == 'credit'
-        && before.accountId == data.accountId && before.amountCents == data.amountCents
+        && before.amountCents == data.amountCents
         && after.status == 'posted'
         && (settling
           ? !before.keys().hasAny(['creditPaymentMovementId']) && after.creditPaymentMovementId == id
@@ -560,7 +560,7 @@ service cloud.firestore {
         && before.accountId == after.accountId && before.amountCents == after.amountCents
         && paymentId is string && paymentId.matches('^[A-Za-z0-9]{20}$')
         && paymentAfter.operation == 'credit-card-payment' && paymentAfter.creditPurchaseId == movementId
-        && paymentAfter.accountId == before.accountId && paymentAfter.amountCents == before.amountCents
+        && paymentAfter.amountCents == before.amountCents
         && (before.keys().hasAny(['creditPaymentMovementId'])
           ? before.creditPaymentMovementId == paymentId && !after.keys().hasAny(['creditPaymentMovementId'])
             && exists(paymentPath) && paymentBefore.status == 'posted' && paymentAfter.status == 'cancelled'

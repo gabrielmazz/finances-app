@@ -60,7 +60,6 @@ const PresentationStack = ({ fontsPending, retry }: BootstrapProps) => {
                     <FeatureUnavailableNotice showWorkspace message={message} />
                 </SafeAreaView>
             )}
-			<AppUpdateModal autoPrompt={pathname === APP_ROUTE_PATHS.home || pathname === APP_ROUTE_PATHS.login} />
 			<WebAppShell showWorkspace={showWorkspace}>
 				<Stack screenOptions={{ headerShown: false }} screenLayout={layoutScreen}>
 					<Stack.Screen name="index" />
@@ -71,6 +70,8 @@ const PresentationStack = ({ fontsPending, retry }: BootstrapProps) => {
 					))}
 				</Stack>
 			</WebAppShell>
+			{/* Root-level prompt survives navigation and is available on every initialized screen. */}
+			<AppUpdateModal />
 		</View>
 	);
 };

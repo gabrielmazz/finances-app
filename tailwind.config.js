@@ -20,6 +20,9 @@ module.exports = {
   ],
   theme: {
     extend: {
+      height: {
+        hero: 'max(28vh, 250px)',
+      },
       colors: {
         lumus: {
           accent: '#FACC15',
