@@ -13,6 +13,7 @@ O frontend preservado em [[Remoção do Backend]] recebeu a [[Fundação Firebas
 ## Módulos visuais
 - [[Autenticação]]
 - [[Dashboard Home]]
+- [[Central de Lançamentos Rápidos]]
 - [[Gerenciamento de Bancos]]
 - [[Transações de Despesas]]
 - [[Transações de Receitas]]

@@ -8,7 +8,7 @@ const availableRoutes: ReadonlySet<RouteVisibilityKey> = new Set([
 ]);
 
 export function isRebuiltRoute(key: RouteVisibilityKey): boolean {
-	if (key === 'bankBalanceAdjustment') return financialLedgerAllowsWrites(selectedFinancialProject());
+	if (key === 'bankBalanceAdjustment' || key === 'quickEntries') return financialLedgerAllowsWrites(selectedFinancialProject());
 	if (key === 'addFinance') {
 		const project = selectedFinancialProject();
 		return investmentWritesEnabled(project) || usesCanonicalFinance(project);

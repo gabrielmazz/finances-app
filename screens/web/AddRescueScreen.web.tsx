@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import { Image } from '@/components/ui/image';
 import { Input,InputField } from '@/components/ui/input';
+import { HStack } from '@/components/ui/hstack';
 import { Text } from '@/components/ui/text';
 import { Textarea,TextareaInput } from '@/components/ui/textarea';
 import { VStack } from '@/components/ui/vstack';
@@ -23,6 +24,7 @@ import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components
 import BankBalanceAttachedPanel from '@/components/uiverse/banks/bank-balance-attached-panel';
 import { showNotifierAlert,type NotifierAlertType } from '@/components/uiverse/feedback/notifier-alert';
 import Navigator from '@/components/uiverse/navigation/navigator';
+import { PaymentChoiceCard } from '@/components/uiverse/transactions/payment-choice-card';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
 
 import LoginWallpaper from '@/assets/Background/wallpaper01.png';
@@ -30,6 +32,7 @@ import DatePickerField from '@/components/uiverse/shared/date-picker';
 
 import AddRescueIllustration from '../../assets/UnDraw/addRescue.svg';
 
+import { PAYMENT_CHOICE_CLASS_NAMES } from '@/design-system/transactions';
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import { cn } from '@/lib/utils';
@@ -39,6 +42,12 @@ import { useRescueFormData } from '@/hooks/useRescueFormData';
 import { toFinancialCivilDate } from '@/utils/financialCivilDate';
 
 type FocusableInputKey = 'rescue-value' | 'rescue-description';
+type RescueOperation = 'withdrawal' | 'deposit';
+
+const RESCUE_OPERATION_OPTIONS = [
+	{ value: 'withdrawal', label: 'Saque' },
+	{ value: 'deposit', label: 'Depósito bancário' },
+] as const;
 
 const formatCurrencyBRL = (valueInCents: number) =>
 	new Intl.NumberFormat('pt-BR', {
@@ -106,6 +115,8 @@ export default function AddRescueScreen() {
 	} = useScreenStyles();
 
 	const [selectedBankId, setSelectedBankId] = React.useState<string | null>(null);
+	const [selectedDestinationBankId, setSelectedDestinationBankId] = React.useState<string | null>(null);
+	const [rescueOperation, setRescueOperation] = React.useState<RescueOperation>('withdrawal');
 	const [rescueValueDisplay, setRescueValueDisplay] = React.useState('');
 	const [rescueValueInCents, setRescueValueInCents] = React.useState<number | null>(null);
 	const [rescueDate, setRescueDate] = React.useState(formatDateToBR(toFinancialCivilDate(new Date())));
@@ -113,8 +124,11 @@ export default function AddRescueScreen() {
 	const { submit, isSubmitting, resetBankOperation, referenceDialog } = useMovementSubmit();
 	const applyPostSubmit = usePostSubmitBehavior('addRescue');
 	const parsedRescueDate = React.useMemo(() => parseDateFromBR(rescueDate), [rescueDate]);
-	const { personId, banks, mayAlreadyBeIncluded, isLoadingBanks, banksError,
-		currentBankBalanceInCents, isLoadingBankBalance, error: rescueDataError, needsBank, reload: reloadRescueData, hasMore, loadMore } = useRescueFormData(selectedBankId, parsedRescueDate);
+	const { personId, banks, destinationBanks, mayAlreadyBeIncluded, isLoadingBanks, banksError,
+		currentBankBalanceInCents, isLoadingBankBalance, destinationBalanceInCents, isLoadingDestinationBalance,
+		error: rescueDataError, needsBank, reload: reloadRescueData, hasMore, loadMore } = useRescueFormData(
+		selectedBankId, parsedRescueDate, rescueOperation, selectedDestinationBankId,
+	);
 	const mounted = React.useRef(true);
 	React.useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 	const rescueValueInputRef = React.useRef<import('react').ComponentRef<typeof TextInput> | null>(null);
@@ -176,12 +190,20 @@ export default function AddRescueScreen() {
 
 	const resetRescueForm = React.useCallback(() => {
 		resetBankOperation();
-setSelectedBankId(null);
-setRescueValueDisplay('');
-setRescueValueInCents(null);
-setRescueDate(formatDateToBR(toFinancialCivilDate(new Date())));
-setRescueDescription(null);
-}, [resetBankOperation]);
+		setSelectedBankId(null);
+		setSelectedDestinationBankId(null);
+		setRescueOperation('withdrawal');
+		setRescueValueDisplay('');
+		setRescueValueInCents(null);
+		setRescueDate(formatDateToBR(toFinancialCivilDate(new Date())));
+		setRescueDescription(null);
+	}, [resetBankOperation]);
+
+	const handleOperationChange = React.useCallback((operation: RescueOperation) => {
+		setRescueOperation(operation);
+		setSelectedBankId(null);
+		setSelectedDestinationBankId(null);
+	}, []);
 
 	React.useEffect(() => { resetRescueForm(); }, [personId, resetRescueForm]);
 
@@ -208,12 +230,17 @@ setRescueDescription(null);
 		() => banks.find(bank => bank.id === selectedBankId) ?? null,
 		[banks, selectedBankId],
 	);
+	const selectedDestinationBankOption = React.useMemo(
+		() => destinationBanks.find(bank => bank.id === selectedDestinationBankId) ?? null,
+		[destinationBanks, selectedDestinationBankId],
+	);
 	const hasRescueValue = rescueValueInCents !== null && Number.isSafeInteger(rescueValueInCents) && rescueValueInCents > 0;
 	const requiresOverdraftReason =
 		(false);
 	const isFormLocked = isSubmitting || false || isLoadingBanks || Boolean(banksError);
 	const isOverdraftReasonInvalid = requiresOverdraftReason && (!rescueDescription || rescueDescription.trim().length < 3 || (false));
 	const isBankSelectDisabled = isFormLocked || banks.length === 0;
+	const isDestinationBankSelectDisabled = isFormLocked || destinationBanks.length === 0;
 	const isRescueValueDisabled = isFormLocked || !selectedBankId;
 	const isRescueDateDisabled = isFormLocked || !selectedBankId || !hasRescueValue;
 	const isRescueDescriptionDisabled = isFormLocked || !selectedBankId || !hasRescueValue || !parsedRescueDate;
@@ -221,6 +248,7 @@ setRescueDescription(null);
 		isSubmitting ||
 		isLoadingBanks ||
 		!selectedBankId ||
+		(rescueOperation === 'deposit' && !selectedDestinationBankId) ||
 		!hasRescueValue ||
 		!parsedRescueDate ||
 		((isLoadingBankBalance || Boolean(rescueDataError) || isOverdraftReasonInvalid || ((false)))) ||
@@ -228,17 +256,22 @@ setRescueDescription(null);
 		(isBalanceValidationUnavailable);
 
 	const handleSubmit = async () => {
-		if (isSubmitDisabled || !selectedBankId || rescueValueInCents === null) return;
+		if (isSubmitDisabled || !selectedBankId || rescueValueInCents === null || (rescueOperation === 'deposit' && !selectedDestinationBankId)) return;
 		const [day, month, year] = rescueDate.split('/');
 		try {
-			if (!(await submit({ operation: 'cash-withdrawal', accountId: selectedBankId, amountCents: rescueValueInCents, date: `${year}-${month}-${day}`, explanation: rescueDescription ?? '' }))) return;
+			const date = `${year}-${month}-${day}`;
+			const saved = rescueOperation === 'deposit'
+				? await submit({ operation: 'cash-deposit', accountId: selectedBankId, destinationAccountId: selectedDestinationBankId!, amountCents: rescueValueInCents, date, explanation: rescueDescription ?? '' })
+				: await submit({ operation: 'cash-withdrawal', accountId: selectedBankId, amountCents: rescueValueInCents, date, explanation: rescueDescription ?? '' });
+			if (!saved) return;
 			if (!mounted.current) return;
-			showScreenAlert('Saque registrado.', 'success');
+			showScreenAlert(rescueOperation === 'deposit' ? 'Depósito bancário registrado.' : 'Saque registrado.', 'success');
 			applyPostSubmit({ resetForm: resetRescueForm });
 		} catch (error) {
 			if (mounted.current) showScreenAlert(errorMessage(error));
 		}
 	};
+	const isCashDeposit = rescueOperation === 'deposit';
 
 	return (
 		<SafeAreaView
@@ -264,13 +297,13 @@ setRescueDescription(null);
 						>
 							<Image
 								source={LoginWallpaper}
-								alt="Background da tela de saque em dinheiro"
+								alt={isCashDeposit ? 'Background do depósito bancário' : 'Background da tela de saque em dinheiro'}
 								className="w-full h-full rounded-b-3xl absolute"
 								resizeMode="cover"
 							/>
 
 							<WebScreenHero
-								title="Saque em dinheiro"
+								title={isCashDeposit ? 'Depósito bancário' : 'Saque em dinheiro'}
 								Illustration={AddRescueIllustration}
 								isDarkMode={isDarkMode}
 								topPadding={insets.top + 24}
@@ -288,12 +321,18 @@ setRescueDescription(null);
 							scrollEventThrottle={scrollEventThrottle}
 						>
 							<VStack className={`${webDashboardClassNames.contentFrame} ${webDashboardClassNames.contentPadding} justify-between pt-7`}>
-								<MovementFormStatus loading={isLoadingBanks || isLoadingBankBalance} error={rescueDataError} onRetry={reloadRescueData} />
+								<MovementFormStatus loading={isLoadingBanks || isLoadingBankBalance || isLoadingDestinationBalance} error={rescueDataError} onRetry={reloadRescueData} />
 								{hasMore ? <Button variant="outline" isDisabled={isLoadingBanks || isSubmitting} onPress={loadMore}><ButtonText>Carregar mais contas</ButtonText></Button> : null}
-								{needsBank ? <VStack className="mb-4 gap-2"><Text className={helperText}>Cadastre um banco ativo para registrar o saque.</Text><Button variant="outline" onPress={reloadRescueData}><ButtonText>Atualizar bancos</ButtonText></Button></VStack> : null}
-								{null}
+								{needsBank && !isCashDeposit ? <VStack className="mb-4 gap-2"><Text className={helperText}>Cadastre um banco ativo para registrar o saque.</Text><Button variant="outline" onPress={reloadRescueData}><ButtonText>Atualizar bancos</ButtonText></Button></VStack> : null}
 								<VStack className="mb-4">
-									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Banco de origem</Text>
+									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Tipo de operação</Text>
+									<PaymentChoiceCard accessibilityLabel="Tipo de operação de dinheiro" value={rescueOperation} onChange={handleOperationChange}
+										options={RESCUE_OPERATION_OPTIONS} indicatorClassName={PAYMENT_CHOICE_CLASS_NAMES.indicator}
+										iconClassName={PAYMENT_CHOICE_CLASS_NAMES.icon} isDisabled={isFormLocked} />
+								</VStack>
+								<HStack className={isCashDeposit ? 'w-full flex-col gap-4 md:flex-row' : 'w-full flex-col'}>
+								<VStack className={isCashDeposit ? 'mb-4 min-w-0 w-full md:w-0 md:flex-1' : 'mb-4 w-full'}>
+									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>{isCashDeposit ? 'Conta com dinheiro' : 'Banco de origem'}</Text>
 									<BankActionsheetSelector
 										options={banks}
 										selectedId={selectedBankId}
@@ -304,25 +343,25 @@ setRescueDescription(null);
 										isDarkMode={isDarkMode}
 										bodyTextClassName={bodyText}
 										helperTextClassName={helperText}
-										triggerClassName={cn(fieldBankContainerClassName, 'relative z-10')}
-										placeholder="Selecione o banco do qual o valor foi retirado"
-										sheetTitle="Escolha o banco de origem"
+										triggerClassName={cn(fieldBankContainerClassName, 'w-full relative z-10')}
+										placeholder={isCashDeposit ? 'Selecione a conta de onde saiu o dinheiro' : 'Selecione o banco do qual o valor foi retirado'}
+										sheetTitle={isCashDeposit ? 'Escolha a conta com dinheiro' : 'Escolha o banco de origem'}
 										emptyMessage="Nenhum banco disponível."
-										triggerHint="Escolha de onde o dinheiro saiu."
+										triggerHint={isCashDeposit ? 'Escolha a conta que contém o dinheiro depositado.' : 'Escolha de onde o dinheiro saiu.'}
 										disabledHint={
 											isLoadingBanks
 												? 'Carregando bancos disponíveis...'
 												: banks.length === 0
-													? 'Cadastre um banco para registrar o saque.'
+												? (isCashDeposit ? '' : 'Cadastre um banco para registrar o saque.')
 													: 'Banco indisponível no momento.'
 										}
-										accessibilityLabel="Selecionar banco de origem do saque"
+										accessibilityLabel={isCashDeposit ? 'Selecionar conta com dinheiro para o depósito' : 'Selecionar banco de origem do saque'}
 									/>
 									{selectedBankId && (
-										<BankBalanceAttachedPanel>
+										<BankBalanceAttachedPanel className="mx-2 px-2 md:mx-7 md:px-4">
 											{typeof currentBankBalanceInCents === 'number' && (
 												<Text className={`${helperText} text-sm text-center`}>
-													Saldo disponível no banco de origem:{' '}
+														{isCashDeposit ? 'Saldo disponível na conta com dinheiro:' : 'Saldo disponível no banco de origem:'}{' '}
 													{isLoadingBankBalance
 														? 'carregando...'
 														: formatCurrencyBRL(currentBankBalanceInCents)}
@@ -330,20 +369,49 @@ setRescueDescription(null);
 											)}
 											{isLoadingBankBalance && typeof currentBankBalanceInCents !== 'number' && (
 												<Text className={`${helperText} text-sm text-center`}>
-													Carregando saldo do banco de origem...
+														{isCashDeposit ? 'Carregando saldo da conta com dinheiro...' : 'Carregando saldo do banco de origem...'}
 												</Text>
 											)}
 											{!isLoadingBankBalance && typeof currentBankBalanceInCents !== 'number' && (
 												<Text className="text-sm text-amber-600 dark:text-amber-400 text-center">
-													{'Não foi possível confirmar o saldo do banco. Tente carregar novamente.'}
+														{isCashDeposit ? 'Não foi possível confirmar o saldo da conta com dinheiro.' : 'Não foi possível confirmar o saldo do banco. Tente carregar novamente.'}
 												</Text>
 											)}
 										</BankBalanceAttachedPanel>
 									)}
 								</VStack>
+								{isCashDeposit && <VStack className="mb-4 min-w-0 w-full md:w-0 md:flex-1">
+									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Banco de destino</Text>
+									<BankActionsheetSelector options={destinationBanks} selectedId={selectedDestinationBankId}
+										selectedLabel={selectedDestinationBankOption?.name ?? null} selectedOption={selectedDestinationBankOption}
+										onSelect={(bank: BankActionsheetOption) => setSelectedDestinationBankId(bank.id)} isDisabled={isDestinationBankSelectDisabled}
+										isDarkMode={isDarkMode} bodyTextClassName={bodyText} helperTextClassName={helperText}
+										triggerClassName={cn(fieldBankContainerClassName, 'w-full relative z-10')} placeholder="Selecione o banco que recebeu o depósito"
+										sheetTitle="Escolha o banco de destino" emptyMessage="Nenhum banco disponível."
+										triggerHint="Escolha a conta bancária que recebeu o depósito."
+										disabledHint={isLoadingBanks ? 'Carregando bancos disponíveis...' : ''}
+										accessibilityLabel="Selecionar banco de destino do depósito" />
+										{selectedDestinationBankId && (
+											<BankBalanceAttachedPanel className="mx-2 px-2 md:mx-7 md:px-4">
+												{typeof destinationBalanceInCents === 'number' && (
+													<Text className={`${helperText} text-sm text-center`}>
+														Saldo disponível no banco de destino:{' '}
+														{isLoadingDestinationBalance ? 'carregando...' : formatCurrencyBRL(destinationBalanceInCents)}
+													</Text>
+												)}
+												{isLoadingDestinationBalance && typeof destinationBalanceInCents !== 'number' && (
+													<Text className={`${helperText} text-sm text-center`}>Carregando saldo do banco de destino...</Text>
+												)}
+												{!isLoadingDestinationBalance && typeof destinationBalanceInCents !== 'number' && (
+													<Text className="text-sm text-amber-600 dark:text-amber-400 text-center">Não foi possível confirmar o saldo da conta.</Text>
+												)}
+											</BankBalanceAttachedPanel>
+										)}
+									</VStack>}
+								</HStack>
 
 								<VStack className="mb-4">
-									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Valor do saque</Text>
+									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>{isCashDeposit ? 'Valor do depósito' : 'Valor do saque'}</Text>
 									<Input className={`${fieldContainerClassName} ${webExpenseClassNames.fieldInput}`} isDisabled={isRescueValueDisabled}>
 										<InputField
 											ref={rescueValueInputRef as any}
@@ -359,13 +427,13 @@ setRescueDescription(null);
 								</VStack>
 
 								<VStack className="mb-4">
-									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Data do saque</Text>
+									<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>{isCashDeposit ? 'Data do depósito' : 'Data do saque'}</Text>
 									<DatePickerField
 										value={rescueDate}
 										onChange={handleDateSelect}
 										triggerClassName={`${fieldContainerClassName} ${webExpenseClassNames.fieldInput}`}
 										inputClassName={inputField}
-										placeholder="Selecione a data do saque"
+										placeholder={isCashDeposit ? 'Selecione a data do depósito' : 'Selecione a data do saque'}
 										isDisabled={isRescueDateDisabled}
 									/>
 								</VStack>
@@ -375,7 +443,7 @@ setRescueDescription(null);
 									<Textarea className={`${textareaContainerClassName} ${webExpenseClassNames.fieldTextarea}`} isDisabled={isRescueDescriptionDisabled}>
 										<TextareaInput
 											ref={rescueDescriptionInputRef as any}
-											placeholder="(Opcional) Informe detalhes relevantes sobre este saque..."
+													placeholder={isCashDeposit ? '(Opcional) Informe detalhes relevantes sobre este depósito...' : '(Opcional) Informe detalhes relevantes sobre este saque...'}
 											value={rescueDescription ?? ''}
 											onChangeText={setRescueDescription}
 											className={`${inputField} pt-2`}
@@ -391,7 +459,7 @@ setRescueDescription(null);
 									onPress={handleSubmit}
 									isDisabled={isSubmitDisabled}
 								>
-									{isSubmitting ? <ButtonSpinner /> : <ButtonText>{'Registrar saque'}</ButtonText>}
+										{isSubmitting ? <ButtonSpinner /> : <ButtonText>{isCashDeposit ? 'Registrar depósito' : 'Registrar saque'}</ButtonText>}
 								</Button>
 							</VStack>
 						</ScrollView>

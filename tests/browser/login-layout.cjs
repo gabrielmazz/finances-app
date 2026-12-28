@@ -1,4 +1,4 @@
-// Checks the real login screen without connecting to production authentication.
+// Checks the real login screen layout without connecting to production authentication.
 const { chromium } = require('playwright');
 const { createWebServer } = require('../../script/serve_web.cjs');
 const assert = require('node:assert/strict');
@@ -14,23 +14,19 @@ const release = require('../../public/lumus-release.json');
       await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       const page = await context.newPage();
       await page.goto('http://127.0.0.1:4185/web');
-      const email = page.getByRole('checkbox', { name: 'Lembrar meu email' });
-      const password = page.getByRole('checkbox', { name: 'Lembrar minha senha' });
-      await email.waitFor(); await password.waitFor();
-      const a = await email.boundingBox(), b = await password.boundingBox();
-      assert(a && b && b.x > a.x && Math.abs((a.y+a.height/2)-(b.y+b.height/2)) < 10);
-      assert(a.x >= 0 && b.x+b.width <= width, 'Both options fit in viewport');
-      assert.equal(await page.getByText(/O gerenciador (do navegador|de senhas do aparelho) pode salvar/).count(), 0);
-      await page.getByText('Lembrar minha senha', { exact: true }).click();
-      assert.equal(await password.isChecked(), true);
-      assert.equal(await email.isChecked(), false);
-      await page.getByText('Lembrar meu email', { exact: true }).click();
-      assert.equal(await email.isChecked(), true);
-      await page.getByText('Lembrar minha senha', { exact: true }).click();
-      assert.equal(await password.isChecked(), false);
-      assert.equal(await email.isChecked(), true);
+      const email = page.getByLabel('Email', { exact: true }).last();
+      const password = page.getByLabel('Senha', { exact: true }).last();
+      const login = page.getByRole('button', { name: 'Entrar', exact: true });
+      await login.waitFor();
+      assert.equal(await page.getByRole('checkbox', { name: /Lembrar meu email|Lembrar minha senha/ }).count(), 0);
+      assert.equal(await email.getAttribute('autocomplete'), 'username');
+      assert.equal(await password.getAttribute('autocomplete'), 'current-password');
+      for (const control of [email, password, login]) {
+        const bounds = await control.boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width, 'Login controls fit at ' + width + 'px');
+      }
       if (process.env.LUMUS_LOGIN_SCREENSHOT && width === 390) await page.screenshot({path:process.env.LUMUS_LOGIN_SCREENSHOT});
-      console.log('PASS: side-by-side login options at ' + width + 'px');
+      console.log('PASS: login fields fit at ' + width + 'px with no app-level remember controls');
       await context.close();
     }
   } finally { await browser.close(); server.close(); }

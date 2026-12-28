@@ -12,7 +12,8 @@ import { MovementReferenceDialog } from '@/components/uiverse/banks/movement-ref
 import { useCategoryScope } from './useCategoryScope';
 
 type MovementSubmission = MovementInput | (BankOperationInput & { operation: 'cash-withdrawal' }) |
-  (BankOperationInput & { operation: 'credit-card-payment'; creditPurchaseId: string }) | (BankTransferInput & { operation: 'transfer' });
+  (BankOperationInput & { operation: 'credit-card-payment'; creditPurchaseId: string }) |
+  (BankTransferInput & { operation: 'transfer' | 'cash-deposit' });
 
 export function useMovementSubmit() {
   const workspace = useCategoryScope();
@@ -80,10 +81,11 @@ export function useMovementSubmit() {
       if (await AsyncStorage.getItem(key) === id) await AsyncStorage.removeItem(key);
     });
     const saved = await (bankOperation
-      ? value.operation === 'transfer'
+      ? value.operation === 'transfer' || value.operation === 'cash-deposit'
         ? (() => {
           const destination = resolveScopedRecord(workspace, value.destinationAccountId);
-          return createBankTransfer(client, scope, id, { ...value, accountId: rawAccount!, destinationAccountId: destination.id }, destination.scope);
+          return createBankTransfer(client, scope, id, { ...value, accountId: rawAccount!, destinationAccountId: destination.id }, destination.scope,
+            value.operation === 'cash-deposit' ? 'cash-deposit' : undefined);
         })()
         : value.operation === 'credit-card-payment'
           ? (() => {

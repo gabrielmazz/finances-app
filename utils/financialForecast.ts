@@ -106,6 +106,7 @@ export type FinancialForecastData = {
 	totalExpensesInCents: number;
 	historicalMonthsUsed: number;
 	accountCount: number;
+	accountListIncomplete: boolean;
 	unverifiedAccountNames: string[];
 	creditCardOutstandingInCents: number | null;
 	creditCardOutstandingError: boolean;
@@ -117,6 +118,7 @@ export type BuildFinancialForecastInput = {
 	periodInMonths: FinancialForecastPeriod;
 	openingBalanceInCents: number;
 	accountCount: number;
+	accountListIncomplete?: boolean;
 	unverifiedAccountNames?: string[];
 	creditCardOutstandingInCents?: number | null;
 	creditCardOutstandingError?: boolean;
@@ -368,6 +370,7 @@ export function buildFinancialForecast(input: BuildFinancialForecastInput): Fina
 		totalGainsInCents: resolvedMonths.reduce((total, month) => safeAdd(total, month.gainsInCents), 0),
 		totalExpensesInCents: resolvedMonths.reduce((total, month) => safeAdd(total, month.expensesInCents), 0),
 		historicalMonthsUsed: HISTORICAL_MONTH_COUNT, accountCount: input.accountCount,
+		accountListIncomplete: input.accountListIncomplete ?? false,
 		unverifiedAccountNames: [...new Set(input.unverifiedAccountNames ?? [])].sort((left, right) => left.localeCompare(right, 'pt-BR')),
 		creditCardOutstandingInCents: input.creditCardOutstandingInCents ?? null,
 		creditCardOutstandingError: input.creditCardOutstandingError ?? false,

@@ -8,6 +8,7 @@ import {
 	CircleMinus,
 	CirclePlus,
 	Grid2X2,
+ListPlus,
 	Home,
 	Landmark,
 	LogOut,
@@ -134,6 +135,15 @@ const NAV_GROUPS: NavigatorGroup[] = [
 		value: 1,
 		icon: Grid2X2,
 		options: [
+			{
+				id: 'quick-entries',
+				label: 'Lançamentos rápidos',
+				value: 1,
+				icon: ListPlus,
+				visibilityKey: 'quickEntries',
+				matchPaths: [APP_ROUTE_PATHS.quickEntries],
+				onSelect: () => navigateToRoute(APP_ROUTE_PATHS.quickEntries),
+			},
 			{
 				id: 'register-expense',
 				label: 'Registrar despesa',

@@ -70,7 +70,7 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 	const accountDigest = JSON.stringify(accounts.active.items.map(bank => [bank.id, bank.balanceInCents, bank.revision, bank.issue, bank.blocked]));
 	const scopeDigest = JSON.stringify([scope?.uid, scope?.kind, scope?.id, scope?.owners?.map(owner => [owner.id, owner.permissions])]);
 	const requestKey = JSON.stringify([personId, scopeDigest, periodInMonths, accounts.ledgerRevision, accounts.mandatoryRevision,
-		accounts.active.complete, accounts.active.issues, accounts.active.unavailable, accountDigest]);
+		accounts.active.complete, accounts.active.issues, accounts.active.unavailable, accounts.active.contextUnverified, accountDigest]);
 	const creditCardReadsEnabled = creditInvoiceReadsEnabled(selectedFinancialProject());
 	const generation = React.useRef(0);
 	const stateRef = React.useRef<ReadState | null>(null);
@@ -79,10 +79,11 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 	stateRef.current = state;
 
 	React.useEffect(() => {
-		if (!focused || !scope || accounts.active.loading) return;
+		if (!focused || !scope || accounts.active.loading || accounts.active.error || accounts.active.issues) return;
 		if (!accounts.active.loaded) void accounts.load('active');
 		else if (!accounts.active.complete) void accounts.load('active', true);
-	}, [focused, scope, accounts.active.loading, accounts.active.loaded, accounts.active.complete, accounts.load]);
+	}, [focused, scope, accounts.active.loading, accounts.active.loaded, accounts.active.complete, accounts.active.error,
+		accounts.active.issues, accounts.load]);
 
 	const loadForecast = React.useCallback(async (asRefresh = false) => {
 		const requestGeneration = ++generation.current;
@@ -96,6 +97,11 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 				errorMessage: 'Não foi possível confirmar a sessão financeira atual.' });
 			return;
 		}
+		if (asRefresh && !accounts.active.unavailable && !accounts.active.contextUnverified &&
+			(accounts.active.error || accounts.active.issues)) {
+			await accounts.reload();
+			return;
+		}
 		if (accounts.active.error) {
 			setState({ key: requestKey, forecast: null, isLoading: false, isRefreshing: false,
 				errorMessage: accounts.active.error });
@@ -105,9 +111,9 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 			setState({ key: requestKey, forecast: null, isLoading: true, isRefreshing: false, errorMessage: null });
 			return;
 		}
-		if (accounts.active.error || accounts.active.issues || accounts.active.unavailable || accounts.active.contextUnverified) {
+		if (accounts.active.error || accounts.active.issues) {
 			setState({ key: requestKey, forecast: null, isLoading: false, isRefreshing: false,
-				errorMessage: accounts.active.error || 'Não foi possível confirmar todas as contas ativas para calcular o saldo inicial.' });
+				errorMessage: accounts.active.error || 'Uma ou mais contas não puderam ser verificadas. A previsão aguarda a revisão desses registros.' });
 			return;
 		}
 
@@ -176,6 +182,7 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 				periodInMonths,
 				openingBalanceInCents,
 				accountCount: activeBanks.length,
+				accountListIncomplete: accounts.active.unavailable || accounts.active.contextUnverified,
 				unverifiedAccountNames,
 				creditCardOutstandingInCents,
 				creditCardOutstandingError: creditCardOutstanding.failed,
@@ -207,7 +214,7 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 			if (isCurrent()) setState({ key: requestKey, forecast: null, isLoading: false, isRefreshing: false,
 				errorMessage: messageForForecastError(error) });
 		}
-	}, [personId, scope, requestKey, periodInMonths, accounts.active, creditCardReadsEnabled]);
+	}, [personId, scope, requestKey, periodInMonths, accounts.active, accounts.reload, creditCardReadsEnabled]);
 
 	React.useEffect(() => {
 		if (!focused) return;
@@ -216,5 +223,5 @@ export function useFinancialForecastData(personId: string | null, periodInMonths
 	}, [focused, loadForecast]);
 
 	const current = state.key === requestKey ? state : initialState;
-	return { ...current, loadForecast };
+	return { ...current, canRetry: !accounts.active.error && !accounts.active.issues, loadForecast };
 }

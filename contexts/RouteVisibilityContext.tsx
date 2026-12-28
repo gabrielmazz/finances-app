@@ -5,7 +5,7 @@ import { POST_SUBMIT_SCREEN_OPTIONS,type PostSubmitScreenKey } from '@/contexts/
 import { isRebuiltRoute } from '@/utils/availableRoutes';
 
 export type RouteVisibilityKey = PostSubmitScreenKey
-	| 'homeDashboard' | 'bankMovements' | 'categoryAnalysis' | 'financialForecast' | 'bankBalanceAdjustment' | 'profile';
+	| 'quickEntries' | 'homeDashboard' | 'bankMovements' | 'categoryAnalysis' | 'financialForecast' | 'bankBalanceAdjustment' | 'profile';
 
 export type RouteVisibilityByKey = Record<RouteVisibilityKey, boolean>;
 
@@ -25,6 +25,7 @@ const routeVisibilityKeys: RouteVisibilityKey[] = [
 	'categoryAnalysis',
 	'financialForecast',
 	'bankBalanceAdjustment',
+	'quickEntries',
 	'profile',
 ];
 

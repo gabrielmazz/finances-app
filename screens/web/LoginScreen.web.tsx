@@ -1,8 +1,7 @@
 import { APP_RELEASE_LABEL } from '@/utils/appRelease';
 import { useSession } from '@/hooks/useSession';
-import { useRememberedLoginEmail } from '@/hooks/useRememberedLoginEmail';
-import { usePasswordManagerPreference } from '@/hooks/usePasswordManagerPreference';
-import { credentialAutofillHints } from '@/utils/passwordManagerPreference';
+import { useLoginEmail } from '@/hooks/useLoginEmail';
+import { credentialAutofillHints } from '@/utils/credentialAutofillHints';
 import { AUTH_CLASS_NAMES } from '@/design-system/auth';
 import { LUMUS_FORM_CLASS_NAMES,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useAccountAccess,type AccountAccessMode } from '@/hooks/useAccountAccess';
@@ -23,7 +22,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Grainient from '../../components/web/visuals/Grainient';
 import StrokeText from '../../components/web/visuals/StrokeText';
 
-import { Checkbox,CheckboxIcon,CheckboxIndicator,CheckboxLabel } from '@/components/ui/checkbox';
 import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
 import {
 FormControl,
@@ -33,11 +31,10 @@ FormControlErrorText,
 FormControlHelper,
 FormControlHelperText,
 } from '@/components/ui/form-control';
-import { AlertCircleIcon,CheckIcon,EyeIcon,EyeOffIcon } from '@/components/ui/icon';
+import { AlertCircleIcon,EyeIcon,EyeOffIcon } from '@/components/ui/icon';
 import { Input,InputField,InputIcon,InputSlot } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
-import { HStack } from '@/components/ui/hstack';
 
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 import {
@@ -65,8 +62,7 @@ export default function LoginScreen() {
 	const isSplitLayout = width >= 768;
 	const identityHeight = isSplitLayout ? Math.max(height, 680) : 360;
 
-	const { email, changeEmail, rememberEmail, changeRememberEmail, onLoginSuccess } = useRememberedLoginEmail();
-	const passwordManager = usePasswordManagerPreference();
+	const { email, changeEmail, clearEmail } = useLoginEmail();
 	const [password, setPassword] = useState('');
 	const [showPassword, setShowPassword] = useState(false);
 	const [emailError, setEmailError] = useState<string | null>(null);
@@ -80,11 +76,11 @@ export default function LoginScreen() {
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const authFormRef = useRef<HTMLFormElement>(null);
 	const access = useAccountAccess({
-		email, password, setPassword, setEmailError, setPasswordError, onLoginSuccess,
+		email, password, setPassword, clearEmail, setEmailError, setPasswordError,
 		focusField: field => (field === 'name' ? nameInputRef : field === 'email' ? emailInputRef : passwordInputRef).current?.focus(),
 	});
 	const isBusy = access.isSubmitting;
-	const autofill = credentialAutofillHints(Platform.OS, access.mode, passwordManager.enabled);
+	const autofill = credentialAutofillHints(Platform.OS, access.mode);
 	const changeAccessMode = (mode: AccountAccessMode) => {
 		if (isBusy) return;
 		setShowPassword(false);
@@ -315,7 +311,7 @@ export default function LoginScreen() {
 										<form
 											noValidate
 											ref={authFormRef}
-											autoComplete={access.mode !== 'login' || passwordManager.enabled ? 'on' : 'off'}
+											autoComplete="on"
 											method="post"
 											className="w-full"
 											onSubmit={event => {
@@ -437,19 +433,6 @@ export default function LoginScreen() {
 													</FormControlHelper>
 												) : null}
 											</FormControl>
-										) : null}
-
-										{access.mode === 'login' ? (
-											<HStack className="mb-4 w-full items-center gap-2" testID="login-remember-options">
-												<Checkbox value="remember-login-email" aria-label="Lembrar meu email" isChecked={rememberEmail} onChange={changeRememberEmail} isDisabled={isBusy} className="min-h-touch min-w-0 flex-1">
-													<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-													<CheckboxLabel className={cn(bodyText, 'shrink text-xs')}>Lembrar meu email</CheckboxLabel>
-												</Checkbox>
-												<Checkbox value="remember-login-password" aria-label="Lembrar minha senha" isChecked={passwordManager.enabled} onChange={passwordManager.changeEnabled} isDisabled={isBusy} className="min-h-touch min-w-0 flex-1">
-													<CheckboxIndicator className="shrink-0"><CheckboxIcon as={CheckIcon} /></CheckboxIndicator>
-													<CheckboxLabel className={cn(bodyText, 'shrink text-xs')}>Lembrar minha senha</CheckboxLabel>
-												</Checkbox>
-											</HStack>
 										) : null}
 
 										<Button

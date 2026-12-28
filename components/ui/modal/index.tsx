@@ -4,6 +4,8 @@ import { createModal } from '@gluestack-ui/core/modal/creator';
 import { Pressable, View, ScrollView, ViewStyle } from 'react-native';
 import { Heading } from '@/components/ui/heading';
 import { CloseIcon, Icon } from '@/components/ui/icon';
+import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
+import { cn } from '@/lib/utils';
 import {
   Motion,
   AnimatePresence,
@@ -63,7 +65,7 @@ const modalBackdropStyle = tva({
 });
 
 const modalContentStyle = tva({
-  base: 'min-h-0 max-h-full shrink bg-background-0 rounded-modal overflow-hidden border border-outline-200 shadow-hard-5 p-0',
+  base: `min-h-0 max-h-full shrink overflow-hidden shadow-hard-5 p-0 ${ui.modal}`,
   parentVariants: {
     size: {
       xs: 'w-full max-w-modal-xs',
@@ -76,7 +78,7 @@ const modalContentStyle = tva({
 });
 
 const modalBodyStyle = tva({
-  base: 'min-h-0 w-full shrink px-4 pt-4 sm:px-6 web:overscroll-contain',
+  base: 'min-h-0 w-full shrink px-4 pt-4 pb-3 sm:px-6 web:overscroll-contain',
 });
 
 const modalCloseButtonStyle = tva({
@@ -88,7 +90,7 @@ const modalHeaderStyle = tva({
 });
 
 const modalFooterStyle = tva({
-  base: 'w-full shrink-0 flex-row flex-wrap justify-end items-center gap-3 px-4 pb-4 pt-4 sm:px-6 sm:pb-6',
+  base: 'w-full shrink-0 flex-row flex-wrap justify-end items-center gap-3 border-t border-slate-200 bg-transparent px-4 pb-4 pt-4 dark:border-slate-800 dark:bg-transparent sm:px-6 sm:pb-6',
 });
 
 type IModalProps = React.ComponentProps<typeof UIModal> &
@@ -118,7 +120,7 @@ function ModalTitle({ className, size = 'lg', ...props }: IModalTitleProps) {
   return (
     <Heading
       size={size}
-      className={`min-w-0 shrink text-slate-900 dark:text-slate-100 uppercase tracking-widest ${className ?? ''}`.trim()}
+      className={cn('min-w-0 shrink font-bold normal-case tracking-normal', ui.heading, className)}
       {...props}
     />
   );

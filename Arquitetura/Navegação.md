@@ -19,3 +19,5 @@ O Stack fica montado durante a transição do login para a Home. As telas privad
 Permanecem a barra nativa, a rail Web, histórico, retorno físico e transições. Preferências de visibilidade começam abertas e podem ocultar as rotas disponíveis neste aparelho; a configuração anterior continua preservada. A previsão financeira usa a mesma navegação e visibilidade das demais rotas liberadas. Ver [[Visibilidade de Rotas]] e [[Previsão de Fluxo de Caixa]].
 
 Os itens de navegação Web e Mobile usam os mesmos glifos Lucide. Tamanho, disposição, superfície e cores de estado podem se adaptar aos controles de cada plataforma. “Registrar saque” usa `Wallet`, enquanto `BanknoteArrowDown` identifica “Gastos obrigatórios”.
+
+O menu **Controle** abre a [[Central de Lançamentos Rápidos]] em `/web/quick-entries` ou `/mobile/quick-entries` na plataforma correspondente.

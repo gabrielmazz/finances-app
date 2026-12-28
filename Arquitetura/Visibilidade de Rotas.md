@@ -15,3 +15,5 @@ Alterações explícitas continuam respeitadas nos menus e em `Stack.Protected`;
 Transferência e saque estão disponíveis somente em builds configurados para o Firebase Emulator. Seus formulários usam as opções de bancos ativos da sessão, e o servidor verifica o contexto e o saldo durante a transação.
 
 Os formulários e as listas originais de gastos e ganhos obrigatórios também estão disponíveis no emulador. A confirmação abre o formulário já existente do lançamento correspondente.
+
+**Lançamentos rápidos** segue o gate de gravação do razão e pode ser ocultado em **Visibilidade das telas**. O item Controle respeita essa preferência. Ver [[Central de Lançamentos Rápidos]].

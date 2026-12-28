@@ -16,7 +16,7 @@ import type { RecentMovementsProps } from '@/components/uiverse/banks/recent-mov
 import React from 'react';
 import HomeAccordionHeader from '@/components/mobile/dashboard/home-accordion-header';
 
-import { getLumusMandatoryMovementTone, LUMUS_BALANCE_ADJUSTMENT_TONE, LUMUS_CREDIT_MOVEMENT_TONE, LUMUS_INVESTMENT_MOVEMENT_TONES } from '@/design-system/tokens';
+import { getLumusMandatoryMovementTone, LUMUS_BALANCE_ADJUSTMENT_TONE, LUMUS_BANK_TRANSFER_TONE, LUMUS_CASH_DEPOSIT_TONE, LUMUS_CASH_RESCUE_TONE, LUMUS_CREDIT_MOVEMENT_TONE, LUMUS_INVESTMENT_MOVEMENT_TONES } from '@/design-system/tokens';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
 import {
@@ -135,6 +135,7 @@ type TimelineMovementToneKey =
 	| 'investmentDistribution'
 	| 'investmentDeposit'
 	| 'cashRescue'
+	| 'cashDeposit'
 	| 'investmentSync';
 
 type TimelineMovementTone = {
@@ -738,23 +739,12 @@ const TIMELINE_MOVEMENT_TONES: Record<TimelineMovementToneKey, TimelineMovementT
 	},
 	mandatoryExpense: getLumusMandatoryMovementTone('expense', false),
 	mandatoryGain: getLumusMandatoryMovementTone('gain', false),
-	bankTransfer: {
-		accentColor: '#F59E0B',
-		amountColor: '#F59E0B',
-		lineColor: 'rgba(245, 158, 11, 0.3)',
-		iconGradient: ['#92400E', '#F59E0B'],
-		cardGradient: ['#78350F', '#F59E0B'],
-	},
+	bankTransfer: LUMUS_BANK_TRANSFER_TONE,
 	investmentRedemption: LUMUS_INVESTMENT_MOVEMENT_TONES.redemption,
 	investmentDistribution: LUMUS_INVESTMENT_MOVEMENT_TONES.distribution,
 	investmentDeposit: LUMUS_INVESTMENT_MOVEMENT_TONES.deposit,
-	cashRescue: {
-		accentColor: '#06B6D4',
-		amountColor: '#06B6D4',
-		lineColor: 'rgba(6, 182, 212, 0.3)',
-		iconGradient: ['#0E7490', '#22D3EE'],
-		cardGradient: ['#0E7490', '#22D3EE'],
-	},
+	cashRescue: LUMUS_CASH_RESCUE_TONE,
+	cashDeposit: LUMUS_CASH_DEPOSIT_TONE,
 	investmentSync: LUMUS_INVESTMENT_MOVEMENT_TONES.balanceUpdate,
 };
 
@@ -767,6 +757,10 @@ const resolveTimelineMovementToneKey = (movement: MovementRecord): TimelineMovem
 
 	if (movement.isCashRescue) {
 		return 'cashRescue';
+	}
+
+	if (movement.isCashDeposit) {
+		return 'cashDeposit';
 	}
 
 	if (movement.isBankTransfer) {
@@ -1035,6 +1029,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (movement.isBalanceAdjustment) return movement.adjustmentStatus === 'reversed' ? 'Ajuste de saldo estornado' : 'Ajuste de saldo';
 		if (movement.isCreditCardPayment) return 'Pagamento de compra no crédito';
 		if (movement.isCashRescue) return 'Saque em dinheiro';
+		if (movement.isCashDeposit) {
+			return movement.bankTransferDirection === 'outgoing' ? 'Depósito bancário enviado' : 'Depósito bancário recebido';
+		}
 		if (movement.isBankTransfer) {
 			if (movement.bankTransferDirection === 'outgoing') {
 				return 'Transferência enviada';
@@ -1109,7 +1106,9 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 				: toneKey === 'mandatoryExpense'
 					? getLumusMandatoryMovementTone('expense', isDarkMode)
 					: TIMELINE_MOVEMENT_TONES[toneKey];
-			return movement.isBalanceAdjustment ? { ...tone, amountColor: tone.iconGradient[isDarkMode ? 1 : 0] } : tone;
+			return movement.isBalanceAdjustment || movement.isCashDeposit
+				? { ...tone, amountColor: tone.iconGradient[isDarkMode ? 1 : 0] }
+				: tone;
 		},
 		[isDarkMode],
 	);
@@ -1123,6 +1122,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (movement.isCashRescue) {
 			return { iconFamily: 'ionicons', iconName: 'cash-outline' };
 		}
+		if (movement.isCashDeposit) return { iconFamily: 'ionicons', iconName: 'arrow-up-circle-outline' };
 		if (movement.isCreditCardPayment || movement.paymentMethod === 'credit') return { iconFamily: 'ionicons', iconName: 'card-outline' };
 
 		if (movement.isBankTransfer) {
@@ -1150,6 +1150,12 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		(movement: MovementRecord) => {
 			if (movement.isCashRescue) {
 				return `Saque do banco ${movement.cashRescueSourceBankName ?? movement.bankName ?? bankName}`;
+			}
+
+			if (movement.isCashDeposit) {
+				return movement.bankTransferDirection === 'outgoing'
+					? `Depósito de dinheiro para ${movement.bankTransferTargetBankNameSnapshot ?? 'banco de destino'}`
+					: `Depósito em dinheiro de ${movement.bankTransferSourceBankNameSnapshot ?? 'conta com dinheiro'}`;
 			}
 
 			if (movement.isBankTransfer) {
@@ -1221,6 +1227,12 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 
 			if (movement.isCashRescue) {
 				return `Este registro representa um saque em dinheiro vindo do banco ${movement.cashRescueSourceBankName ?? movement.bankName ?? bankName}.`;
+			}
+
+			if (movement.isCashDeposit) {
+				return movement.bankTransferDirection === 'outgoing'
+					? `Este depósito de dinheiro foi enviado para ${movementList.transferNames[movement.id] ?? movement.bankTransferTargetBankNameSnapshot ?? 'o banco de destino'}. A transferência entre contas não é contabilizada como ganho.`
+					: `Este valor foi depositado em dinheiro a partir de ${movementList.transferNames[movement.id] ?? movement.bankTransferSourceBankNameSnapshot ?? 'a conta com dinheiro'}. A transferência entre contas não é contabilizada como ganho.`;
 			}
 
 			if (movement.isBankTransfer) {

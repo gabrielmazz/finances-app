@@ -39,6 +39,7 @@
     "screens/mobile/MandatoryExpensesListScreen.tsx",
     "screens/mobile/MandatoryGainsListScreen.tsx",
     "screens/mobile/PerfilPersonScreen.tsx",
+    "screens/mobile/QuickEntriesScreen.tsx",
     "screens/mobile/ScreenSettingsScreen.tsx",
     "screens/mobile/TransferScreen.tsx",
     "screens/web/AddFinanceScreen.web.tsx",
@@ -62,6 +63,7 @@
     "screens/web/MandatoryExpensesListScreen.web.tsx",
     "screens/web/MandatoryGainsListScreen.web.tsx",
     "screens/web/PerfilPersonScreen.web.tsx",
+    "screens/web/QuickEntriesScreen.web.tsx",
     "screens/web/ScreenSettingsScreen.web.tsx",
     "screens/web/TransferScreen.web.tsx"
   ],
@@ -100,6 +102,7 @@
     "app/mobile/mandatory-gains.tsx",
     "app/mobile/profile.native.tsx",
     "app/mobile/profile.tsx",
+    "app/mobile/quick-entries.tsx",
     "app/mobile/screen-settings.tsx",
     "app/mobile/transfer-screen.native.tsx",
     "app/mobile/transfer-screen.tsx",
@@ -137,6 +140,8 @@
     "app/web/mandatory-gains.web.tsx",
     "app/web/profile.tsx",
     "app/web/profile.web.tsx",
+    "app/web/quick-entries.tsx",
+    "app/web/quick-entries.web.tsx",
     "app/web/screen-settings.tsx",
     "app/web/transfer-screen.tsx",
     "app/web/transfer-screen.web.tsx"

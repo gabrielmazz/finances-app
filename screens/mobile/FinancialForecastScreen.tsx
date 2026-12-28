@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Accordion,AccordionContent,AccordionHeader,AccordionItem,AccordionTrigger } from '@/components/ui/accordion';
 import { Box } from '@/components/ui/box';
-import { Button,ButtonSpinner,ButtonText } from '@/components/ui/button';
+import { Button,ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
 import { Image } from '@/components/ui/image';
@@ -18,6 +18,7 @@ import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 import Navigator from '@/components/uiverse/navigation/navigator';
 import FinancialForecastChart from '@/components/uiverse/reports/financial-forecast-chart';
+import InfoCard from '@/components/uiverse/shared/info-card';
 import { HIDDEN_VALUE_PLACEHOLDER,useValueVisibility } from '@/contexts/ValueVisibilityContext';
 import { LUMUS_CLASS_NAMES,LUMUS_FINANCIAL_GRADIENTS,LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
@@ -132,7 +133,7 @@ export default function FinancialForecastScreen() {
 	const { user } = useSession();
 	const currentUserId = user?.uid ?? null;
 	const [periodInMonths, setPeriodInMonths] = React.useState<FinancialForecastPeriod>(3);
-	const { forecast, isLoading, isRefreshing, errorMessage, loadForecast } = useFinancialForecastData(currentUserId, periodInMonths);
+	const { forecast, isLoading, isRefreshing, errorMessage, canRetry, loadForecast } = useFinancialForecastData(currentUserId, periodInMonths);
 	const [expandedMonthKeys, setExpandedMonthKeys] = React.useState<string[]>([]);
 	const [showAllCommitmentsFor, setShowAllCommitmentsFor] = React.useState<string[]>([]);
 
@@ -217,7 +218,7 @@ export default function FinancialForecastScreen() {
 
 					<VStack className="w-full h-full items-center justify-start px-6 gap-4" style={{ paddingTop: insets.top + 24 }}>
 						<Heading size="xl" className="text-white text-center">
-							Previsão Financeira
+							Planejamento de caixa
 						</Heading>
 						<FinancialForecastIllustration width="42%" height="42%" className="opacity-95" />
 					</VStack>
@@ -242,81 +243,83 @@ export default function FinancialForecastScreen() {
 								/>
 							}
 						>
-							<View className="mb-5 mt-4">
-								<HStack className="items-center gap-2 px-2 pb-3">
-									<Heading className={`text-lg uppercase tracking-widest ${headingText}`} size="lg">
-										Planejamento de caixa
-									</Heading>
+							<VStack className="mb-5 mt-4 gap-5">
+								<VStack className="gap-3">
+									<HStack className="items-center gap-2 px-1">
+										<Heading className={`${webDashboardClassNames.sectionHeadingText} ${headingText}`} size="lg">
+											Horizonte da previsão
+										</Heading>
 
-									<Popover
-										placement="bottom"
-										size="md"
-										offset={0}
-										shouldFlip
-										focusScope={false}
-										trapFocus={false}
-										trigger={triggerProps => (
-											<Pressable
-												{...triggerProps}
-												className={LUMUS_CLASS_NAMES.iconButton}
-												accessibilityRole="button"
-												accessibilityLabel="Informações sobre a previsão financeira"
-											>
-												<Info size={14} color={runtimeColors.textMuted} />
-											</Pressable>
-										)}
-									>
-										<PopoverBackdrop className="bg-transparent" />
-										<PopoverContent className="max-w-tooltip" style={infoCardStyle}>
-											<PopoverBody className="px-3 py-3">
-												<Text className={`${bodyText} text-xs leading-5`}>
-															A base usa saldos atuais confirmados. A estimativa variável inclui apenas categorias presentes em pelo menos 2 dos 3 últimos meses fechados. Compras no crédito aparecem como informação porque o vencimento da fatura não está disponível. Liquidez de investimento não é tratada como resgate. A previsão não cria transações.
-												</Text>
-											</PopoverBody>
-										</PopoverContent>
-									</Popover>
-								</HStack>
-
-								<View>
-									<Box className={`${notTintedCardClassName} p-1.5`}>
-										<Tabs
-											value={String(periodInMonths)}
-											onValueChange={nextValue => {
-												const nextPeriod = Number(nextValue) as FinancialForecastPeriod;
-												if (FINANCIAL_FORECAST_PERIOD_OPTIONS.includes(nextPeriod)) {
-													handleSelectPeriod(nextPeriod);
-												}
-											}}
+										<Popover
+											placement="bottom"
+											size="md"
+											offset={0}
+											shouldFlip
+											focusScope={false}
+											trapFocus={false}
+											trigger={triggerProps => (
+												<Pressable
+													{...triggerProps}
+													className={LUMUS_CLASS_NAMES.iconButton}
+													accessibilityRole="button"
+													accessibilityLabel="Informações sobre a previsão financeira"
+												>
+													<Info size={14} color={runtimeColors.textMuted} />
+												</Pressable>
+											)}
 										>
-											<TabsList>
-												{FINANCIAL_FORECAST_PERIOD_OPTIONS.map(option => {
-													const isSelected = periodInMonths === option;
+											<PopoverBackdrop className="bg-transparent" />
+											<PopoverContent className="max-w-tooltip" style={infoCardStyle}>
+												<PopoverBody className="px-3 py-3">
+													<Text className={`${bodyText} text-xs leading-5`}>
+														A previsão usa os saldos e lançamentos das contas verificadas disponíveis e combina compromissos recorrentes e médias recentes. Compras no crédito e liquidez de investimentos são informativas; a previsão não cria movimentações.
+													</Text>
+												</PopoverBody>
+											</PopoverContent>
+										</Popover>
+									</HStack>
 
-													return (
-														<TabsTrigger key={option} value={String(option)} className="flex-1">
-															<TabsTriggerText className={isSelected ? 'text-white' : undefined}>
-																{option} meses
-															</TabsTriggerText>
-														</TabsTrigger>
-													);
-												})}
-												<TabsIndicator />
-											</TabsList>
-										</Tabs>
-									</Box>
-								</View>
-								<Button variant="outline" onPress={() => void loadForecast(true)} isDisabled={isLoading || isRefreshing}>
-									<ButtonText>Atualizar previsão</ButtonText>
-								</Button>
+									<HStack className="w-full flex-col gap-3 sm:flex-row sm:items-center">
+										<View className="min-w-0 flex-1">
+											<Box className={`${notTintedCardClassName} p-1.5`}>
+												<Tabs
+													value={String(periodInMonths)}
+													onValueChange={nextValue => {
+														const nextPeriod = Number(nextValue) as FinancialForecastPeriod;
+														if (FINANCIAL_FORECAST_PERIOD_OPTIONS.includes(nextPeriod)) {
+															handleSelectPeriod(nextPeriod);
+														}
+													}}
+												>
+													<TabsList accessibilityLabel="Horizonte da previsão">
+														{FINANCIAL_FORECAST_PERIOD_OPTIONS.map(option => {
+															const isSelected = periodInMonths === option;
+															return (
+																<TabsTrigger key={option} value={String(option)} className="min-h-touch flex-1">
+																	<TabsTriggerText className={isSelected ? 'text-white' : undefined}>
+																		{option} meses
+																	</TabsTriggerText>
+																</TabsTrigger>
+															);
+														})}
+														<TabsIndicator />
+													</TabsList>
+												</Tabs>
+											</Box>
+										</View>
+									</HStack>
+								</VStack>
 								{(isLoading || isRefreshing) && !forecast ? (
 									<FinancialForecastSkeleton />
 								) : errorMessage ? (
 									<View className={`${sectionCardClassName} px-5 py-5`}>
 										<VStack className="gap-4">
 											<Text className={`${bodyText} text-sm leading-5`} accessibilityRole="alert">{errorMessage}</Text>
-											<Button className={submitButtonClassName} onPress={() => void loadForecast()}>
-												<ButtonText className={submitButtonTextClassName}>Tentar novamente</ButtonText>
-											</Button>
+											{canRetry ? (
+												<Button className={submitButtonClassName} onPress={() => void loadForecast(true)}>
+													<ButtonText className={submitButtonTextClassName}>Tentar novamente</ButtonText>
+												</Button>
+											) : null}
 										</VStack>
 									</View>
 								) : forecast ? (
@@ -332,24 +335,22 @@ export default function FinancialForecastScreen() {
 											style={{ borderRadius: 16, paddingHorizontal: 18, paddingVertical: 18 }}
 										>
 											<VStack className="gap-4">
-												<HStack className="items-start justify-between gap-4">
-													<HStack className="flex-1 items-center gap-3">
-														<View className="h-11 w-11 items-center justify-center rounded-control bg-white/15">
-															<WalletCards size={21} color={LUMUS_RUNTIME_COLORS.light.surface} />
+												<HStack className="items-center justify-between gap-3">
+													<HStack className="min-w-0 flex-1 items-center gap-3">
+														<View className="h-10 w-10 shrink-0 items-center justify-center rounded-control bg-white/15">
+															<WalletCards size={20} color={LUMUS_RUNTIME_COLORS.light.surface} />
 														</View>
-														<VStack className="flex-1">
-															<Text className="text-xs font-bold uppercase text-white/70">
-																{forecastTitle}
-															</Text>
-															<Text className="mt-1 text-2xl font-bold text-white">
-																{formatCurrencyBRL(forecast.finalBalanceInCents)}
-															</Text>
-														</VStack>
+														<Text numberOfLines={1} className="flex-1 text-xs font-bold uppercase text-white/70">
+															{forecastTitle}
+														</Text>
 													</HStack>
 													<View className="rounded-full bg-white/15 px-3 py-1.5">
 														<Text className="text-xs font-bold text-white">{periodInMonths} meses</Text>
 													</View>
 												</HStack>
+												<Text className="text-2xl font-extrabold tabular-nums text-white sm:text-3xl">
+													{formatCurrencyBRL(forecast.finalBalanceInCents)}
+												</Text>
 												<Text className="text-sm leading-5 text-white">
 													{forecast.finalBalanceInCents >= 0
 														? 'O cenário permanece com saldo positivo ao final do período selecionado.'
@@ -359,17 +360,17 @@ export default function FinancialForecastScreen() {
 										</LinearGradient>
 
 										<VStack className="gap-5">
-											<HStack className="gap-3">
-												<View className={`${notTintedCardClassName} flex-1 px-4 py-4`}>
+											<HStack className="w-full flex-col gap-3 sm:flex-row">
+												<View className={`${sectionCardClassName} min-w-0 flex-1 px-4 py-4`}>
 													<Text className={`${helperText} text-xs font-bold uppercase`}>Saldo hoje</Text>
-													<Text className={`mt-2 text-lg font-bold ${headingText}`}>
+													<Text className={`mt-2 text-xl font-extrabold tabular-nums ${headingText}`}>
 														{formatCurrencyBRL(forecast.openingBalanceInCents)}
 													</Text>
 												</View>
-												<View className={`${notTintedCardClassName} flex-1 px-4 py-4`}>
+												<View className={`${sectionCardClassName} min-w-0 flex-1 px-4 py-4`}>
 													<Text className={`${helperText} text-xs font-bold uppercase`}>Variação prevista</Text>
 													<Text
-														className={`mt-2 text-lg font-bold ${forecast.finalBalanceInCents - forecast.openingBalanceInCents >= 0 ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
+														className={`mt-2 text-xl font-extrabold tabular-nums ${forecast.finalBalanceInCents - forecast.openingBalanceInCents >= 0 ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
 													>
 														{formatSignedCurrencyBRL(
 															forecast.finalBalanceInCents - forecast.openingBalanceInCents,
@@ -378,7 +379,8 @@ export default function FinancialForecastScreen() {
 												</View>
 											</HStack>
 
-											{forecast.accountCount === 0 || forecast.unverifiedAccountNames.length > 0 ? (
+											{(!forecast.accountListIncomplete && forecast.accountCount === 0) ||
+												forecast.unverifiedAccountNames.length > 0 ? (
 												<View className="rounded-card border border-lumus-accent/60 bg-lumus-accent-soft px-4 py-3.5 dark:border-lumus-accent-dark/40 dark:bg-lumus-accent-dark/10">
 													<VStack className="gap-3">
 														<HStack className="items-start gap-2">
@@ -393,181 +395,184 @@ export default function FinancialForecastScreen() {
 												</View>
 											) : null}
 											{forecast.creditCardOutstandingInCents !== null && forecast.creditCardOutstandingInCents > 0 ? (
-												<Text className={LUMUS_CLASS_NAMES.helper}>
-													Compras pendentes no cartão: {formatCurrencyBRL(forecast.creditCardOutstandingInCents)}. Como a consulta não fornece o vencimento da fatura, esse valor não foi distribuído no fluxo projetado.
-												</Text>
+												<InfoCard
+													title="Compras pendentes no cartão"
+													description={`Total em compras pendentes: ${formatCurrencyBRL(forecast.creditCardOutstandingInCents)}. A consulta não informa o vencimento da fatura, então esse valor não entra na distribuição mensal.`}
+												/>
 											) : null}
 											{forecast.creditCardOutstandingError ? (
 												<Text className={LUMUS_CLASS_NAMES.helper}>
 													Não foi possível consultar as compras pendentes no cartão. A previsão bancária não inclui esse valor.
 												</Text>
 											) : null}
-											<VStack className="w-full min-w-0 gap-3">
-												<HStack className="items-center justify-between gap-3">
-													<HStack className="items-center gap-2">
-														<Text className={`${bodyText} text-lg font-bold uppercase tracking-widest`}>
-															Evolução do saldo
-														</Text>
-													</HStack>
-													{isLoading ? <ButtonSpinner color={runtimeColors.accentStrong} /> : null}
-												</HStack>
-												<View style={{ height: 280 }}>
-													<FinancialForecastChart
-														data={chartData}
-														isDarkMode={isDarkMode}
-														shouldHideValues={shouldHideValues}
-														dom={{
-															useExpoDOMWebView: false,
-															focusable: false,
-															scrollEnabled: true,
-															style: {
-																height: 280,
-																backgroundColor: 'transparent',
-															},
-														}}
-													/>
-												</View>
-											</VStack>
+											<View className={`${sectionCardClassName} w-full min-w-0 px-4 py-4`}>
+												<VStack className="gap-3">
+													<Heading className={`${webDashboardClassNames.sectionHeadingText} ${bodyText}`} size="lg">
+														Evolução do saldo
+													</Heading>
+													<Text className={`${helperText} text-xs`}>
+														Saldo inicial e fechamento estimado por mês.
+													</Text>
+													<View style={{ height: 280 }}>
+														<FinancialForecastChart
+															data={chartData}
+															isDarkMode={isDarkMode}
+															shouldHideValues={shouldHideValues}
+															dom={{
+																useExpoDOMWebView: false,
+																focusable: false,
+																scrollEnabled: true,
+																style: {
+																	height: 280,
+																	backgroundColor: 'transparent',
+																},
+															}}
+														/>
+													</View>
+												</VStack>
+											</View>
 										</VStack>
 
-										<VStack className="gap-3">
-											<HStack className="items-center gap-2 px-1">
-												<Text className={`${bodyText} text-lg font-bold uppercase tracking-widest`}>
+										<View className={`${sectionCardClassName} w-full min-w-0 px-4 py-4`}>
+											<VStack className="gap-4">
+												<Heading className={`${webDashboardClassNames.sectionHeadingText} ${bodyText}`} size="lg">
 													Detalhamento mensal
+												</Heading>
+												<Text className={`${helperText} text-xs`}>
+													Entradas, saídas e compromissos previstos em cada mês.
 												</Text>
-											</HStack>
-
-											<Accordion type="multiple" variant="unfilled" value={expandedMonthKeys} onValueChange={setExpandedMonthKeys} className="w-full gap-0">
-												{forecast.months.map(month => {
-												const isExpanded = expandedMonthKeys.includes(month.key);
-												const isPositiveMonth = month.netChangeInCents >= 0;
-												return (
-														<AccordionItem key={month.key} value={month.key} className="w-full border-0 border-b border-slate-200 bg-transparent dark:border-slate-800">
-															<AccordionHeader className="w-full"><AccordionTrigger className="min-h-touch w-full px-1 py-4 focus-visible:ring-2 focus-visible:ring-lumus-focus">
-																<HStack className="w-full flex-1 items-center justify-between gap-3">
-																<VStack className="flex-1">
-																	<Text className={`${headingText} text-sm font-bold`}>
-																		{month.label}
-																	</Text>
-																</VStack>
-																<HStack className="ml-auto items-center gap-3">
-																	<Text
-																		className={`text-sm font-bold ${month.closingBalanceInCents >= 0 ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
-																	>
-																		{formatCurrencyBRL(month.closingBalanceInCents)}
-																	</Text>
-																	{isExpanded ? (
-																		<ChevronUp size={18} color={runtimeColors.textMuted} />
-																	) : (
-																		<ChevronDown size={18} color={runtimeColors.textMuted} />
-																	)}
-																</HStack>
-															</HStack>
-														</AccordionTrigger></AccordionHeader>
-
-														<AccordionContent className="px-1 pb-4 pt-1">
-															<VStack className="gap-4">
-																<HStack className="gap-2">
-																	<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
-																		<Text className={`${helperText} text-2xs font-bold uppercase`}>
-																			Entradas
+												<Accordion type="multiple" variant="unfilled" value={expandedMonthKeys} onValueChange={setExpandedMonthKeys} className="w-full gap-0">
+													{forecast.months.map(month => {
+													const isExpanded = expandedMonthKeys.includes(month.key);
+													const isPositiveMonth = month.netChangeInCents >= 0;
+													return (
+															<AccordionItem key={month.key} value={month.key} className="w-full border-0 border-b border-slate-200 bg-transparent dark:border-slate-800">
+																<AccordionHeader className="w-full"><AccordionTrigger className="min-h-touch w-full px-1 py-4 focus-visible:ring-2 focus-visible:ring-lumus-focus">
+																	<HStack className="w-full flex-1 items-center justify-between gap-3">
+																	<VStack className="flex-1">
+																		<Text className={`${headingText} text-sm font-bold`}>
+																			{month.label}
 																		</Text>
-																		<Text
-																			className={`mt-1 text-sm font-bold ${LUMUS_CLASS_NAMES.incomeText}`}
-																		>
-																			{formatCurrencyBRL(month.gainsInCents)}
-																		</Text>
-																	</View>
-																	<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
-																		<Text className={`${helperText} text-2xs font-bold uppercase`}>
-																			Saídas
-																		</Text>
-																		<Text
-																			className={`mt-1 text-sm font-bold ${LUMUS_CLASS_NAMES.expenseText}`}
-																		>
-																			{formatCurrencyBRL(month.expensesInCents)}
-																		</Text>
-																	</View>
-																	<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
-																		<Text className={`${helperText} text-2xs font-bold uppercase`}>
-																			Variação
-																		</Text>
-																		<Text
-																			className={`mt-1 text-sm font-bold ${isPositiveMonth ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
-																		>
-																			{formatSignedCurrencyBRL(month.netChangeInCents)}
-																		</Text>
-																	</View>
-																</HStack>
-
-																{month.commitments.length > 0 ? (
-																	<VStack className="gap-3">
-																		{(showAllCommitmentsFor.includes(month.key) ? month.commitments : month.commitments.slice(0, 3)).map(commitment => {
-																			const isIncoming = isIncomingCommitment(commitment.kind);
-																			const toneClassNames = getCommitmentToneClassNames(
-																				commitment.kind,
-																			);
-																			return (
-																				<HStack key={commitment.id} className="items-center gap-3">
-																					<View
-																						className={`h-2.5 w-2.5 rounded-full ${toneClassNames.background}`}
-																					/>
-																					<VStack className="flex-1">
-																						<Text
-																							numberOfLines={1}
-																							className={`${headingText} text-sm font-bold`}
-																						>
-																							{commitment.name}
-																						</Text>
-																						<Text
-																							numberOfLines={1}
-																							className={`${helperText} text-xs`}
-																						>
-																							{getCommitmentKindLabel(commitment.kind)} ·{' '}
-																							{getCommitmentDetail(commitment)}
-																						</Text>
-																					</VStack>
-																					<Text
-																						className={`${toneClassNames.text} text-sm font-bold`}
-																					>
-																						{commitment.kind === 'investment-liquidity'
-																							? formatCurrencyBRL(commitment.valueInCents)
-																							: `${isIncoming ? '+' : '-'}${formatCurrencyBRL(commitment.valueInCents)}`}
-																					</Text>
-																				</HStack>
-																			);
-																		})}
-																									{month.commitments.length > 3 ? (
-																			<Button
-																				variant="link"
-																				action="primary"
-																				className="min-h-touch self-start"
-																				onPress={() => setShowAllCommitmentsFor(current => current.includes(month.key) ? current.filter(key => key !== month.key) : [...current, month.key])}
-																			>
-																				<ButtonText>
-																					{showAllCommitmentsFor.includes(month.key) ? 'Mostrar menos compromissos' : `Mostrar mais ${month.commitments.length - 3} compromissos`}
-																				</ButtonText>
-																			</Button>
-																		) : null}
 																	</VStack>
-																) : (
-																	<View className="rounded-control border border-slate-200 bg-slate-50 px-3.5 py-3.5 dark:border-slate-800 dark:bg-slate-950">
-																		<Text className={`${helperText} text-xs leading-5`}>
-																			Nenhum compromisso foi projetado para este mês com os dados
-																			disponíveis.
+																	<HStack className="ml-auto items-center gap-3">
+																		<Text
+																			className={`text-sm font-bold ${month.closingBalanceInCents >= 0 ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
+																		>
+																			{formatCurrencyBRL(month.closingBalanceInCents)}
 																		</Text>
-																	</View>
-																)}
-															</VStack>
-														</AccordionContent>
-													</AccordionItem>
-												);
-											})}
-										</Accordion>
-										</VStack>
+																		{isExpanded ? (
+																			<ChevronUp size={18} color={runtimeColors.textMuted} />
+																		) : (
+																			<ChevronDown size={18} color={runtimeColors.textMuted} />
+																		)}
+																	</HStack>
+																</HStack>
+															</AccordionTrigger></AccordionHeader>
+
+															<AccordionContent className="px-1 pb-4 pt-1">
+																<VStack className="gap-4">
+																	<HStack className="gap-2">
+																		<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
+																			<Text className={`${helperText} text-2xs font-bold uppercase`}>
+																				Entradas
+																			</Text>
+																			<Text
+																				className={`mt-1 text-sm font-bold ${LUMUS_CLASS_NAMES.incomeText}`}
+																			>
+																				{formatCurrencyBRL(month.gainsInCents)}
+																			</Text>
+																		</View>
+																		<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
+																			<Text className={`${helperText} text-2xs font-bold uppercase`}>
+																				Saídas
+																			</Text>
+																			<Text
+																				className={`mt-1 text-sm font-bold ${LUMUS_CLASS_NAMES.expenseText}`}
+																			>
+																				{formatCurrencyBRL(month.expensesInCents)}
+																			</Text>
+																		</View>
+																		<View className={`${notTintedCardClassName} flex-1 px-3 py-3`}>
+																			<Text className={`${helperText} text-2xs font-bold uppercase`}>
+																				Variação
+																			</Text>
+																			<Text
+																				className={`mt-1 text-sm font-bold ${isPositiveMonth ? LUMUS_CLASS_NAMES.incomeText : LUMUS_CLASS_NAMES.expenseText}`}
+																			>
+																				{formatSignedCurrencyBRL(month.netChangeInCents)}
+																			</Text>
+																		</View>
+																	</HStack>
+
+																	{month.commitments.length > 0 ? (
+																		<VStack className="gap-3">
+																			{(showAllCommitmentsFor.includes(month.key) ? month.commitments : month.commitments.slice(0, 3)).map(commitment => {
+																				const isIncoming = isIncomingCommitment(commitment.kind);
+																				const toneClassNames = getCommitmentToneClassNames(
+																					commitment.kind,
+																				);
+																				return (
+																					<HStack key={commitment.id} className="items-center gap-3">
+																						<View
+																							className={`h-2.5 w-2.5 rounded-full ${toneClassNames.background}`}
+																						/>
+																						<VStack className="flex-1">
+																							<Text
+																								numberOfLines={1}
+																								className={`${headingText} text-sm font-bold`}
+																							>
+																								{commitment.name}
+																							</Text>
+																							<Text
+																								numberOfLines={1}
+																								className={`${helperText} text-xs`}
+																							>
+																								{getCommitmentKindLabel(commitment.kind)} ·{' '}
+																								{getCommitmentDetail(commitment)}
+																							</Text>
+																						</VStack>
+																						<Text
+																							className={`${toneClassNames.text} text-sm font-bold`}
+																						>
+																							{commitment.kind === 'investment-liquidity'
+																								? formatCurrencyBRL(commitment.valueInCents)
+																								: `${isIncoming ? '+' : '-'}${formatCurrencyBRL(commitment.valueInCents)}`}
+																						</Text>
+																					</HStack>
+																				);
+																			})}
+																										{month.commitments.length > 3 ? (
+																				<Button
+																					variant="link"
+																					action="primary"
+																					className="min-h-touch self-start"
+																					onPress={() => setShowAllCommitmentsFor(current => current.includes(month.key) ? current.filter(key => key !== month.key) : [...current, month.key])}
+																				>
+																					<ButtonText>
+																						{showAllCommitmentsFor.includes(month.key) ? 'Mostrar menos compromissos' : `Mostrar mais ${month.commitments.length - 3} compromissos`}
+																					</ButtonText>
+																				</Button>
+																			) : null}
+																		</VStack>
+																	) : (
+																		<View className="rounded-control border border-slate-200 bg-slate-50 px-3.5 py-3.5 dark:border-slate-800 dark:bg-slate-950">
+																			<Text className={`${helperText} text-xs leading-5`}>
+																				Nenhum compromisso foi projetado para este mês com os dados
+																				disponíveis.
+																			</Text>
+																		</View>
+																	)}
+																</VStack>
+															</AccordionContent>
+														</AccordionItem>
+													);
+												})}
+											</Accordion>
+											</VStack>
+										</View>
 									</VStack>
 								) : null}
-							</View>
+							</VStack>
 						</ScrollView>
 
 						<View className="-mx-4.5 pb-0">

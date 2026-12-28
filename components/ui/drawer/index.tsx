@@ -164,7 +164,7 @@ type IDrawerBackdropProps = React.ComponentProps<typeof UIDrawer.Backdrop> &
   VariantProps<typeof drawerBackdropStyle> & { className?: string };
 
 type IDrawerContentProps = React.ComponentProps<typeof UIDrawer.Content> &
-  VariantProps<typeof drawerContentStyle> & { className?: string };
+  VariantProps<typeof drawerContentStyle> & { className?: string; inset?: boolean };
 
 type IDrawerHeaderProps = React.ComponentProps<typeof UIDrawer.Header> &
   VariantProps<typeof drawerHeaderStyle> & { className?: string };
@@ -231,7 +231,7 @@ const DrawerBackdrop = React.forwardRef<
 const DrawerContent = React.forwardRef<
   React.ComponentRef<typeof UIDrawer.Content>,
   IDrawerContentProps
->(function DrawerContent({ className, ...props }, ref) {
+>(function DrawerContent({ className, inset = false, ...props }, ref) {
   const { size: parentSize, anchor: parentAnchor } = useStyleContext(SCOPE);
 
   const drawerHeight = screenHeight * (sizes[parentSize] || sizes.md);
@@ -249,9 +249,13 @@ const DrawerContent = React.forwardRef<
     ? { x: parentAnchor === 'left' ? -drawerWidth : drawerWidth }
     : { y: parentAnchor === 'top' ? -drawerHeight : drawerHeight };
 
-  const customClass = isHorizontal
-    ? `top-0 ${parentAnchor === 'left' ? 'left-0' : 'right-0'}`
-    : `left-0 ${parentAnchor === 'top' ? 'top-0' : 'bottom-0'}`;
+  const customClass = inset
+    ? isHorizontal
+      ? `top-2 bottom-2 ${parentAnchor === 'left' ? 'left-2' : 'right-2'} h-auto`
+      : `left-2 right-2 ${parentAnchor === 'top' ? 'top-2' : 'bottom-2'} w-auto`
+    : isHorizontal
+      ? `top-0 ${parentAnchor === 'left' ? 'left-0' : 'right-0'}`
+      : `left-0 ${parentAnchor === 'top' ? 'top-0' : 'bottom-0'}`;
 
   return (
     <UIDrawer.Content

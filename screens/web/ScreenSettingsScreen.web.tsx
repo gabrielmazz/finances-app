@@ -1,3 +1,4 @@
+import QuickEntriesIllustration from '@/assets/UnDraw/quickEntries.svg';
 import React from 'react';
 import { KeyboardAvoidingView,Platform,Pressable,Image as RNImage,ScrollView,StatusBar,View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -266,6 +267,11 @@ const standaloneVisibilitySettings: readonly StandaloneVisibilitySetting[] = [
 		key: 'financialForecast', label: 'Previsão financeira',
 		description: 'Libere a projeção de fluxo de caixa.',
 		searchableText: 'previsão planejamento fluxo caixa futuro', Illustration: FinancialForecastIllustration,
+	},
+	{
+		key: 'quickEntries', label: 'Lançamentos rápidos',
+		description: 'Permita preparar e registrar várias movimentações em uma lista.',
+		searchableText: 'central lote lista lançamento rápido', Illustration: QuickEntriesIllustration,
 	},
 	{
 		key: 'bankBalanceAdjustment', label: 'Ajuste de saldo',

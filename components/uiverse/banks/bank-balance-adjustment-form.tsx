@@ -27,11 +27,11 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 	const money = (cents: number) => shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatAdjustmentMoney(cents);
 	const bank = form.banks.find(item => item.id === form.bankId);
 	const showDifferenceExtension = Boolean(form.bankId && (form.previewLoading || form.previewError || form.difference !== null || form.noDifference));
-	if (form.loading) return <Text className={LUMUS_CLASS_NAMES.helper} aria-live="polite">Carregando bancos e ajuste…</Text>;
+	if (form.loading) return <Text className={LUMUS_CLASS_NAMES.helper} aria-live="polite">Carregando contas e ajuste…</Text>;
 	if (form.error) return <VStack space="md">
 		<Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.error}</Text>
 		{form.canSwitchToPersonal ? <>
-			<Text className={LUMUS_CLASS_NAMES.helper}>Esse recurso ajusta apenas as suas contas pessoais. Troque de contexto para carregar seus bancos.</Text>
+			<Text className={LUMUS_CLASS_NAMES.helper}>Esse recurso ajusta apenas as suas contas pessoais. Troque de contexto para carregar suas contas.</Text>
 			{form.contextSwitchError && <Text className={LUMUS_FORM_CLASS_NAMES.error} role="alert">{form.contextSwitchError}</Text>}
 			<Button onPress={() => void form.activatePersonalContext()} isDisabled={form.switchingContext}>
 				{form.switchingContext && <ButtonSpinner />}
@@ -41,9 +41,6 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 	</VStack>;
 	if (form.completed) return <VStack space="md"><Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">Ajuste confirmado. Confira o resultado no extrato.</Text><Button onPress={form.back}><ButtonText>Ver extrato</ButtonText></Button></VStack>;
 	return <VStack space="lg">
-		<Text className={LUMUS_CLASS_NAMES.helper}>
-			O saldo informado corrige o saldo registrado no Lumus e fica identificado como ajuste no extrato. Confira a conta, a data e o valor real antes de confirmar.
-		</Text>
 		{form.submitError && <Text className={LUMUS_FORM_CLASS_NAMES.error} accessibilityRole="alert" accessibilityLiveRegion="polite">{form.submitError}</Text>}
 		{form.retryPending && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityRole="alert">O ajuste anterior ainda precisa ser confirmado. Os campos ficam bloqueados para reenviar os mesmos dados.</Text>}
 		{!form.banks.length && <VStack space="sm">
@@ -52,16 +49,16 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 				: 'Nenhuma conta pessoal ativa com saldo confirmado está disponível para ajuste.'}</Text>
 			{form.permissionRequired
 				? <Button variant="outline" onPress={form.openPermissions}><ButtonText>Abrir permissões</ButtonText></Button>
-				: <Button variant="outline" onPress={form.retry}><ButtonText>Atualizar bancos</ButtonText></Button>}
+				: <Button variant="outline" onPress={form.retry}><ButtonText>Atualizar contas</ButtonText></Button>}
 		</VStack>}
         {form.preparationProgress && <Text className={LUMUS_CLASS_NAMES.helper} accessibilityLiveRegion="polite">{form.preparationProgress}</Text>}
         {form.previewLoading && <Button onPress={form.pausePreparation}><ButtonText>Pausar preparação</ButtonText></Button>}
 
 		<VStack>
-			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Banco</Text>
+			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Conta</Text>
 			<BankActionsheetSelector options={form.banks} selectedId={form.bankId} selectedOption={bank} selectedLabel={bank?.name} onSelect={item => form.setBankId(item.id)}
 				isDisabled={form.fieldsLocked || !!form.adjustmentId || !form.banks.length} isDarkMode={isDarkMode} bodyTextClassName={LUMUS_CLASS_NAMES.body} helperTextClassName={LUMUS_CLASS_NAMES.helper}
-				triggerClassName={cn(LUMUS_CLASS_NAMES.control, LUMUS_CLASS_NAMES.focusRing, 'relative z-10')} placeholder="Selecione o banco" sheetTitle="Qual banco precisa de ajuste?" accessibilityLabel="Selecionar banco do ajuste de saldo" disabledHint={form.adjustmentId ? 'O banco do ajuste é mantido durante a edição.' : 'Cadastre um banco para ajustar o saldo.'} />
+				triggerClassName={cn(LUMUS_CLASS_NAMES.control, LUMUS_CLASS_NAMES.focusRing, 'relative z-10')} placeholder="Selecione a conta" sheetTitle="Qual conta precisa de ajuste?" accessibilityLabel="Selecionar conta para ajuste de saldo" disabledHint={form.adjustmentId ? 'A conta do ajuste é mantida durante a edição.' : 'Cadastre uma conta para ajustar o saldo.'} />
 			{form.bankId && form.base !== null && !form.previewLoading && !form.previewError && (
 				<BankBalanceAttachedPanel>
 					<Text className={`${LUMUS_CLASS_NAMES.body} text-center text-sm`}>
@@ -71,7 +68,7 @@ export default function BankBalanceAdjustmentForm({ form, valueRef, descriptionR
 			)}
 		</VStack>
 		<VStack>
-			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Saldo real do banco</Text>
+			<Text className={LUMUS_FORM_CLASS_NAMES.label}>Saldo real da conta</Text>
 			<BankBalanceAdjustmentValueInput
 				className={cn(LUMUS_FORM_CLASS_NAMES.input, showDifferenceExtension && 'relative z-10')}
 				value={form.value}
