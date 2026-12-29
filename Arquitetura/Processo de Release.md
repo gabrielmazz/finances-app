@@ -208,7 +208,7 @@ Para publicar, a conta EAS deve estar autenticada e a configuração do ambiente
 
 ## Revisões OTA no aplicativo
 
-A versão do binário (`expo.version`, pacote e runtime EAS) é `2.0.3`; a revisão 2.0.3-rev2 é código compatível no mesmo runtime. A revisão fica em `public/lumus-release.json`, usada na tela de login, em Configurações e nos metadados do update EAS. Para outra correção compatível, execute `npm run version:set -- 2.0.3-rev3` antes de exportar Web e Android. O comando recusa revisões não crescentes ou de outro runtime. Um novo binário (por exemplo, `npm run version:set -- 2.0.4`) sincroniza os arquivos do pacote e reinicia a revisão em zero; mudanças nativas incompatíveis requerem novo build.
+A versão do binário (`expo.version`, pacote e runtime EAS) é `2.0.3`; a revisão 2.0.3-rev3 é código compatível no mesmo runtime. A revisão fica em `public/lumus-release.json`, usada na tela de login, em Configurações e nos metadados do update EAS. Para outra correção compatível, execute `npm run version:set -- 2.0.3-rev4` antes de exportar Web e Android. O comando recusa revisões não crescentes ou de outro runtime. Um novo binário (por exemplo, `npm run version:set -- 2.0.4`) sincroniza os arquivos do pacote e reinicia a revisão em zero; mudanças nativas incompatíveis requerem novo build.
 
 A central verifica atualizações no início, no retorno ao primeiro plano (intervalo mínimo de 15 minutos), periodicamente enquanto visível e manualmente. No Android/iOS, somente o SDK Expo Updates consulta e baixa pacotes do canal/runtime já instalado. Uma revisão baixada pode ser aplicada por escolha do usuário, após salvar alterações; nenhuma atualização reinicia a aplicação por conta própria durante o uso. A Web compara o manifesto estático da mesma origem e recarrega a página somente após a escolha do usuário. O Hosting entrega o manifesto e a navegação sem cache. Falhas de rede preservam a versão em execução. Nenhum dado, permissões Firebase ou configuração de billing é alterado.
 
@@ -239,8 +239,12 @@ A Web foi exportada com as variáveis oficiais do ambiente EAS `production` para
 
 `npm run lint:styles` passou. Os testes focados de versão e servidor passaram: 3 suítes, 7 testes. Nenhuma Rule, índice, conta, documento Firestore ou dado financeiro foi alterado. A primeira tentativa de upload ao Hosting foi interrompida antes da publicação por erro transitório de upload; a segunda concluiu e a verificação remota integral passou.
 
-## Revisão 2.0.3-rev3 — preparada para homologação
+## Release Web e Android 2.0.3-rev3 — 29/12/2026
 
 A central de lançamentos rápidos no Android/iOS usa a geometria responsiva dos formulários mobile, considerando viewport e safe area, com painel sobreposto em 64 dp e conteúdo recuado em 24 dp. O banner permanece fixo enquanto o conteúdo rola. Os campos e ações são reorganizados em telas estreitas, sem mudar os fluxos de lançamento nem a persistência do rascunho. O layout estreito da Web também evita o encolhimento do cabeçalho de cada linha.
 
-O runtime nativo permanece 2.0.3. As alterações não exigem novo APK nem alteração das Rules, índices ou dados do Firebase. A versão está preparada localmente; a publicação no canal de produção depende da confirmação do proprietário.
+O runtime nativo permanece 2.0.3. As alterações não exigem novo APK nem alteração das Rules, índices ou dados do Firebase. A publicação foi autorizada pelo proprietário. O commit `cda4d81` foi publicado na branch `NS69-Padronizacao-central-lancamentos-mobile`, sem alterar a main.
+
+O EAS Update Android foi publicado no canal e ambiente `production`, grupo `4ec2b836-6e39-4478-92f1-1bb7f8db9510`, atualização `01a2c346-218e-723a-868b-a0bbf81c78c9`. A consulta ao canal e ao manifesto público confirmou a revisão 3, runtime 2.0.3 e pacote oficial. O Hosting recebeu apenas os 132 arquivos da exportação Web de produção; todos conferem byte a byte com o build local, incluindo as rotas `/`, `/web` e `/web/profile` (135 verificações HTTP). O manifesto Web confirma a revisão 3; as 19 fontes de ícones passaram na validação.
+
+`npm run check` passou com 52 suítes e 196 testes, TypeScript e lint de estilos. Os testes de layout Web com emulador Firebase passaram em 320, 390 e 1440 px e o bundle Android/Hermes foi validado. A homologação física Android continua pendente. Nenhuma Rule, índice, documento financeiro ou configuração de faturamento foi alterada.
