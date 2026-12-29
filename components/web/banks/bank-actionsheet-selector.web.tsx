@@ -1,4 +1,5 @@
 import React from 'react';
+import { LUMUS_SELECTOR_SNAP_POINTS } from '@/design-system/tokens';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronDown } from 'lucide-react-native';
@@ -50,7 +51,6 @@ type BankActionsheetSelectorProps = {
 	onEndReached?: () => void;
 };
 
-const sheetSnapPoints = [72];
 
 export default function BankActionsheetSelector({
 	options,
@@ -183,7 +183,7 @@ export default function BankActionsheetSelector({
 			<Actionsheet
 				isOpen={isOpen && !isDisabled}
 				onClose={() => setIsOpen(false)}
-				snapPoints={sheetSnapPoints}
+				snapPoints={LUMUS_SELECTOR_SNAP_POINTS}
 			>
 				<ActionsheetBackdrop />
 				<ActionsheetContent className={isDarkMode ? 'bg-slate-950' : 'bg-white'}>

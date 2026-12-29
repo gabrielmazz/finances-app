@@ -1,4 +1,5 @@
 import React from 'react';
+import { LUMUS_SELECTOR_SNAP_POINTS } from '@/design-system/tokens';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, Check, ChevronDown } from 'lucide-react-native';
@@ -42,7 +43,6 @@ type CommitmentAvailability = {
   canAdvance: boolean;
 };
 
-const sheetSnapPoints = [72];
 
 function timelineLabel(template: QuickTemplate) {
   const due = `Dia ${template.dueDay}${template.usesBusinessDays ? ' útil' : ''}`;
@@ -123,7 +123,7 @@ export default function QuickCommitmentSelector({ label, type, value, cycleKey, 
         <ChevronDown size={18} color={iconColor} />
       </Pressable>
 
-      <Actionsheet isOpen={isOpen && !disabled} onClose={() => setIsOpen(false)} snapPoints={sheetSnapPoints}>
+      <Actionsheet isOpen={isOpen && !disabled} onClose={() => setIsOpen(false)} snapPoints={LUMUS_SELECTOR_SNAP_POINTS}>
         <ActionsheetBackdrop />
         <ActionsheetContent className={isDarkMode ? 'bg-slate-950' : 'bg-white'}>
           <ActionsheetDragIndicatorWrapper><ActionsheetDragIndicator /></ActionsheetDragIndicatorWrapper>

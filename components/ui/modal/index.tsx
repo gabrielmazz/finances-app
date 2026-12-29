@@ -90,7 +90,7 @@ const modalHeaderStyle = tva({
 });
 
 const modalFooterStyle = tva({
-  base: 'w-full shrink-0 flex-row flex-wrap justify-end items-center gap-3 border-t border-slate-200 bg-transparent px-4 pb-4 pt-4 dark:border-slate-800 dark:bg-transparent sm:px-6 sm:pb-6',
+  base: 'w-full shrink-0 flex-row flex-wrap justify-end items-center gap-3 bg-transparent px-4 pb-4 pt-4 dark:bg-transparent sm:px-6 sm:pb-6',
 });
 
 type IModalProps = React.ComponentProps<typeof UIModal> &

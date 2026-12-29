@@ -169,6 +169,9 @@ export const LUMUS_LAYOUT_TOKENS = {
 	heroViewportRatio: 0.28,
 } as const;
 
+// Standard height for the bank, category and registered entries sheets.
+export const LUMUS_SELECTOR_SNAP_POINTS = [72];
+
 export const LUMUS_OVERLAY_Z_INDEX = {
 	webDropdown: 10_000,
 } as const;

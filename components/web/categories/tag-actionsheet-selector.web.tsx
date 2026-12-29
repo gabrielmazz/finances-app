@@ -1,4 +1,5 @@
 import React from 'react';
+import { LUMUS_SELECTOR_SNAP_POINTS } from '@/design-system/tokens';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, ChevronDown, PlusCircle } from 'lucide-react-native';
@@ -65,7 +66,6 @@ type TagActionsheetSelectorProps = {
 	isCreateDisabled?: boolean;
 };
 
-const sheetSnapPoints = [72];
 
 export default function TagActionsheetSelector({
 	options,
@@ -233,7 +233,7 @@ export default function TagActionsheetSelector({
 			<Actionsheet
 				isOpen={isOpen && canOpenSheet}
 				onClose={() => setIsOpen(false)}
-				snapPoints={sheetSnapPoints}
+				snapPoints={LUMUS_SELECTOR_SNAP_POINTS}
 			>
 				<ActionsheetBackdrop />
 				<ActionsheetContent className={isDarkMode ? 'bg-slate-950' : 'bg-white'}>

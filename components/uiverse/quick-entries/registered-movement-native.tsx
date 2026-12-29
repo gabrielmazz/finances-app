@@ -1,10 +1,11 @@
 import React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { Text as LumusText } from '@/components/ui/text';
 import { CalendarDaysIcon, ChevronDownIcon, ChevronUpIcon, Icon } from '@/components/ui/icon';
 import { TagIcon, type TagIconSelection } from '@/hooks/useTagIcons';
 import { LUMUS_CLASS_NAMES as ui } from '@/design-system/tokens';
-import { NATIVE_MOVEMENT_GRADIENT_STYLES } from '@/design-system/native-styles';
+import { NATIVE_MOVEMENT_ACTION_STYLE, NATIVE_MOVEMENT_GRADIENT_STYLES } from '@/design-system/native-styles';
 import { WEB_DASHBOARD_CLASS_NAMES as movementUi } from '@/design-system/web-dashboard';
 import { cn } from '@/lib/utils';
 
@@ -66,4 +67,17 @@ export function RegisteredNativeTimelineItem({ title, subtitle, amount, date, ic
       </View>
     </View>
   );
+}
+
+/** The same inline text/icon treatment used in the native BankMovementsScreen. */
+export function RegisteredNativeMovementAction({ icon, label, accessibilityLabel, disabled, onPress }: {
+  icon: React.ComponentProps<typeof Icon>['as']; label: string; accessibilityLabel: string;
+  disabled: boolean; onPress: () => void;
+}) {
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={accessibilityLabel}
+    accessibilityState={{ disabled }} activeOpacity={0.85} disabled={disabled} onPress={onPress}
+    className={disabled ? 'opacity-50' : undefined} style={NATIVE_MOVEMENT_ACTION_STYLE}>
+    <Icon as={icon} size="sm" className="text-white" />
+    <LumusText size="xs" className="font-semibold text-white">{label}</LumusText>
+  </TouchableOpacity>;
 }

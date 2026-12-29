@@ -683,14 +683,8 @@
     "arbitraryTailwindValues": 2,
     "useScreenStyles": 1
   },
-  "components/uiverse/quick-entries/content.tsx": {
-    "inlineStyleProps": 1,
-    "rawHexLiterals": 0,
-    "arbitraryTailwindValues": 0,
-    "useScreenStyles": 0
-  },
   "components/uiverse/quick-entries/registered-movement-native.tsx": {
-    "inlineStyleProps": 1,
+    "inlineStyleProps": 2,
     "rawHexLiterals": 0,
     "arbitraryTailwindValues": 0,
     "useScreenStyles": 0

@@ -97,13 +97,34 @@ const password = 'Lumus-local-2026!';
     const bounds = await receipt.boundingBox();
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Drawer não deve causar overflow horizontal.');
-    await page.screenshot({ path: `/tmp/lumus-qe-rev4-receipts-${width}.png` });
+    await page.screenshot({ path: `/tmp/lumus-qe-rev5-receipts-${width}.png` });
     await page.getByRole('button', { name: 'Expandir detalhes de Pagamento registrado' }).click();
     await page.getByRole('button', { name: 'Remover lançamento da lista 2' }).click();
     await page.getByRole('button', { name: 'Fechar lançamentos registrados' }).click();
     await page.getByRole('button', { name: 'Ver 1 registros concluídos' }).waitFor();
+    // The shared centred modal footer must not paint a separator, including logout.
+    const logout = page.getByRole('button', { name: 'Sair', exact: true });
+    if (!(await logout.first().isVisible())) {
+      const menu = page.getByRole('button', { name: 'Abrir menu', exact: true });
+      if (await menu.isVisible()) await menu.click();
+      else await page.getByRole('button', { name: 'Config', exact: true }).click();
+    }
+    await logout.first().click();
+    const logoutModal = page.getByTestId('logout-confirmation');
+    await logoutModal.waitFor();
+    await logoutModal.getByRole('button', { name: 'Cancelar', exact: true }).waitFor();
+    await page.waitForTimeout(500); // wait for the entrance animation before capturing the modal
+    const footerBorder = await logoutModal.getByRole('button', { name: 'Cancelar', exact: true }).evaluate(el => {
+      const footer = el.parentElement;
+      return { width: getComputedStyle(footer).borderTopWidth, containsBoth: footer.textContent.includes('Cancelar') && footer.textContent.includes('Sair') };
+    });
+    assert.equal(footerBorder.containsBoth, true, 'A borda inspecionada deve pertencer ao rodapé, não ao botão.');
+    assert.equal(footerBorder.width, '0px', 'Rodapé do modal não deve possuir linha de separação.');
+    await page.screenshot({ path: `/tmp/lumus-qe-rev5-logout-${width}.png` });
+    await logoutModal.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await logoutModal.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
-    console.log(`Central Web ${width}px: banner, formulário, duplicação, drawer de registros e ausência de overflow global.`);
+    console.log(`Central Web ${width}px: banner, formulário, duplicação, drawer de registros, modal sem divisória e ausência de overflow global.`);
   } finally {
     await browser.close();
     await fixtures.cleanup();

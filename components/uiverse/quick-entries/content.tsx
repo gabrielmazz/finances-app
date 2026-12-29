@@ -3,14 +3,14 @@ import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, Vi
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, CopyIcon, Icon, TrashIcon } from '@/components/ui/icon';
+import { Actionsheet, ActionsheetBackdrop, ActionsheetContent, ActionsheetDragIndicator, ActionsheetDragIndicatorWrapper, ActionsheetScrollView } from '@/components/ui/actionsheet';
 import { Drawer, DrawerBackdrop, DrawerBody, DrawerCloseButton, DrawerContent, DrawerHeader } from '@/components/ui/drawer';
 import { Heading } from '@/components/ui/heading';
 import { EntryRow, displayQuickDate } from '@/components/uiverse/quick-entries/entry-row';
 import QuickEntriesHero from '@/components/uiverse/quick-entries/hero';
 import { QuickFieldProvider, QuickSelect } from '@/components/uiverse/quick-entries/fields';
 import RegisteredMovementDetailCard from '@/components/uiverse/quick-entries/registered-movement-detail-card';
-import { RegisteredNativeTimelineItem, useCompactRegisteredMovement } from '@/components/uiverse/quick-entries/registered-movement-native';
-import { NATIVE_LIBRARY_STYLES } from '@/design-system/native-styles';
+import { RegisteredNativeMovementAction, RegisteredNativeTimelineItem, useCompactRegisteredMovement } from '@/components/uiverse/quick-entries/registered-movement-native';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import { HIDDEN_VALUE_PLACEHOLDER, useValueVisibility } from '@/contexts/ValueVisibilityContext';
@@ -24,6 +24,7 @@ import {
   LUMUS_CREDIT_MOVEMENT_TONE,
   LUMUS_FINANCIAL_GRADIENTS,
   LUMUS_INVESTMENT_MOVEMENT_TONES,
+  LUMUS_SELECTOR_SNAP_POINTS,
   getLumusMandatoryMovementTone,
 } from '@/design-system/tokens';
 import { WEB_DASHBOARD_CLASS_NAMES as movementUi } from '@/design-system/web-dashboard';
@@ -282,7 +283,13 @@ function RegisteredTimelineItem({ row, index, total, expanded, platform, isDarkM
         <Text className={movementUi.detailLabel}>OBSERVAÇÃO</Text>
         <Text className={movementUi.detailText}>{row.explanation.trim()}</Text>
       </View>}
-      <View className={platform === 'mobile' ? 'flex-row flex-wrap items-center gap-4' : movementUi.detailActions}>
+      {platform === 'mobile' ? <View className="flex-row flex-wrap items-center gap-4 pt-0.5">
+        <RegisteredNativeMovementAction icon={CopyIcon} label="Duplicar" accessibilityLabel={`Duplicar lançamento registrado ${index + 1}`}
+          disabled={form.busy || !form.accounts.canWrite || form.rows.length >= QUICK_ROW_LIMIT}
+          onPress={() => { form.add(row.type, row); onClose(); }} />
+        <RegisteredNativeMovementAction icon={TrashIcon} label="Remover" accessibilityLabel={`Remover lançamento da lista ${index + 1}`}
+          disabled={form.busy} onPress={() => { form.remove(row.id); if (total === 1) onClose(); }} />
+      </View> : <View className={movementUi.detailActions}>
         <Pressable accessibilityRole="button" className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 focus-visible:ring-2 focus-visible:ring-lumus-focus"
           disabled={form.busy || !form.accounts.canWrite || form.rows.length >= QUICK_ROW_LIMIT}
           accessibilityLabel={`Duplicar lançamento registrado ${index + 1}`}
@@ -296,7 +303,7 @@ function RegisteredTimelineItem({ row, index, total, expanded, platform, isDarkM
           <Icon as={TrashIcon} size="sm" className="text-white" />
           <Text className="text-xs font-semibold text-white">Remover</Text>
         </Pressable>
-      </View>
+      </View>}
     </View>
   </RegisteredMovementDetailCard>
   ) : null;
@@ -361,33 +368,51 @@ export function RegisteredEntriesDrawer({ open, onClose, platform, rows, options
   const { isDarkMode } = useAppTheme();
   const [expandedRowId, setExpandedRowId] = React.useState<string | null>(null);
   React.useEffect(() => { if (!open) setExpandedRowId(null); }, [open]);
+  const timeline = <View className={cn(movementUi.timeline, 'pt-1')}>
+    {rows.map((row, index) => (
+      <RegisteredTimelineItem key={row.id} row={row} index={index} total={rows.length} platform={platform} isDarkMode={isDarkMode} options={options} form={form}
+        expanded={expandedRowId === row.id} onToggle={() => setExpandedRowId(current => current === row.id ? null : row.id)} onClose={onClose} />
+    ))}
+  </View>;
+  const clear = <Button action="primary" variant="link" className={web ? 'mt-auto mr-4 self-end rounded-control' : 'min-h-touch self-end rounded-control px-2'}
+    onPress={() => { form.clearSaved(); onClose(); }} isDisabled={form.busy}>
+    <ButtonText className={ui.body}>Limpar registros</ButtonText>
+  </Button>;
+  if (!web) return (
+    <Actionsheet isOpen={open} onClose={onClose} snapPoints={LUMUS_SELECTOR_SNAP_POINTS}>
+      <ActionsheetBackdrop />
+      <ActionsheetContent className={isDarkMode ? 'bg-slate-950' : 'bg-white'} accessibilityLabel="Lançamentos registrados">
+        <ActionsheetDragIndicatorWrapper><ActionsheetDragIndicator /></ActionsheetDragIndicatorWrapper>
+        <View className="w-full flex-row items-center gap-3 px-4 pb-3 pt-6">
+          <Heading size="lg" className={cn('min-w-0 flex-1', ui.heading)}>Lançamentos registrados</Heading>
+          <Pressable accessibilityRole="button" accessibilityLabel="Fechar lançamentos registrados" onPress={onClose} className={ui.iconButton}>
+            <Icon as={CloseIcon} size="sm" className={ui.helper} />
+          </Pressable>
+        </View>
+        <ActionsheetScrollView className="w-full flex-1" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+          <View className="w-full px-4">{timeline}</View>
+        </ActionsheetScrollView>
+        <View className="w-full items-end px-4 pb-3 pt-2">{clear}</View>
+      </ActionsheetContent>
+    </Actionsheet>
+  );
   return (
-    <Drawer isOpen={open} onClose={onClose} anchor={web ? 'right' : 'bottom'} size={web ? 'full' : 'lg'}>
+    <Drawer isOpen={open} onClose={onClose} anchor="right" size="full">
       <DrawerBackdrop />
       <DrawerContent inset accessibilityLabel="Lançamentos registrados"
-        className={cn(ui.modal, 'flex-col overflow-hidden p-0', web ? 'w-auto sm:w-2/3 md:w-3/5 md:max-w-lg' : 'h-3/4 w-auto')}>
-        <SafeAreaView edges={web ? ['top', 'bottom'] : ['bottom', 'left', 'right']}
-          className={web ? 'min-h-0 flex-1 gap-4 p-5 sm:p-6' : undefined} style={web ? undefined : NATIVE_LIBRARY_STYLES.registeredDrawerSafeArea}>
-          <View className={web ? 'min-h-0 flex-1 gap-4' : 'min-h-0 flex-1 gap-3 px-4 pb-3 pt-3'}>
-            <DrawerHeader className={web ? 'min-h-touch items-center gap-3 px-5 py-5' : 'min-h-touch items-center gap-2 pb-3'}>
+        className={cn(ui.modal, 'flex-col overflow-hidden p-0 w-auto sm:w-2/3 md:w-3/5 md:max-w-lg')}>
+        <SafeAreaView edges={['top', 'bottom']} className="min-h-0 flex-1 gap-4 p-5 sm:p-6">
+          <View className="min-h-0 flex-1 gap-4">
+            <DrawerHeader className="min-h-touch items-center gap-3 px-5 py-5">
               <Heading size="lg" className={cn('min-w-0 flex-1 text-base sm:text-lg', ui.heading)}>Lançamentos registrados</Heading>
               <DrawerCloseButton className="rounded-full" accessibilityLabel="Fechar lançamentos registrados" onPress={onClose}>
                 <Icon as={CloseIcon} size="sm" className={ui.helper} />
               </DrawerCloseButton>
             </DrawerHeader>
-            <DrawerBody className="my-0 min-h-0 flex-1" contentContainerStyle={{ paddingHorizontal: web ? 8 : 0, paddingBottom: 12 }}>
-              <View className={cn(movementUi.timeline, 'pt-1')}>
-                {rows.map((row, index) => (
-                  <RegisteredTimelineItem key={row.id} row={row} index={index} total={rows.length} platform={platform} isDarkMode={isDarkMode} options={options} form={form}
-                    expanded={expandedRowId === row.id} onToggle={() => setExpandedRowId(current => current === row.id ? null : row.id)}
-                    onClose={onClose} />
-                ))}
-              </View>
+            <DrawerBody className="my-0 min-h-0 flex-1" contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: 12 }}>
+              {timeline}
             </DrawerBody>
-            <Button action="primary" variant="link" className={web ? 'mt-auto mr-4 self-end rounded-control' : 'mt-auto min-h-touch self-end rounded-control px-2'}
-              onPress={() => { form.clearSaved(); onClose(); }} isDisabled={form.busy}>
-              <ButtonText className={ui.body}>Limpar registros</ButtonText>
-            </Button>
+            {clear}
           </View>
         </SafeAreaView>
       </DrawerContent>

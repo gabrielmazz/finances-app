@@ -1,13 +1,12 @@
 [
   {
     "files": [
-      "components/uiverse/quick-entries/content.tsx",
       "components/uiverse/quick-entries/registered-movement-native.tsx"
     ],
-    "reason": "Preservar a geometria do gradiente nativo do extrato e a altura do conteúdo seguro do drawer.",
-    "limitation": "LinearGradient e SafeAreaView de bibliotecas nativas não garantem conversão de className para style.",
-    "risk": "Ícone e cartão ficam quadrados ou o conteúdo perde altura/scroll quando classes não são aplicadas.",
-    "alternative": "Somente a geometria indispensável é aplicada pelos tokens NATIVE_MOVEMENT_GRADIENT_STYLES e NATIVE_LIBRARY_STYLES; demais estilos usam NativeWind.",
+    "reason": "Preservar a geometria do gradiente e das ações nativas do extrato.",
+    "limitation": "LinearGradient de biblioteca nativa não garante conversão de className para style; TouchableOpacity segue a geometria explícita do extrato.",
+    "risk": "Ícone e cartão ficam quadrados ou ações perdem alinhamento.",
+    "alternative": "Somente a geometria indispensável é aplicada pelos tokens NATIVE_MOVEMENT_GRADIENT_STYLES e NATIVE_MOVEMENT_ACTION_STYLE; demais estilos usam NativeWind.",
     "owner": "quick-entries-ui"
   },
   {

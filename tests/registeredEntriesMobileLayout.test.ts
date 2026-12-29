@@ -2,19 +2,22 @@ import React, { act } from 'react';
 import { createRoot } from 'test-renderer';
 import { RegisteredEntriesDrawer } from '../components/uiverse/quick-entries/content';
 import { newQuickFields, type QuickRow, type QuickOptions } from '../domain/quickEntries';
-import { NATIVE_MOVEMENT_GRADIENT_STYLES } from '../design-system/native-styles';
+import { NATIVE_MOVEMENT_ACTION_STYLE, NATIVE_MOVEMENT_GRADIENT_STYLES } from '../design-system/native-styles';
+import { LUMUS_SELECTOR_SNAP_POINTS } from '../design-system/tokens';
 import { RegisteredNativeTimelineItem } from '../components/uiverse/quick-entries/registered-movement-native';
 
 jest.mock('react-native-css-interop/jsx-runtime', () => require('react/jsx-runtime'));
 let mockViewport = { width: 390, height: 844, fontScale: 1 };
 let mockHidden = false;
 let mockDark = false;
-jest.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator', useWindowDimensions: () => mockViewport }));
+jest.mock('react-native', () => ({ View: 'View', Text: 'Text', Pressable: 'Pressable', TouchableOpacity: 'TouchableOpacity', ScrollView: 'ScrollView', ActivityIndicator: 'ActivityIndicator', useWindowDimensions: () => mockViewport }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('../components/ui/button', () => ({ Button: 'Button', ButtonText: 'ButtonText', ButtonIcon: 'ButtonIcon' }));
 jest.mock('../components/ui/icon', () => ({ Icon: 'Icon' }));
 jest.mock('../components/ui/drawer', () => ({ Drawer: 'Drawer', DrawerBackdrop: 'DrawerBackdrop', DrawerBody: 'DrawerBody', DrawerCloseButton: 'DrawerCloseButton', DrawerContent: 'DrawerContent', DrawerHeader: 'DrawerHeader' }));
+jest.mock('../components/ui/actionsheet', () => ({ Actionsheet: 'Actionsheet', ActionsheetBackdrop: 'ActionsheetBackdrop', ActionsheetContent: 'ActionsheetContent', ActionsheetDragIndicator: 'ActionsheetDragIndicator', ActionsheetDragIndicatorWrapper: 'ActionsheetDragIndicatorWrapper', ActionsheetScrollView: 'ActionsheetScrollView' }));
+jest.mock('../components/ui/text', () => ({ Text: 'Text' }));
 jest.mock('../components/ui/heading', () => ({ Heading: 'Heading' }));
 jest.mock('../components/uiverse/quick-entries/entry-row', () => ({ EntryRow: 'EntryRow', displayQuickDate: (date: string) => date.split('-').reverse().join('/') }));
 jest.mock('../components/uiverse/quick-entries/fields', () => ({ QuickFieldProvider: 'QuickFieldProvider', QuickSelect: 'QuickSelect' }));
@@ -38,10 +41,12 @@ test.each([[320, 1, true], [360, 1, true], [390, 1, false], [430, 1, false], [43
   const root = createRoot(); const form = fixture(); const onClose = jest.fn();
   try {
     await act(async () => root.render(React.createElement(RegisteredEntriesDrawer, { platform: 'mobile', open: true, onClose, options, rows: form.rows, form: form as any })));
-    const drawer = root.container.queryAll(n => n.type === 'DrawerContent')[0];
-    expect(drawer.props.className).toContain('rounded-modal');
-    const area = root.container.queryAll(n => n.type === 'SafeAreaView')[0];
-    expect(area.props.style).toEqual({ flex: 1, minHeight: 0 });
+    const sheet = root.container.queryAll(n => n.type === 'Actionsheet')[0];
+    expect(sheet.props.snapPoints).toBe(LUMUS_SELECTOR_SNAP_POINTS);
+    expect(sheet.props.snapPoints).toEqual([72]);
+    expect(root.container.queryAll(n => n.type === 'DrawerContent')).toHaveLength(0);
+    expect(root.container.queryAll(n => n.type === 'ActionsheetDragIndicator')).toHaveLength(1);
+    expect(root.container.queryAll(n => n.type === 'ActionsheetScrollView')[0].props.className).toContain('flex-1');
     const headers = root.container.queryAll(n => n.props.testID === 'registered-native-movement-header');
     expect(headers).toHaveLength(2);
     expect(headers[0].props.className.includes('flex-row items-center')).toBe(!compact);
@@ -58,10 +63,15 @@ test.each([[320, 1, true], [360, 1, true], [390, 1, false], [430, 1, false], [43
     await act(async () => toggleSecond.props.onPress());
     expect(root.container.queryAll(n => n.props.testID === 'registered-native-detail')).toHaveLength(1);
     const duplicate = root.container.queryAll(n => n.props.accessibilityLabel === 'Duplicar lançamento registrado 2')[0];
+    expect(duplicate.type).toBe('TouchableOpacity');
+    expect(duplicate.props.style).toEqual(NATIVE_MOVEMENT_ACTION_STYLE);
+    expect(duplicate.props.activeOpacity).toBe(0.85);
     await act(async () => duplicate.props.onPress());
     expect(form.add).toHaveBeenCalledWith('gain', gain);
     expect(onClose).toHaveBeenCalledTimes(1);
     const remove = root.container.queryAll(n => n.props.accessibilityLabel === 'Remover lançamento da lista 2')[0];
+    expect(remove.type).toBe('TouchableOpacity');
+    expect(remove.props.style).toEqual(duplicate.props.style);
     await act(async () => remove.props.onPress()); expect(form.remove).toHaveBeenCalledWith(gain.id);
   } finally { await act(async () => root.unmount()); }
 });
@@ -90,4 +100,15 @@ test('dark theme and value visibility also apply to expanded financial metadata'
     expect(texts).not.toContain('-R$ 123,45');
     expect(NATIVE_MOVEMENT_GRADIENT_STYLES.detail.borderRadius).toBe(20);
   } finally { await act(async () => root.unmount()); mockHidden = false; mockDark = false; }
+});
+
+test('disabling registered movement actions preserves permissions and busy state', async () => {
+  const root = createRoot(); const form = fixture(); form.accounts.canWrite = false; form.busy = true;
+  try {
+    await act(async () => root.render(React.createElement(RegisteredEntriesDrawer, { platform: 'mobile', open: true, onClose: jest.fn(), options, rows: form.rows, form: form as any })));
+    await act(async () => root.container.queryAll(n => n.props.testID === 'registered-native-movement-header')[0].props.onPress());
+    for (const action of root.container.queryAll(n => n.type === 'TouchableOpacity')) {
+      expect(action.props.disabled).toBe(true); expect(action.props.accessibilityState.disabled).toBe(true);
+    }
+  } finally { await act(async () => root.unmount()); }
 });
