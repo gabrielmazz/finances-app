@@ -2,23 +2,23 @@ import React from 'react';
 import { View } from 'react-native';
 import Wallpaper from '@/assets/Background/wallpaper01.png';
 import QuickEntriesIllustration from '@/assets/UnDraw/quickEntries.svg';
-import { Heading } from '@/components/ui/heading';
 import { Image } from '@/components/ui/image';
-import { WEB_DASHBOARD_CLASS_NAMES } from '@/design-system/web-dashboard';
-import { cn } from '@/lib/utils';
+import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero.native';
+import { useAppTheme } from '@/contexts/ThemeContext';
+import { LUMUS_LAYOUT_TOKENS } from '@/design-system/tokens';
 
-export default function QuickEntriesHero() {
+type Props = { heroHeight?: number; topPadding?: number };
+
+export default function QuickEntriesHero({ heroHeight = LUMUS_LAYOUT_TOKENS.heroMinimumHeight, topPadding = 24 }: Props) {
+  const { isDarkMode } = useAppTheme();
+  // The title can occupy two lines on phones. Keep the illustration entirely
+  // above the same 64 dp sheet overlap used by the other mobile forms.
+  const illustrationHeight = Math.min(heroHeight * 0.4, Math.max(0, heroHeight - topPadding - 64 - 56 - 16));
   return (
-    <View className={cn('relative w-full overflow-hidden rounded-b-3xl bg-lumus-accent', WEB_DASHBOARD_CLASS_NAMES.quickEntriesHero)}>
-      <Image source={Wallpaper} alt="" resizeMode="cover" className={WEB_DASHBOARD_CLASS_NAMES.heroImage} />
-      <View className="relative z-content w-full flex-1 items-center gap-4 px-6 pt-6">
-        <Heading accessibilityRole="header" size="xl" className="text-center text-white">
-          Central de Lançamentos Rápidos
-        </Heading>
-        <View className="h-24 w-48" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <QuickEntriesIllustration width="100%" height="100%" />
-        </View>
-      </View>
+    <View testID="quick-entries-mobile-hero" className="h-full w-full overflow-hidden rounded-b-3xl bg-lumus-accent">
+      <Image source={Wallpaper} alt="" resizeMode="cover" className="absolute h-full w-full rounded-b-3xl" />
+      <WebScreenHero title="Central de Lançamentos Rápidos" Illustration={QuickEntriesIllustration}
+        isDarkMode={isDarkMode} topPadding={topPadding} illustrationHeight={illustrationHeight} />
     </View>
   );
 }

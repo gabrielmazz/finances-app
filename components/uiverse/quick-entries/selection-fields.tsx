@@ -30,22 +30,23 @@ type QuickCategoryFieldProps = FieldProps & {
 
 type QuickDateFieldProps = Omit<FieldProps, 'placeholder'> & {
   accessibilityLabel?: string;
+  stacked?: boolean;
 };
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return <Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>{children}</Text>;
 }
 
-export function QuickDateField({ label, value, onChange, disabled, invalid, accessibilityLabel }: QuickDateFieldProps) {
+export function QuickDateField({ label, value, onChange, disabled, invalid, accessibilityLabel, stacked }: QuickDateFieldProps) {
   return (
-    <View className="min-w-0 flex-1 gap-1">
+    <View className={cn("min-w-0 gap-1", stacked ? "w-full flex-none" : "flex-1")}>
       <FieldLabel>{label}</FieldLabel>
       <DatePickerField
         accessibilityLabel={accessibilityLabel ?? label}
         value={value}
         isDisabled={disabled}
         onChange={onChange}
-        containerClassName="min-w-0 flex-1"
+        containerClassName={stacked ? "w-full min-w-0 flex-none" : "min-w-0 flex-1"}
         triggerClassName={cn(LUMUS_FORM_CLASS_NAMES.input, invalid && 'border-error-700')}
         inputClassName={cn(ui.inputText, 'text-sm')}
         placeholder="Selecionar data"

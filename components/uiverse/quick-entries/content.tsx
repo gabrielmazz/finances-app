@@ -1,6 +1,6 @@
 import React from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, ButtonIcon, ButtonText } from '@/components/ui/button';
 import { ArrowDownIcon, ArrowUpIcon, CalendarDaysIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, CopyIcon, Icon, TrashIcon } from '@/components/ui/icon';
@@ -40,7 +40,9 @@ export default function QuickEntriesContent({ platform }: { platform: 'web' | 'm
     : <Text accessibilityLiveRegion="polite" className={cn('flex-1 p-6', ui.body)}>{scopeError || 'Carregando contexto financeiro…'}</Text>;
 }
 
-function Summary({ form }: { form: ReturnType<typeof useQuickEntries> }) {
+function Summary({ form, platform }: { form: ReturnType<typeof useQuickEntries>; platform: 'web' | 'mobile' }) {
+  const { width } = useWindowDimensions();
+  const stacked = platform === 'mobile' && width < 360;
   const { shouldHideValues } = useValueVisibility();
   const summary = summarizeQuickEntries(form.previews.values());
   const accounts = form.options?.banks.filter(bank => summary.accounts.has(bank.id)) ?? [];
@@ -63,12 +65,12 @@ function Summary({ form }: { form: ReturnType<typeof useQuickEntries> }) {
         </Text>
       </View>
       {[metrics.slice(0, 2), metrics.slice(2)].map((row, index) => (
-        <View key={`summary-row-${index}`} className="flex-row gap-3">
+        <View key={`summary-row-${index}`} className={cn('gap-3', stacked ? 'flex-col' : 'flex-row')}>
           {row.map(item => (
-            <View key={item.label} accessibilityLiveRegion="polite" className={cn('min-h-24 flex-1 rounded-section px-4 py-3', ui.surface)}>
+            <View key={item.label} accessibilityLiveRegion="polite" className={cn('min-h-24 min-w-0 flex-1 rounded-section px-4 py-3', ui.surface)}>
               <View className="flex-1 justify-between gap-3">
                 <View className="flex-row items-center justify-between gap-2">
-                  <Text numberOfLines={2} className={cn('text-xs uppercase tracking-wide', ui.helper)}>{item.label}</Text>
+                  <Text numberOfLines={platform === 'mobile' ? 3 : 2} className={cn('min-w-0 flex-1 text-xs uppercase tracking-wide', ui.helper)}>{item.label}</Text>
                   {item.icon && <Icon as={item.icon} size="sm" className={item.iconTone} />}
                 </View>
                 <Heading size="md" className={cn('tabular-nums', item.tone)}>
@@ -377,6 +379,7 @@ function RegisteredEntriesDrawer({ open, onClose, platform, rows, options, form 
 
 function QuickWorkspace({ storageKey, platform }: { storageKey: string; platform: 'web' | 'mobile' }) {
   const form = useQuickEntries(storageKey);
+  const mobile = platform === 'mobile';
   const [kind, setKind] = React.useState<QuickEntryType>('expense');
   const [registeredDrawerOpen, setRegisteredDrawerOpen] = React.useState(false);
   const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -398,12 +401,13 @@ function QuickWorkspace({ storageKey, platform }: { storageKey: string; platform
   return (
     <QuickFieldProvider>
       <View className="min-h-0 flex-1">
-        <ScrollView ref={scroll} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-          <QuickEntriesHero />
-          <View className={cn('relative -mt-16 w-full rounded-t-sheet', ui.surfaceFill)}
+        <ScrollView ref={scroll} className="flex-1" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentContainerStyle={mobile ? { paddingBottom: 32 } : undefined}>
+          {!mobile && <QuickEntriesHero />}
+          <View className={cn('relative w-full', !mobile && '-mt-16 rounded-t-sheet', ui.surfaceFill)}
             onLayout={event => { sheetOffset.current = event.nativeEvent.layout.y; }}>
-            <View className="mx-auto w-full max-w-content gap-4 px-4 pb-5 pt-3 lg:px-8 lg:pt-5">
-              <Summary form={form} />
+            <View testID="quick-entries-content-frame" className={cn('mx-auto w-full max-w-content gap-4', mobile ? 'px-6 pt-6' : 'px-4 pb-5 pt-3 lg:px-8 lg:pt-5')}>
+              <Summary form={form} platform={platform} />
               {form.storageError && <View className={cn('gap-2 rounded-card p-3', ui.surfaceMuted)}>
                 <Text accessibilityRole="alert" className={cn('text-sm', ui.errorText)}>{form.storageError}</Text>
                 <Button action="default" variant="outline" onPress={form.restore} className="self-start" isDisabled={busy}>
@@ -429,20 +433,20 @@ function QuickWorkspace({ storageKey, platform }: { storageKey: string; platform
               {form.ready && form.loading && <Text accessibilityLiveRegion="polite" className={cn('text-sm', ui.helper)}>Carregando contas e opções de lançamento…</Text>}
               {form.ready && options && (
                 <>
-                  <View className={cn(ui.cardBordered, 'w-full flex-row flex-wrap items-end gap-2 rounded-card bg-transparent p-3')}>
-                    <View className="min-w-40 flex-1">
+                  <View className={cn(ui.cardBordered, 'w-full rounded-card bg-transparent p-3', mobile ? 'flex-col gap-3' : 'flex-row flex-wrap items-end gap-2')}>
+                    <View className={mobile ? "w-full min-w-0" : "min-w-40 flex-1"}>
                       <QuickSelect label="Tipo de lançamento" value={activeType ?? ''} disabled={busy || !activeType}
                         maxDropdownHeight={360}
                         onChange={value => setKind(value as QuickEntryType)}
                         options={options.types.map(value => ({ value, label: QUICK_ENTRY_TYPES[value].label }))} />
                     </View>
-                    <View className="ml-auto flex-row items-center gap-2">
-                      <Button isDisabled={!canAdd} className="h-control min-h-control shrink-0 px-4"
+                    <View className={cn("gap-2", mobile ? "w-full flex-col" : "ml-auto flex-row items-center")}>
+                      <Button isDisabled={!canAdd} className={cn("h-control min-h-control px-4", mobile ? "w-full" : "shrink-0")}
                         onPress={() => activeType && form.add(activeType)}>
                         <ButtonText>Adicionar</ButtonText>
                       </Button>
                       {registeredRows.length > 0 && <Button action="primary" isDisabled={busy}
-                        className="h-control min-h-control shrink-0 px-4" onPress={() => setRegisteredDrawerOpen(true)}
+                        className={cn("h-control min-h-control px-4", mobile ? "w-full" : "shrink-0")} onPress={() => setRegisteredDrawerOpen(true)}
                         accessibilityLabel={`Ver ${registeredRows.length} registros concluídos`}>
                         <ButtonText>Ver registros ({registeredRows.length})</ButtonText>
                       </Button>}
@@ -461,7 +465,7 @@ function QuickWorkspace({ storageKey, platform }: { storageKey: string; platform
                     <View key={row.id} onLayout={event => {
                       if (platform === 'web' || form.newRowId !== row.id || scrolledToRow.current === row.id) return;
                       scrolledToRow.current = row.id;
-                      scroll.current?.scrollTo({ y: sheetOffset.current + event.nativeEvent.layout.y });
+                      scroll.current?.scrollTo({ y: Math.max(0, sheetOffset.current + event.nativeEvent.layout.y - 8) });
                     }}>
                       <EntryRow form={form} options={options} row={row} index={index} compact={platform === 'mobile'} />
                     </View>

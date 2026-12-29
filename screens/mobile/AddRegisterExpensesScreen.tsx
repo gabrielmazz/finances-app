@@ -925,7 +925,7 @@ export default function AddRegisterExpensesScreen() {
 							<HStack className="ml-1 items-center gap-2">
 								<Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>Modalidade do pagamento</Text>
 								<Popover
-									pl
+									placement="bottom"
 									size="md"
 									offset={0}
 									shouldFlip

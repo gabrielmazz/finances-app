@@ -238,3 +238,9 @@ As preferências de e-mail e senha ficam lado a lado no login, sem texto auxilia
 A Web foi exportada com as variáveis oficiais do ambiente EAS `production` para `dist/mvp-2.0.3/web`. `firebase.web.production.json` e `npm run web:export` apontam para essa mesma pasta. O Hosting oficial `finances-app-e8685` recebeu somente Hosting, com 132 arquivos. `/`, `/web` e `/web/profile` retornam o HTML local e os 132 arquivos foram comparados byte a byte. O manifesto remoto confirma `2.0.3-rev2`; `npm run web:verify-icon-fonts` confirmou 19 fontes. O smoke Chromium local passou no login e rota SPA em 1440 px e 390 px, sem erros de browser ou overflow horizontal. Ver [verificação do Hosting](../dist/mvp-2.0.3/validation/hosting-verified.json).
 
 `npm run lint:styles` passou. Os testes focados de versão e servidor passaram: 3 suítes, 7 testes. Nenhuma Rule, índice, conta, documento Firestore ou dado financeiro foi alterado. A primeira tentativa de upload ao Hosting foi interrompida antes da publicação por erro transitório de upload; a segunda concluiu e a verificação remota integral passou.
+
+## Revisão 2.0.3-rev3 — preparada para homologação
+
+A central de lançamentos rápidos no Android/iOS usa a geometria responsiva dos formulários mobile, considerando viewport e safe area, com painel sobreposto em 64 dp e conteúdo recuado em 24 dp. O banner permanece fixo enquanto o conteúdo rola. Os campos e ações são reorganizados em telas estreitas, sem mudar os fluxos de lançamento nem a persistência do rascunho. O layout estreito da Web também evita o encolhimento do cabeçalho de cada linha.
+
+O runtime nativo permanece 2.0.3. As alterações não exigem novo APK nem alteração das Rules, índices ou dados do Firebase. A versão está preparada localmente; a publicação no canal de produção depende da confirmação do proprietário.

@@ -1,5 +1,13 @@
 [
   {
+    "files": ["screens/mobile/QuickEntriesScreen.tsx"],
+    "reason": "A central usa a mesma geometria de banner e sheet dos formulários mobile.",
+    "limitation": "As dimensões do viewport e safe area mudam em runtime.",
+    "risk": "O banner ou sheet pode desalojar os campos se a geometria divergir.",
+    "alternative": "Classes NativeWind controlam o layout fixo; apenas altura e margem usam getMobileFormGeometry.",
+    "owner": "quick-entries-ui"
+  },
+  {
     "files": [
       "screens/mobile/PerfilPersonScreen.tsx"
     ],

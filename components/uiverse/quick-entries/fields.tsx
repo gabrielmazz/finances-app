@@ -11,10 +11,10 @@ import type { QuickFieldProviderProps, QuickSelectProps, QuickTextareaProps, Qui
 export function QuickFieldProvider({ children }: QuickFieldProviderProps) { return children; }
 
 export function QuickText({ label, accessibilityLabel = label, value, onChange, placeholder, disabled, invalid,
-  inputMode = 'text', maxLength, suggestions, onSuggestion }: QuickTextProps) {
+  inputMode = 'text', maxLength, suggestions, onSuggestion, stacked }: QuickTextProps) {
   const [focused, setFocused] = React.useState(false);
   return (
-    <View className="min-w-0 flex-1 gap-1">
+    <View className={cn("min-w-0 gap-1", stacked ? "w-full flex-none" : "flex-1")}>
       <Text className={LUMUS_FORM_CLASS_NAMES.inlineLabel}>{label}</Text>
       <Input size="lg" isDisabled={disabled} isInvalid={invalid}>
         <InputField accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChange} placeholder={placeholder}

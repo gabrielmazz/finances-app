@@ -3,10 +3,10 @@ import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/contexts/ThemeContext';
+import { getMobileFormGeometry } from '@/design-system/native-styles';
 import {
 LUMUS_CLASS_NAMES,
 LUMUS_FORM_CLASS_NAMES,
-LUMUS_LAYOUT_TOKENS,
 LUMUS_RUNTIME_COLORS,
 } from '@/design-system/tokens';
 import {
@@ -39,11 +39,7 @@ export function useScreenStyles() {
 	const { height: windowHeight } = useWindowDimensions();
 	const runtimeColors = isDarkMode ? LUMUS_RUNTIME_COLORS.dark : LUMUS_RUNTIME_COLORS.light;
 
-	const heroHeight =
-		Math.max(
-			windowHeight * LUMUS_LAYOUT_TOKENS.heroViewportRatio,
-			LUMUS_LAYOUT_TOKENS.heroMinimumHeight,
-		) + insets.top;
+	const { heroHeight } = getMobileFormGeometry(windowHeight, insets.top);
 
 	const infoCardStyle = React.useMemo(
 		() => ({

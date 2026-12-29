@@ -21,8 +21,9 @@ const classNames = {
 };
 
 export function QuickText({ label, accessibilityLabel, value, onChange, placeholder, disabled, invalid, inputMode = 'text',
-  maxLength, suggestions, autoFocus, onSuggestion }: QuickTextProps) {
-  const styles = invalid ? { ...classNames, input: cn(classNames.input, 'border-error-700') } : classNames;
+  maxLength, suggestions, autoFocus, onSuggestion, stacked }: QuickTextProps) {
+  const styles = { ...classNames, root: stacked ? 'w-full min-w-0 flex-none' : classNames.root,
+    input: cn(classNames.input, invalid && 'border-error-700') };
   const props = { label, 'aria-label': accessibilityLabel, value, placeholder, disabled, error: invalid, inputMode,
     maxLength, autoFocus, classNames: styles, unstyled: true as const };
   if (suggestions) {

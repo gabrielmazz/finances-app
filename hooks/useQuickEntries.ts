@@ -127,7 +127,7 @@ export function useQuickEntries(storageKey: string) {
     const defaults = previous ? { date: previous.date, accountId: previous.accountId, category: previous.category } : {};
     const fields = source ? Object.fromEntries(Object.keys(newQuickFields()).map(key => [key, Reflect.get(source, key)])) : defaults;
     const id = newMovementId(getFirebaseClient(), ownBankScope(options.workspace));
-    const row = { ...newQuickFields(nextType), ...fields,
+    const row: QuickRow = { ...newQuickFields(nextType), ...fields,
       ...(type === 'withdrawal-to-cash' ? { type: nextType, destinationId: '', destinationReference: '' } : {}),
       ...(nextType === 'credit-payment' && source ? { itemId: '', amount: '' } : {}), id };
     const index = source ? snapshot.current.indexOf(source) + 1 : snapshot.current.length;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import {
   Accordion,
   AccordionContent,
@@ -68,6 +68,9 @@ function displayQuickAmount(value: string) {
 type EntryProps = { row: QuickRow; index: number; form: ReturnType<typeof useQuickEntries>; options: QuickOptions; compact: boolean };
 
 export function EntryRow({ row, index, form, options, compact }: EntryProps) {
+  const { width } = useWindowDimensions();
+  const narrow = width < 390;
+  const stackHeader = compact || narrow;
   const [more, setMore] = React.useState(false);
   const [operationModalOpen, setOperationModalOpen] = React.useState(false);
   const [operationDraft, setOperationDraft] = React.useState<QuickRow['type']>(row.type);
@@ -157,22 +160,22 @@ export function EntryRow({ row, index, form, options, compact }: EntryProps) {
       explanation: row.explanation || past?.explanation || '' });
   };
 
-  const fieldsLayout = cn('gap-2', !compact && 'lg:flex-row lg:items-start');
+  const fieldsLayout = cn(compact ? 'gap-4' : 'gap-2 lg:flex-row lg:items-start');
   const amountValue = creditPayment ? purchase ? formatCents(purchase.amountCents) : ''
     : cycle && !canAdjust ? planned : displayQuickAmount(row.amount);
   return (
-    <View className={cn('gap-3 px-3 py-3 lg:px-4', ui.card, row.saved && 'bg-slate-50 dark:bg-slate-900')}
+    <View className={cn(compact ? 'gap-4 px-3 py-4' : 'gap-3 px-3 py-3 lg:px-4', ui.card, row.saved && 'bg-slate-50 dark:bg-slate-900')}
       accessibilityLabel={`Lançamento ${rowNumber}`}>
-      <View className="flex-row flex-wrap items-center justify-between gap-x-3">
-        <View className="min-w-0 flex-1 flex-row items-center gap-2">
+      <View className={cn("gap-2", stackHeader ? "flex-col" : "flex-row flex-wrap items-center justify-between gap-x-3")}>
+        <View className={cn("min-w-0 flex-row items-center gap-2", !stackHeader && "flex-1")}>
           <Text className={cn('w-6 shrink-0 text-center text-sm font-semibold', ui.helper)}>{rowNumber}</Text>
           <View className="min-w-0 flex-1">
-            <Text numberOfLines={1} className={cn('text-sm font-bold', ui.heading)}>{row.saved || row.pending ? row.name || typeLabel : typeLabel}</Text>
+            <Text numberOfLines={stackHeader ? 2 : 1} className={cn('text-sm font-bold', ui.heading)}>{row.saved || row.pending ? row.name || typeLabel : typeLabel}</Text>
             <Text accessibilityLiveRegion="polite" className={cn('text-xs font-semibold', statusClass)}>{status}</Text>
           </View>
         </View>
         {!row.pending && (
-          <View className="flex-row items-center">
+          <View className={cn("flex-row flex-wrap items-center", stackHeader && "self-end")}>
             {!row.saved && (
               <>
                 <Button action="default" size="sm" className="w-touch px-0" isDisabled={!editable}
@@ -230,11 +233,11 @@ export function EntryRow({ row, index, form, options, compact }: EntryProps) {
               invalid={fieldValidationActive && issue === 'movements/invalid-credit-purchase'} />}
             {investment && <QuickSelect {...field('Investimento', 'itemId')} options={mapLabels(options.investments)}
               invalid={fieldValidationActive && issue === 'quick/investment'} />}
-            <View className="flex-1 flex-row items-start gap-2">
-              <QuickDateField label="Data" accessibilityLabel={`Data do lançamento ${rowNumber}`} value={displayQuickDate(row.date)} disabled={!editable}
+            <View className={narrow ? "w-full flex-col gap-4" : "flex-1 flex-row items-start gap-2"}>
+              <QuickDateField stacked={narrow} label="Data" accessibilityLabel={`Data do lançamento ${rowNumber}`} value={displayQuickDate(row.date)} disabled={!editable}
                 invalid={fieldValidationActive && issue === 'movements/invalid-date'}
                 onChange={value => form.update(row.id, { date: editQuickDate(value), advance: '' })} />
-              <QuickText {...field(adjustment ? 'Saldo real' : type === 'investment-redemption' ? 'Valor líquido' : type === 'investment-valuation' ? 'Valor atual' : 'Valor', 'amount')}
+              <QuickText stacked={narrow} {...field(adjustment ? 'Saldo real' : type === 'investment-redemption' ? 'Valor líquido' : type === 'investment-valuation' ? 'Valor atual' : 'Valor', 'amount')}
                 inputMode={adjustment ? 'text' : 'decimal'} placeholder={planned || formatCents(0)} maxLength={24}
                 value={amountValue}
                 disabled={!editable || creditPayment || cycle && !canAdjust}

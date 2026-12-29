@@ -1,4 +1,10 @@
 {
+  "screens/mobile/QuickEntriesScreen.tsx": {
+    "inlineStyleProps": 2,
+    "rawHexLiterals": 0,
+    "arbitraryTailwindValues": 0,
+    "useScreenStyles": 0
+  },
   "components/ui/input/index.tsx": {
     "inlineStyleProps": 0,
     "rawHexLiterals": 0,
