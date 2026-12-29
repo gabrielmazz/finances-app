@@ -248,3 +248,9 @@ O runtime nativo permanece 2.0.3. As alterações não exigem novo APK nem alter
 O EAS Update Android foi publicado no canal e ambiente `production`, grupo `4ec2b836-6e39-4478-92f1-1bb7f8db9510`, atualização `01a2c346-218e-723a-868b-a0bbf81c78c9`. A consulta ao canal e ao manifesto público confirmou a revisão 3, runtime 2.0.3 e pacote oficial. O Hosting recebeu apenas os 132 arquivos da exportação Web de produção; todos conferem byte a byte com o build local, incluindo as rotas `/`, `/web` e `/web/profile` (135 verificações HTTP). O manifesto Web confirma a revisão 3; as 19 fontes de ícones passaram na validação.
 
 `npm run check` passou com 52 suítes e 196 testes, TypeScript e lint de estilos. Os testes de layout Web com emulador Firebase passaram em 320, 390 e 1440 px e o bundle Android/Hermes foi validado. A homologação física Android continua pendente. Nenhuma Rule, índice, documento financeiro ou configuração de faturamento foi alterada.
+
+## Revisão 2.0.3-rev4 — preparada para homologação
+
+A lista de lançamentos registrados da Central mobile segue a timeline dos últimos movimentos e do extrato bancário. O gradiente nativo usa geometria explícita de 44 × 44 dp, raio de 16 dp nos ícones e raio de 20 dp no cartão expandido, com padding de 16 × 14 dp. O drawer mantém a área segura e reduz recuos redundantes; telas estreitas, fontes ampliadas ou valores longos reorganizam os detalhes. A Web preserva sua apresentação original. Duplicar, remover da lista e limpar registros não alteram os documentos financeiros já lançados. Valores e taxas do detalhe respeitam a opção de ocultar valores.
+
+A revisão mantém o runtime 2.0.3. Publicação e commit dependem da aprovação do proprietário; nenhuma alteração em permissões, regras ou dados Firebase.

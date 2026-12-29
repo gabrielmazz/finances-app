@@ -1,6 +1,19 @@
 [
   {
-    "files": ["screens/mobile/QuickEntriesScreen.tsx"],
+    "files": [
+      "components/uiverse/quick-entries/content.tsx",
+      "components/uiverse/quick-entries/registered-movement-native.tsx"
+    ],
+    "reason": "Preservar a geometria do gradiente nativo do extrato e a altura do conteúdo seguro do drawer.",
+    "limitation": "LinearGradient e SafeAreaView de bibliotecas nativas não garantem conversão de className para style.",
+    "risk": "Ícone e cartão ficam quadrados ou o conteúdo perde altura/scroll quando classes não são aplicadas.",
+    "alternative": "Somente a geometria indispensável é aplicada pelos tokens NATIVE_MOVEMENT_GRADIENT_STYLES e NATIVE_LIBRARY_STYLES; demais estilos usam NativeWind.",
+    "owner": "quick-entries-ui"
+  },
+  {
+    "files": [
+      "screens/mobile/QuickEntriesScreen.tsx"
+    ],
     "reason": "A central usa a mesma geometria de banner e sheet dos formulários mobile.",
     "limitation": "As dimensões do viewport e safe area mudam em runtime.",
     "risk": "O banner ou sheet pode desalojar os campos se a geometria divergir.",

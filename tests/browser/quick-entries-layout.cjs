@@ -49,6 +49,14 @@ const password = 'Lumus-local-2026!';
     await page.getByLabel('Senha', { exact: true }).last().fill(password);
     await button('Entrar').click();
     await page.waitForURL('**/web/home**');
+    // Seed only this test browser's local receipt history; never write a real transaction.
+    await page.evaluate(({ uid, projectId }) => {
+      const base = { date: '2026-12-29', accountId: 'quickWebBank00000001', destinationId: '', category: '', itemId: '', installments: '1', advance: '', fees: '', explanation: '', payment: '', gainFormat: '', reference: '', destinationReference: '', saved: true };
+      localStorage.setItem(`lumus:quick-entries:v1:${projectId}:${uid}:personal:${uid}`, JSON.stringify([
+        { ...base, id: 'registeredExpense001', type: 'expense', name: 'Mercado registrado', amount: 'R$ 123,45', category: 'quickWebCost00000001' },
+        { ...base, id: 'registeredIncome0001', type: 'gain', name: 'Pagamento registrado', amount: 'R$ 500,00', category: 'quickWebGain00000001' },
+      ]));
+    }, { uid, projectId });
     await page.goto(`${origin}/web/quick-entries`);
     const heading = page.getByRole('img', { name: 'Central de Lançamentos Rápidos' }).first();
     await heading.waitFor();
@@ -80,8 +88,22 @@ const password = 'Lumus-local-2026!';
     assert.equal(await page.getByLabel('Nome do lançamento 2').inputValue(), 'Mercado teste');
     await button('Remover lançamento 2').click();
     assert.equal(await page.getByLabel('Nome do lançamento 2').count(), 0);
+    await page.getByRole('button', { name: 'Ver 2 registros concluídos' }).click();
+    const openReceipt = page.getByRole('button', { name: 'Expandir detalhes de Mercado registrado' });
+    await openReceipt.waitFor();
+    await openReceipt.click();
+    await page.getByRole('button', { name: 'Duplicar lançamento registrado 1' }).waitFor();
+    const receipt = page.getByRole('button', { name: 'Recolher detalhes de Mercado registrado' });
+    const bounds = await receipt.boundingBox();
+    assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Drawer não deve causar overflow horizontal.');
+    await page.screenshot({ path: `/tmp/lumus-qe-rev4-receipts-${width}.png` });
+    await page.getByRole('button', { name: 'Expandir detalhes de Pagamento registrado' }).click();
+    await page.getByRole('button', { name: 'Remover lançamento da lista 2' }).click();
+    await page.getByRole('button', { name: 'Fechar lançamentos registrados' }).click();
+    await page.getByRole('button', { name: 'Ver 1 registros concluídos' }).waitFor();
     assert.deepEqual(errors, []);
-    console.log(`Central Web ${width}px: banner, formulário, duplicação e ausência de overflow global.`);
+    console.log(`Central Web ${width}px: banner, formulário, duplicação, drawer de registros e ausência de overflow global.`);
   } finally {
     await browser.close();
     await fixtures.cleanup();

@@ -8,6 +8,7 @@ export const BANK_ADJUSTMENT_HERO_IMAGE_STYLE: ImageStyle = { position: 'absolut
  * Every entry must also be described in style-exceptions.json.
  */
 export const NATIVE_LIBRARY_STYLES = {
+	registeredDrawerSafeArea: { flex: 1, minHeight: 0 } satisfies ViewStyle,
 	notifierContainer: {
 		zIndex: 70,
 		elevation: 70,
@@ -26,3 +27,9 @@ export function getMobileFormGeometry(windowHeight: number, topInset: number) {
   const heroHeight = Math.max(windowHeight * LUMUS_LAYOUT_TOKENS.heroViewportRatio, LUMUS_LAYOUT_TOKENS.heroMinimumHeight) + topInset;
   return { heroHeight, sheetTop: heroHeight - 64, topPadding: topInset + 24 };
 }
+
+/** Native LinearGradient geometry matches the bank movement timeline. */
+export const NATIVE_MOVEMENT_GRADIENT_STYLES = {
+  icon: { width: 44, height: 44, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexShrink: 0 } satisfies ViewStyle,
+  detail: { marginTop: 10, borderRadius: 20, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 14, alignSelf: 'stretch' } satisfies ViewStyle,
+} as const;
