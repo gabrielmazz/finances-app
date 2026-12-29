@@ -208,7 +208,7 @@ Para publicar, a conta EAS deve estar autenticada e a configuração do ambiente
 
 ## Revisões OTA no aplicativo
 
-A versão do binário (`expo.version`, pacote e runtime EAS) é `2.0.3`; a revisão 2.0.3-rev3 é código compatível no mesmo runtime. A revisão fica em `public/lumus-release.json`, usada na tela de login, em Configurações e nos metadados do update EAS. Para outra correção compatível, execute `npm run version:set -- 2.0.3-rev4` antes de exportar Web e Android. O comando recusa revisões não crescentes ou de outro runtime. Um novo binário (por exemplo, `npm run version:set -- 2.0.4`) sincroniza os arquivos do pacote e reinicia a revisão em zero; mudanças nativas incompatíveis requerem novo build.
+A versão do binário (`expo.version`, pacote e runtime EAS) é `2.0.3`; a revisão 2.0.3-rev4 é código compatível no mesmo runtime. A revisão fica em `public/lumus-release.json`, usada na tela de login, em Configurações e nos metadados do update EAS. Para outra correção compatível, execute `npm run version:set -- 2.0.3-rev5` antes de exportar Web e Android. O comando recusa revisões não crescentes ou de outro runtime. Um novo binário (por exemplo, `npm run version:set -- 2.0.4`) sincroniza os arquivos do pacote e reinicia a revisão em zero; mudanças nativas incompatíveis requerem novo build.
 
 A central verifica atualizações no início, no retorno ao primeiro plano (intervalo mínimo de 15 minutos), periodicamente enquanto visível e manualmente. No Android/iOS, somente o SDK Expo Updates consulta e baixa pacotes do canal/runtime já instalado. Uma revisão baixada pode ser aplicada por escolha do usuário, após salvar alterações; nenhuma atualização reinicia a aplicação por conta própria durante o uso. A Web compara o manifesto estático da mesma origem e recarrega a página somente após a escolha do usuário. O Hosting entrega o manifesto e a navegação sem cache. Falhas de rede preservam a versão em execução. Nenhum dado, permissões Firebase ou configuração de billing é alterado.
 
@@ -249,8 +249,12 @@ O EAS Update Android foi publicado no canal e ambiente `production`, grupo `4ec2
 
 `npm run check` passou com 52 suítes e 196 testes, TypeScript e lint de estilos. Os testes de layout Web com emulador Firebase passaram em 320, 390 e 1440 px e o bundle Android/Hermes foi validado. A homologação física Android continua pendente. Nenhuma Rule, índice, documento financeiro ou configuração de faturamento foi alterada.
 
-## Revisão 2.0.3-rev4 — preparada para homologação
+## Release Web e Android 2.0.3-rev4 — 29/12/2026
 
 A lista de lançamentos registrados da Central mobile segue a timeline dos últimos movimentos e do extrato bancário. O gradiente nativo usa geometria explícita de 44 × 44 dp, raio de 16 dp nos ícones e raio de 20 dp no cartão expandido, com padding de 16 × 14 dp. O drawer mantém a área segura e reduz recuos redundantes; telas estreitas, fontes ampliadas ou valores longos reorganizam os detalhes. A Web preserva sua apresentação original. Duplicar, remover da lista e limpar registros não alteram os documentos financeiros já lançados. Valores e taxas do detalhe respeitam a opção de ocultar valores.
 
-A revisão mantém o runtime 2.0.3. Publicação e commit dependem da aprovação do proprietário; nenhuma alteração em permissões, regras ou dados Firebase.
+A revisão mantém o runtime 2.0.3. Publicação autorizada pelo proprietário; commit `6d5b0ad` na branch `NS69-Padronizacao-central-lancamentos-mobile`, sem alterar a main.
+
+O EAS Update Android no canal e ambiente `production` foi publicado no grupo `e691f2e5-0a4e-427c-9825-3158b4e9aacf`, atualização `01a2c35e-b3e9-7e22-88c7-9edaf1473210`. O manifesto público confirma runtime 2.0.3 e revisão 4. O Hosting recebeu 132 arquivos; 135/135 verificações HTTP conferiram byte a byte e o manifesto Web confirma revisão 4. As 19 fontes de ícones passaram na verificação.
+
+`npm run check` passou com 53 suítes e 203 testes. Chromium com emulador Firebase validou os layouts em 320, 390 e 1440 px. O bundle Android/Hermes foi validado, com homologação física pendente. Nenhuma Rule, índice, documento financeiro ou configuração de faturamento foi alterada. Não é necessário novo APK para instalações 2.0.3 compatíveis com OTA.
