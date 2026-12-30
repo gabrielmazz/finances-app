@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'test-renderer';
-import { readMovementTimeline } from '../firebase/movements';
+import { cancelMandatoryCycle, readMovementTimeline } from '../firebase/movements';
+import { readMandatoryTemplate } from '../firebase/mandatory';
 import { useMovementList } from '../hooks/useMovementList';
 import { isIncomeOrExpenseTotal } from '../domain/movements';
 
@@ -8,9 +9,10 @@ jest.mock('../contexts/BankAccountsContext', () => ({ useBankAccounts: () => moc
 jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('../hooks/useCategoryRevision', () => ({ useCategoryRevision: () => 0 }));
 jest.mock('../firebase/client', () => ({ getFirebaseClient: () => ({}) }));
-jest.mock('../firebase/movements', () => ({ readMovementTimeline: jest.fn() }));
+jest.mock('../firebase/movements', () => ({ readMovementTimeline: jest.fn(), cancelMandatoryCycle: jest.fn() }));
+jest.mock('../firebase/mandatory', () => ({ readMandatoryTemplate: jest.fn() }));
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const mockAccounts = { scope: {kind:'personal',uid:'owner',id:'owner'}, canWrite:true, ledgerRevision:0, reload:jest.fn() };
+const mockAccounts = { scope: {kind:'personal',uid:'owner',id:'owner'}, canWrite:true, ledgerRevision:0, reload:jest.fn(), invalidateMandatoryTemplates:jest.fn(), refreshAfterMovement:jest.fn(), mandatoryRevision:0 };
 const read = readMovementTimeline as jest.Mock;
 const records = Array.from({length: 25}, (_, i) => ({ id: 'movement-'+i, storageSource:'new', type: i < 20 ? 'expense' : 'gain', valueInCents: i < 20 ? 100 : 200 }));
 const cursor = { streams: [{ after: 'page-one' }] };
@@ -57,5 +59,26 @@ test('a failed second page does not present the first page as a complete total',
   await act(async()=>renderer.render(React.createElement(Screen)));
   expect(current.error).not.toBeNull();
   expect(current.items).toEqual([]);
+  await act(async()=>renderer.unmount());
+});
+
+test('mandatory reversal is available only for the latest movement, even in the same cycle; uses the exact reviewed revision', async () => {
+  const renderer=createRoot();
+  read.mockResolvedValue(result([]));
+  const first={id:'plan-2026-12',name:'Seguro',type:'expense' as const,storageSource:'new' as const,date:new Date(),valueInCents:200,recurringTemplateId:'plan'};
+  const second={...first,id:'plan-2026-12-a2',valueInCents:150};
+  const template={id:'plan',type:'expense',isActive:true,lastCycle:'2026-12',lastMovementDate:'2026-12-30',lastMovementId:second.id,lastInstallments:1,lastCycleInstallments:2,revision:2};
+  (readMandatoryTemplate as jest.Mock).mockResolvedValue(template);
+  await act(async()=>renderer.render(React.createElement(Screen)));
+  expect(current.canReverseMandatory(second)).toBe(false);
+  await act(async()=>{await current.loadMandatoryDetails(first);await current.loadMandatoryDetails(second);});
+  expect(current.canReverseMandatory(first)).toBe(false);
+  expect(current.canReverseMandatory(second)).toBe(true);
+  expect(current.canReverseMandatory({...second,creditPaymentStatus:'paid'})).toBe(false);
+  expect(current.canReverseMandatory({...second,historical:true})).toBe(false);
+  await expect(current.cancel(first)).rejects.toThrow('mandatory/conflict');
+  await act(async()=>current.cancel(second));
+  expect(cancelMandatoryCycle).toHaveBeenCalledWith({},mockAccounts.scope,'plan','2026-12',2,second.id);
+  expect(mockAccounts.invalidateMandatoryTemplates).toHaveBeenCalledWith(mockAccounts.scope);
   await act(async()=>renderer.unmount());
 });

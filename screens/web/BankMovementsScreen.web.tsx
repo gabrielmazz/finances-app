@@ -121,6 +121,7 @@ type PendingMovementAction =
 	| { type: 'revert-cash-rescue'; movement: MovementRecord }
 	| { type: 'settle-credit'; movement: MovementRecord }
 	| { type: 'reverse-credit-payment'; movement: MovementRecord }
+	| { type: 'reverse-mandatory'; movement: MovementRecord }
 	| { type: 'revert-investment-deposit'; movement: MovementRecord }
 	| { type: 'revert-investment-redemption'; movement: MovementRecord }
 	| { type: 'revert-investment-sync'; movement: MovementRecord };
@@ -1808,6 +1809,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (movement.isBalanceAdjustment && action === 'delete') setPendingAction({ type: 'reverse-adjustment', movement });
 		else if (action === 'revert-cash-rescue') setPendingAction({ type: 'revert-cash-rescue', movement });
 			else if (movement.isCreditCardPayment && action === 'delete') setPendingAction({ type: 'reverse-credit-payment', movement });
+			else if (movement.recurringTemplateId && action === 'delete') setPendingAction({ type: 'reverse-mandatory', movement });
 			else if (movement.isBankTransfer && action === 'delete') setPendingAction({ type: 'reverse-pair', movement });
 			else setPendingAction({ type: action === 'edit' ? 'edit-standard-movement' : 'delete-standard-movement', movement });
 		}, [],
@@ -1835,16 +1837,17 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 			finally { setIsProcessingAction(false); }
 			return;
 		}
-		const reversingBankOperation = pendingAction.type === 'reverse-adjustment' || pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue' || pendingAction.type === 'reverse-credit-payment';
+		const reversingBankOperation = pendingAction.type === 'reverse-adjustment' || pendingAction.type === 'reverse-pair' || pendingAction.type === 'revert-cash-rescue' || pendingAction.type === 'reverse-credit-payment' || pendingAction.type === 'reverse-mandatory';
 		if (pendingAction.type !== 'delete-standard-movement' && !reversingBankOperation) { showFeatureUnavailable(); return; }
 		setIsProcessingAction(true);
 		try {
 			await movementList.cancel(movement);
 			setPendingAction(null);
+			if (recentMovements) void recentMovements.reload().catch(() => {});
 			showScreenAlert(pendingAction.type === 'reverse-credit-payment' ? 'Pagamento estornado. A compra voltou para a fatura em aberto.' : reversingBankOperation ? 'Estorno confirmado.' : 'Movimentação removida.', 'success');
 		} catch (error) { showScreenAlert(movementErrorMessage(error)); }
 		finally { setIsProcessingAction(false); }
-	}, [pendingAction, isProcessingAction, movementList.cancel, showScreenAlert, creditPaymentSubmission.submit]);
+	}, [pendingAction, isProcessingAction, movementList.cancel, showScreenAlert, creditPaymentSubmission.submit, recentMovements]);
 
 	const actionModalCopy = React.useMemo(() => {
 		if (!pendingAction) {
@@ -1860,6 +1863,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 		if (pendingAction.type === 'reverse-pair') return { title: 'Estornar movimentação entre contas', message: 'As duas contas serão compensadas no momento da confirmação. O histórico original será preservado.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'settle-credit') return { title: 'Efetivar pagamento da compra?', message: `O valor de ${shouldHideValues ? HIDDEN_VALUE_PLACEHOLDER : formatCurrencyBRL(pendingAction.movement.valueInCents)} será debitado da conta bancária e a compra sairá da fatura em aberto.`, confirmLabel: 'Efetivar pagamento', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-credit-payment') return { title: 'Estornar pagamento do crédito?', message: 'O valor volta para o saldo da conta e a compra retorna à fatura em aberto.', confirmLabel: 'Estornar pagamento', confirmAction: 'primary' as const };
+		if (pendingAction.type === 'reverse-mandatory') return { title: 'Estornar lançamento obrigatório?', message: 'O valor efetivamente registrado será desfeito, as parcelas deste lançamento voltarão a ficar pendentes e os pagamentos ou recebimentos anteriores serão preservados. O estorno afeta somente o Lumus.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'reverse-movement') return { title: 'Estornar lançamento', message: 'O valor será compensado na data de hoje. O lançamento original e seu histórico serão preservados.', confirmLabel: 'Estornar', confirmAction: 'primary' as const };
 		if (pendingAction.type === 'revert-balance-adjustment') return { title: 'Reverter ajuste de saldo', message: 'A diferença deste ajuste será cancelada por um estorno. As demais movimentações e o histórico serão mantidos.', confirmLabel: 'Reverter ajuste', confirmAction: 'primary' as const };
 		const movementName = pendingAction.movement.name || 'movimentação selecionada';
@@ -2183,6 +2187,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 								...syncMetadataItems,
 							];
 							const canChangeMovement = movementList.canChange(movement) && !recentMovements && !movement.historical && movement.storageSource === 'new';
+							const canReverseMandatory = movementList.canReverseMandatory(movement);
 							const canChangeAdjustment = !movement.isBalanceAdjustment || (movement.adjustmentStatus === 'active' && !movement.reversesAdjustmentId);
 							const canChangeAdjustmentRecord = canChangeMovement && canChangeAdjustment && movement.isBalanceAdjustment === true;
 							const canSettleCredit = !recentMovements && creditPaymentSubmission.supportsNewPaymentFields && movementList.canPayCredit(movement);
@@ -2190,12 +2195,12 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 							const canChangeMovementRecord = canChangeMovement && (movement.isCashRescue === true || canReverseCreditPayment);
 							const canReverseAccountPair = canChangeMovement && movement.isBankTransfer === true;
 							const canEditMovement = canChangeMovement && !movement.isBankTransfer && !movement.isCashRescue && !movement.isCreditCardPayment && !movement.isBalanceAdjustment && !movement.recurringTemplateId && movement.creditPaymentStatus !== 'paid';
-							const usesUndoAction = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment || movement.isBalanceAdjustment ||
+							const usesUndoAction = canReverseMandatory || canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment || movement.isBalanceAdjustment ||
 								movement.isInvestmentDeposit ||
 								movement.isInvestmentRedemption ||
 								movement.isFinanceInvestmentSync;
-							const canDeleteMovement = canEditMovement || canReverseAccountPair || canReverseCreditPayment || canChangeAdjustmentRecord;
-							const secondaryActionLabel = canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment ? 'Estornar' : movement.isBalanceAdjustment ? 'Reverter ajuste' : movement.isInvestmentDeposit
+							const canDeleteMovement = canReverseMandatory || canEditMovement || canReverseAccountPair || canReverseCreditPayment || canChangeAdjustmentRecord;
+							const secondaryActionLabel = canReverseMandatory || canChangeMovementRecord || canChangeAdjustmentRecord || canReverseAccountPair || canReverseCreditPayment ? 'Estornar' : movement.isBalanceAdjustment ? 'Reverter ajuste' : movement.isInvestmentDeposit
 								? 'Desfazer aporte'
 								: movement.isInvestmentRedemption
 									? 'Desfazer resgate'
@@ -2223,6 +2228,7 @@ export default function BankMovementsScreen({ recentMovements }: { recentMovemen
 										<Pressable
 											onPress={() => {
 												if (!isExpanded && movement.isBankTransfer) void movementList.loadTransferDetails(movement);
+												if (!isExpanded && movement.recurringTemplateId) void movementList.loadMandatoryDetails(movement);
 												handleToggleMovementCard(movementKey);
 											}}
 											accessibilityRole="button"

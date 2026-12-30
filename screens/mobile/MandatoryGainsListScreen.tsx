@@ -271,10 +271,10 @@ export default function MandatoryGainsListScreen() {
 			gains.map(gain => ({
 				...gain,
 				isCompletedForCurrentCycle: gain.isReceivedForCurrentCycle || gain.isInstallmentComplete,
-				canReclaimCurrentCycle: gain.isReceivedForCurrentCycle,
+				canReclaimCurrentCycle: gain.isReceivedForCurrentCycle && list.canUndoLatest(gain.id),
 				lastStatusDate: gain.lastReceiptDate ?? null,
 			})),
-		[gains],
+		[gains, list.canUndoLatest],
 	);
 
 	const getGainStatusText = React.useCallback(
@@ -426,7 +426,7 @@ setPendingAction(null);
 		const lock = {};
 		actionLock.current = lock; setIsActionProcessing(true); setActionError(null);
 		try {
-			await list.change(item.id, type);
+			await list.change(item.id, type, item.revision);
 			if (actionLock.current === lock) setPendingAction(null);
 		} catch (error) {
 			if (actionLock.current === lock) setActionError(errorMessage(error));
@@ -659,7 +659,7 @@ setPendingAction(null);
 		if (pendingAction.type === 'reclaim') {
 			return {
 				title: 'Desfazer recebimento',
-				message: `Deseja cancelar o recebimento registrado para "${gainName}"? O lançamento será cancelado e o saldo será atualizado.`,
+				message: `Deseja cancelar o recebimento registrado para "${gainName}"? O último recebimento será estornado pelo valor efetivo; suas parcelas voltarão a ficar pendentes e recebimentos anteriores serão preservados.`,
 				confirmLabel: 'Desfazer recebimento',
 				action: 'secondary' as const,
 			};
@@ -1212,7 +1212,7 @@ setPendingAction(null);
 																					<Text className="text-xs font-semibold text-white">Editar</Text>
 																				</TouchableOpacity>
 
-															{gain.isReceivedForCurrentCycle && list.canUndoLatest(gain.id) ? (
+															{list.canUndoLatest(gain.id) ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
 																							disabled={!list.canAct('reclaim', gain.id)}
@@ -1225,7 +1225,7 @@ setPendingAction(null);
 																						}}
 																					>
 																						<Icon as={RepeatIcon} size="sm" className="text-white" />
-																						<Text className="text-xs font-semibold text-white">Reivindicar</Text>
+																						<Text className="text-xs font-semibold text-white">Estornar</Text>
 																					</TouchableOpacity>
 																				) : null}
 

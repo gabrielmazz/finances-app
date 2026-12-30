@@ -108,5 +108,27 @@ for (const mode of ['local', 'canonical'] as const) {
       await assertFails(run(allowed, [allowed]));
       assert.equal(await balance(a, owner), before);
     }
+    const planId = 'rev7LinkedAdv0000001';
+    await saveMandatoryTemplate(a, own(owner), planId, { type: 'expense', name: 'Avanço de teste', valueInCents: 100,
+      categoryId, categorySource: 'new', description: '', dueDay: 9, usesBusinessDays: false,
+      installmentTotal: 3, installmentTotalValueInCents: 300, installmentStartDate: date }, null);
+    const before = await balance(a, owner);
+    const input = { ...movement('expense', true), name: 'Avanço de teste' };
+    const first = await confirmMandatoryCycle(a, own(owner), planId, input, 1, 100);
+    const firstPlan = await readMandatoryTemplate(a, own(owner), planId);
+    const second = await confirmMandatoryCycle(a, own(owner), planId, { ...input, amountCents: 200 }, 2, 200,
+      { advanceAfterPaid: true, expectedRevision: firstPlan.revision });
+    const advanced = await readMandatoryTemplate(a, own(owner), planId);
+    await assertFails(cancelMandatoryCycle(b, delegated(['expense-cycle-reverse']), planId, '2026-01', advanced.revision, second.id));
+    await grant(['expense-cycle-reverse']);
+    await cancelMandatoryCycle(b, delegated(['expense-cycle-reverse']), planId, '2026-01', advanced.revision, second.id);
+    const restored = await readMandatoryTemplate(a, own(owner), planId);
+    assert.equal(restored.lastMovementId, first.id);
+    assert.equal(restored.installmentsCompleted, 1);
+    assert.equal(await balance(a, owner), before! - 100);
+    await grant([]);
+    await assertFails(cancelMandatoryCycle(b, delegated(['expense-cycle-reverse']), planId, '2026-01', restored.revision, first.id));
+    await cancelMandatoryCycle(a, own(owner), planId, '2026-01', restored.revision, first.id);
+    assert.equal(await balance(a, owner), before);
   });
 }

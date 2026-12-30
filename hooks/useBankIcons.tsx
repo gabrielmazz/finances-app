@@ -1,4 +1,5 @@
 import React from 'react';
+import { LUMUS_RUNTIME_COLORS } from '@/design-system/tokens';
 import { Text,View,type StyleProp,type ViewStyle } from 'react-native';
 
 export type BankIconOption = {
@@ -75,27 +76,24 @@ const normalizeTextInitials = (name?: string | null) => {
 };
 
 export function resolveBankIconSelection(selection?: BankIconSelection | null): BankIconOption {
-	const iconKey = selection?.iconKey ?? null;
-	if (iconKey) {
-		const matched = bankIconOptionsMap.get(iconKey);
-		if (matched) {
-			if (matched.key === DEFAULT_BANK_ICON.key) {
-				return {
-					...matched,
-					shortLabel: normalizeTextInitials(selection?.name),
-					colorHex: selection?.colorHex ?? matched.colorHex,
-				};
-			}
+  const matched = bankIconOptionsMap.get(selection?.iconKey ?? '') ?? DEFAULT_BANK_ICON;
+  const option = matched.key === DEFAULT_BANK_ICON.key
+    ? { ...matched, shortLabel: normalizeTextInitials(selection?.name) } : matched;
+  const colorHex = selection?.colorHex;
+  if (!colorHex || !/^#[0-9a-fA-F]{6}$/.test(colorHex)) return option;
 
-			return matched;
-		}
-	}
-
-	return {
-		...DEFAULT_BANK_ICON,
-		shortLabel: normalizeTextInitials(selection?.name),
-		colorHex: selection?.colorHex ?? DEFAULT_BANK_ICON.colorHex,
-	};
+  // Choose the higher-contrast foreground for a manually selected background.
+  const luminance = (hex: string) => {
+    const channels = [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255)
+      .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const background = luminance(colorHex);
+  const dark = LUMUS_RUNTIME_COLORS.dark.canvas;
+  const light = LUMUS_RUNTIME_COLORS.light.surface;
+  const contrastDark = (background + 0.05) / (luminance(dark) + 0.05);
+  const contrastLight = (luminance(light) + 0.05) / (background + 0.05);
+  return { ...option, colorHex, textColor: contrastDark >= contrastLight ? dark : light };
 }
 
 export function BankIcon({ iconKey, name, colorHex, size = 44, style }: BankIconProps) {

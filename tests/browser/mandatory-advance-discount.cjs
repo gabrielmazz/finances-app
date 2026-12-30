@@ -72,8 +72,63 @@ const password = 'Lumus-local-2026!';
     assert.equal(ledger.size, 1);
     assert.equal(ledger.docs[0].data().plannedInstallmentCents, 72000);
     assert.equal(ledger.docs[0].data().amountCents, 69000);
+    // A second advance in the same paid cycle must not hide the reversal.
+    await page.goto(`${origin}/web/mandatory-expenses`);
+    await button('Expandir detalhes de Seguro teste').click();
+    await button('Adiantar parcelas restantes de Seguro teste').click();
+    await page.getByLabel('Quantidade de parcelas a adiantar').fill('1');
+    await button('Continuar').click();
+    await page.waitForURL('**/web/add-register-expenses?**');
+    const nextValue = page.getByLabel('Valor da despesa', { exact: true });
+    await page.waitForFunction(() => {
+      const input = document.querySelector('input[aria-label="Valor da despesa"]');
+      return input && !input.readOnly && !input.disabled && input.value.includes('360');
+    });
+    await nextValue.fill('30000');
+    const nextSelector = button('Selecionar banco da despesa');
+    if (await nextSelector.isVisible() && !(await nextSelector.innerText()).includes('Banco teste')) {
+      await nextSelector.click();
+      await page.getByText('Banco teste', { exact: true }).last().click();
+    }
+    await button('Registrar despesa').click();
+    await page.waitForURL(url => !url.pathname.includes('add-register-expenses'), { timeout: 20000 });
+    assert.equal((await getDoc(doc(db, 'financialContexts', key, 'mandatoryTemplates', template))).data().installmentsCompleted, 3);
+    assert.equal((await getDoc(doc(db, 'financialContexts', key, 'bankAccounts', bank))).data().balanceCents, 1000);
+    // Exercise the user's actual entry point: movement card on the dashboard.
+    await page.goto(`${origin}/web/home`);
+    await page.getByRole('button', { name: /Últimas Movimentações/i }).click();
+    const recentCard = page.getByRole('button', { name: /Expandir detalhes de Seguro teste/ }).filter({ hasText: /300,00/ });
+    await recentCard.waitFor({ timeout: 30000 });
+    await recentCard.click();
+    await page.getByRole('button', { name: /Estornar Seguro teste/ }).click();
+    await page.getByText('Estornar lançamento obrigatório?', { exact: true }).waitFor();
+    await button('Estornar').last().click();
+    await page.getByText('Estorno confirmado.', { exact: true }).waitFor({ timeout: 30000 });
+    const restored = (await getDoc(doc(db, 'financialContexts', key, 'mandatoryTemplates', template))).data();
+    assert.equal(restored.installmentsCompleted, 2);
+    assert.equal(restored.lastAmountCents, 69000);
+    assert.equal((await getDoc(doc(db, 'financialContexts', key, 'bankAccounts', bank))).data().balanceCents, 31000);
+    const cancelled = await getDocs(query(collection(db, 'financialContexts', key, 'movements'), limit(20)));
+    assert.equal(cancelled.docs.filter(d => d.data().status === 'posted').length, 1);
+    assert.equal(cancelled.docs.filter(d => d.data().status === 'cancelled').length, 1);
+    // The same card is actionable in the complete bank statement; cancel its confirmation before proceeding.
+    await page.goto(`${origin}/web/bank-movements?bankId=${bank}&bankSource=new&bankName=Banco%20teste`);
+    await page.getByRole('button', { name: /Expandir detalhes de Seguro teste/ }).click();
+    await page.getByRole('button', { name: /Estornar Seguro teste/ }).click();
+    await page.getByText('Estornar lançamento obrigatório?', { exact: true }).waitFor();
+    await button('Cancelar').last().click();
+    assert.equal((await getDoc(doc(db, 'financialContexts', key, 'bankAccounts', bank))).data().balanceCents, 31000);
+    // Also reverse the remaining original through the recurring-expense list.
+    await page.goto(`${origin}/web/mandatory-expenses`);
+    await button('Expandir detalhes de Seguro teste').click();
+    await button('Desfazer pagamento de Seguro teste').click();
+    await button('Desfazer pagamento').last().click();
+    await page.waitForFunction(() => !document.body.textContent.includes('Deseja estornar o último pagamento'), { timeout: 20000 });
+    const untouched = (await getDoc(doc(db, 'financialContexts', key, 'mandatoryTemplates', template))).data();
+    assert.equal(untouched.installmentsCompleted, 0);
+    assert.equal((await getDoc(doc(db, 'financialContexts', key, 'bankAccounts', bank))).data().balanceCents, 100000);
     assert.deepEqual(errors, []);
-    console.log('Web: adiantamento de duas parcelas com desconto, saldo efetivo e previsão preservada.');
+    console.log('Web: adiantamento, estorno pela Home e lista de compromissos, preservação do pagamento original e saldo restaurado.');
   } finally {
     await browser.close();
     await fixtures.cleanup();

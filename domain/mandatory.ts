@@ -86,3 +86,10 @@ export function mandatoryDueMonth(template: MandatoryTemplate, today: Date): Dat
   if (template.installmentTotal !== null) planned.setMonth(planned.getMonth() + template.installmentsCompleted);
   return new Date(Math.max(month.getTime(), paid?.getTime() ?? 0, planned.getTime()));
 }
+
+/** Only reverse the latest posted cycle; preserve its predecessors and reject stale selections. */
+export function latestMandatoryMovementId(template: MandatoryTemplate): string | null {
+  if (!template.isActive || !template.lastCycle || !template.lastMovementDate ||
+      !Number.isSafeInteger(template.lastInstallments) || template.lastInstallments < 1) return null;
+  return template.lastMovementId ?? `${template.id}-${template.lastCycle}`;
+}

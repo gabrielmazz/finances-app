@@ -23,7 +23,7 @@ Ver [[Remoção do Backend]] para recuperação, validação e limites atuais.
 
 Na 1.7.1, o cadastro e a edição usam a data civil de São Paulo. A edição no mesmo dia preserva o horário registrado e a criação original. A data ou conta nova é conciliada conforme [[Gerenciamento de Bancos]].
 
-Cada parcela adiantada por um modelo obrigatório fica como movimento bancário próprio, ligado ao ID do modelo, ao ciclo e ao movimento obrigatório anterior. O saldo considera cada movimento. IDs com sufixo de revisão identificam esses movimentos adicionais e também podem ser usados como compra no crédito. A ação para desfazer fica oculta quando há um adiantamento separado no ciclo, pois a Rule de cancelamento excede o limite de avaliação do Firestore.
+Cada parcela adiantada por um modelo obrigatório fica como movimento bancário próprio, ligado ao ID do modelo, ao ciclo e ao movimento obrigatório anterior. O saldo considera cada movimento. IDs com sufixo de revisão identificam esses movimentos adicionais e também podem ser usados como compra no crédito. A ação Estornar fica disponível no último lançamento do compromisso, tanto no extrato quanto nas últimas movimentações da Home, após confirmar a revisão atual do modelo e a permissão de estorno. O estorno atômico repõe o valor efetivo e as parcelas deste lançamento; as anteriores ficam preservadas.
 
 ## Modalidade de pagamento
 

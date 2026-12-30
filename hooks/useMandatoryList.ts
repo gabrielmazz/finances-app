@@ -5,7 +5,7 @@ import { useIsFocused } from 'expo-router';
 import React from 'react';
 import { errorMessage } from '@/application/errors';
 import { useBankAccounts } from '@/contexts/BankAccountsContext';
-import { civilDate, mandatoryAmount, mandatoryDueMonth, type MandatoryTemplate } from '@/domain/mandatory';
+import { civilDate, mandatoryAmount, mandatoryDueMonth, latestMandatoryMovementId, type MandatoryTemplate } from '@/domain/mandatory';
 import type { MovementType } from '@/domain/movements';
 import { readCategory } from '@/firebase/categories';
 import { getFirebaseClient } from '@/firebase/client';
@@ -87,7 +87,7 @@ export function useMandatoryList(type: MovementType) {
     if (!scope || !accounts.canWrite) return false;
     if (action === 'reclaim') {
       const item = items?.find(value => value.id === id);
-      if (item && (item.lastCycleInstallments ?? item.lastInstallments) > item.lastInstallments) return false;
+      if (!item || !latestMandatoryMovementId(item)) return false;
     }
     const permission: LinkedPermission = action === 'edit' || action === 'delete' ? `${type}-template-manage`
       : action === 'reclaim' ? `${type}-cycle-reverse` : `${type}-cycle-confirm`;
@@ -99,10 +99,10 @@ export function useMandatoryList(type: MovementType) {
   }, [scope, accounts.canWrite, type, canAct]);
   const canUndoLatest = React.useCallback((id: string) => {
     const item = items?.find(value => value.id === id);
-    return !!item && (item.lastCycleInstallments ?? item.lastInstallments) <= item.lastInstallments;
-  }, [items]);
+    return !!item && !!latestMandatoryMovementId(item) && canAct('reclaim', id);
+  }, [items, canAct]);
 
-  async function change(id: string, action: 'delete' | 'reclaim') {
+  async function change(id: string, action: 'delete' | 'reclaim', expectedRevision?: number) {
     const item = items?.find(value => value.id === id);
     if (!scope || !item) throw Error('mandatory/not-found');
     if (!canAct(action, id)) throw Error('relationships/operation-denied');
@@ -113,6 +113,7 @@ export function useMandatoryList(type: MovementType) {
       accounts.invalidateMandatoryTemplates(scope);
     }
     else {
+      if (expectedRevision !== undefined && item.revision !== expectedRevision) throw Error('mandatory/conflict');
       if (!item.lastCycle || !item.lastMovementDate) throw Error('mandatory/cycle-unavailable');
       await cancelMandatoryCycle(client, target.scope, target.id, item.lastCycle, item.revision,
         item.lastMovementId ?? `${target.id}-${item.lastCycle}`);

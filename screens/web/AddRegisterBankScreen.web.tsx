@@ -11,7 +11,7 @@ import BankActionsheetSelector,{ type BankActionsheetOption } from '@/components
 import Navigator from '@/components/uiverse/navigation/navigator';
 import WebScreenHero from '@/components/uiverse/navigation/web-screen-hero';
 import { ScreenDismissKeyboard } from '@/components/uiverse/shared/screen-dismiss-keyboard';
-import WebSelectField from '@/components/web/shared/web-select-field';
+import BankColorSelector from '@/components/uiverse/banks/bank-color-selector';
 import React from 'react';
 import {
 KeyboardAvoidingView,
@@ -28,7 +28,6 @@ import LoginWallpaper from '@/assets/Background/wallpaper01.png';
 import AddRegisterBankScreenIllustration from '@/assets/UnDraw/addRegisterBankScreen.svg';
 import { useAppTheme } from '@/contexts/ThemeContext';
 import {
-LUMUS_BANK_COLOR_PRESETS,
 LUMUS_CLASS_NAMES,
 LUMUS_FORM_CLASS_NAMES,
 LUMUS_LAYOUT_TOKENS,
@@ -67,17 +66,11 @@ export default function AddRegisterBankScreenWeb() {
     const form=useBankAccountForm();
     const {nameBank,setNameBank,isSubmitting,selectedColor,setSelectedColor,selectedBankIconKey,setSelectedBankIconKey,editingBankId,isEditing,loadedBankId,bankLoadError,isLoadingBank,retryBankLoad,openingBalanceInCents,setOpeningBalanceInCents,overdraftReason,setOverdraftReason,registerBank,nameValidationError,setNameValidationError}=form;
     const bankNameInputRef=React.useRef<import('react').ComponentRef<typeof TextInput>|null>(null);
-    const colorOptions=React.useMemo(()=>{
-        const options:Array<{label:string;value:string}>=LUMUS_BANK_COLOR_PRESETS.map(option=>({label:option.label,value:option.value}));
-        if(selectedColor&&!options.some(option=>option.value===selectedColor))options.push({label:'Cor atual',value:selectedColor});
-        return options;
-    },[selectedColor]);
-    const colorSelectOptions=React.useMemo(()=>[{value:'no-color',label:'Sem cor'},...colorOptions],[colorOptions]);
     const selectedBankIcon=React.useMemo<BankIconOption>(()=>iconOptions.find(option=>option.key===selectedBankIconKey)??defaultBankIcon,[iconOptions,selectedBankIconKey,defaultBankIcon]);
     const bankIconSelectorOptions=React.useMemo<BankActionsheetOption[]>(()=>iconOptions.map(option=>({id:option.key,name:option.label,iconKey:option.key})),[iconOptions]);
     const selectedBankIconOption=React.useMemo<BankActionsheetOption>(()=>({id:selectedBankIcon.key,name:selectedBankIcon.label,iconKey:selectedBankIcon.key,colorHex:selectedColor}),[selectedBankIcon,selectedColor]);
     const handleBankIconSelect=React.useCallback((iconKey:string)=>{
-        if(iconKey!==selectedBankIconKey){setSelectedColor(null);form.setInstitutionName(iconKey==='outro-banco'?'':iconOptions.find(option=>option.key===iconKey)?.label??'');}
+        if(iconKey!==selectedBankIconKey){form.setInstitutionName(iconKey==='outro-banco'?'':iconOptions.find(option=>option.key===iconKey)?.label??'');}
         setSelectedBankIconKey(iconKey);
     },[selectedBankIconKey,iconOptions,form.setInstitutionName]);
     const handleBackToHome=React.useCallback(()=>{navigateToHomeDashboard();return true;},[]);
@@ -180,19 +173,13 @@ export default function AddRegisterBankScreenWeb() {
 											/>
 										</VStack>
 
-										{selectedBankIconKey === 'outro-banco' ? (
-											<VStack className={webExpenseClassNames.fieldFull}>
-												<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Cor do banco (opcional)</Text>
-												<WebSelectField
-													options={colorSelectOptions}
-													value={selectedColor ?? 'no-color'}
-													onChange={value => setSelectedColor(value === 'no-color' ? null : value)}
-													placeholder="Selecione uma cor para o cartão…"
-													isDisabled={isSubmitting||isLoadingBank||(!isEditing&&!!form.saved)}
-													accessibilityLabel="Cor do banco"
-												/>
-											</VStack>
-										) : null}
+										<VStack className={webExpenseClassNames.fieldFull}>
+										<Text className={`${webExpenseClassNames.fieldLabel} ${bodyText}`}>Cor do banco (opcional)</Text>
+										<BankColorSelector value={selectedColor} onChange={setSelectedColor}
+											iconKey={selectedBankIconKey} isDarkMode={isDarkMode}
+											triggerClassName={fieldBankContainerClassName}
+											disabled={isSubmitting||isLoadingBank||!form.canWrite||(!isEditing&&!!form.saved)} />
+									</VStack>
 									</View>
 
 									{isLoadingBank ? <Text className={helperText}>Conferindo o cadastro bancário...</Text> : null}

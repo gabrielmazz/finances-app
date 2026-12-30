@@ -292,10 +292,10 @@ export default function MandatoryExpensesListScreen() {
 			expenses.map(expense => ({
 				...expense,
 				isCompletedForCurrentCycle: expense.isPaidForCurrentCycle || expense.isInstallmentComplete,
-				canReclaimCurrentCycle: expense.isPaidForCurrentCycle,
+				canReclaimCurrentCycle: expense.isPaidForCurrentCycle && list.canUndoLatest(expense.id),
 				lastStatusDate: expense.lastPaymentDate ?? null,
 			})),
-		[expenses],
+		[expenses, list.canUndoLatest],
 	);
 
 	const getExpenseStatusText = React.useCallback(
@@ -484,7 +484,7 @@ setPendingAction(null);
 		const lock = {};
 		actionLock.current = lock; setIsActionProcessing(true); setActionError(null);
 		try {
-			await list.change(item.id, type);
+			await list.change(item.id, type, item.revision);
 			if (actionLock.current === lock) setPendingAction(null);
 		} catch (error) {
 			if (actionLock.current === lock) setActionError(errorMessage(error));
@@ -715,7 +715,7 @@ setPendingAction(null);
 		if (pendingAction.type === 'reclaim') {
 			return {
 				title: 'Desfazer pagamento',
-				message: `Deseja cancelar o pagamento registrado para "${expenseName}"? O lançamento será cancelado e o saldo será atualizado.`,
+				message: `Deseja estornar o último pagamento de "${expenseName}"? O valor efetivamente pago será devolvido ao saldo quando aplicável, as parcelas deste lançamento voltarão a ficar pendentes e pagamentos anteriores serão preservados.`,
 				confirmLabel: 'Desfazer pagamento',
 				action: 'secondary' as const,
 			};
@@ -1240,7 +1240,7 @@ setPendingAction(null);
 																							</Pressable>
 																						) : null}
 
-																{expense.isPaidForCurrentCycle && list.canUndoLatest(expense.id) ? (
+																{list.canUndoLatest(expense.id) ? (
 																							<Pressable
 																								disabled={!list.canAct('reclaim', expense.id)}
 																								onPress={() => setPendingAction({ type: 'reclaim', expense })}
@@ -1249,7 +1249,7 @@ setPendingAction(null);
 																								className="min-h-touch flex-row items-center gap-2 rounded-xl px-2 text-white focus-visible:ring-2 focus-visible:ring-yellow-300"
 																							>
 																								<Icon as={RepeatIcon} size="sm" className="text-white" />
-																								<RNText className="text-xs font-semibold text-white">Reivindicar</RNText>
+																								<RNText className="text-xs font-semibold text-white">Estornar</RNText>
 																							</Pressable>
 																						) : null}
 

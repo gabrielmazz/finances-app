@@ -1,6 +1,7 @@
 import { useBankAccountForm } from '@/hooks/useBankAccountForm';
 import BankAccountFields from '@/components/uiverse/banks/bank-account-fields';
 import BankFormFeedback from '@/components/uiverse/banks/bank-form-feedback';
+import BankColorSelector from '@/components/uiverse/banks/bank-color-selector';
 import BankReferenceControls from '@/components/uiverse/banks/bank-reference-controls';
 import React from 'react';
 import {
@@ -29,18 +30,7 @@ import { Heading } from '@/components/ui/heading';
 import { HStack } from '@/components/ui/hstack';
 import { Image } from '@/components/ui/image';
 import { Input,InputField } from '@/components/ui/input';
-import {
-Select,
-SelectBackdrop,
-SelectContent,
-SelectDragIndicator,
-SelectDragIndicatorWrapper,
-SelectIcon,
-SelectInput,
-SelectItem,
-SelectPortal,
-SelectTrigger,
-} from '@/components/ui/select';
+
 import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 
@@ -53,7 +43,7 @@ import { navigateToHomeDashboard } from '@/utils/navigation';
 
 import AddRegisterBankScreenIllustration from '../../assets/UnDraw/addRegisterBankScreen.svg';
 
-import { LUMUS_BANK_COLOR_PRESETS,LUMUS_CLASS_NAMES,LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
+import { LUMUS_CLASS_NAMES,LUMUS_FORM_CLASS_NAMES } from '@/design-system/tokens';
 import { useKeyboardAwareScroll } from '@/hooks/useKeyboardAwareScroll';
 import { useScreenStyles } from '@/hooks/useScreenStyle';
 
@@ -85,16 +75,10 @@ export default function AddRegisterBankScreen() {
     const [isBankIconSheetOpen,setIsBankIconSheetOpen]=React.useState(false);
     const bankNameInputRef=React.useRef<import('react').ComponentRef<typeof TextInput>|null>(null);
     const keyboardScrollOffset=React.useCallback((_key:FocusableInputKey)=>140,[]);
-    const initialColorHex=selectedColor;
-    const colorOptions=React.useMemo(()=>{
-        const options:Array<{label:string;value:string}>=LUMUS_BANK_COLOR_PRESETS.map(option=>({label:option.label,value:option.value}));
-        if(selectedColor&&!options.some(option=>option.value===selectedColor))options.push({label:'Cor atual',value:selectedColor});
-        return options;
-    },[selectedColor]);
     const handleBackToHome=React.useCallback(()=>{navigateToHomeDashboard();return true;},[]);
     const selectedBankIcon=React.useMemo(()=>BANK_ICON_OPTIONS.find(option=>option.key===selectedBankIconKey)??BANK_ICON_OPTIONS.find(option=>option.key==='outro-banco')!,[selectedBankIconKey]);
     const handleBankIconSelect=React.useCallback((iconKey:string)=>{
-        if(iconKey!==selectedBankIconKey){setSelectedColor(null);form.setInstitutionName(iconKey==='outro-banco'?'':BANK_ICON_OPTIONS.find(option=>option.key===iconKey)?.label??'');}
+        if(iconKey!==selectedBankIconKey){form.setInstitutionName(iconKey==='outro-banco'?'':BANK_ICON_OPTIONS.find(option=>option.key===iconKey)?.label??'');}
         setSelectedBankIconKey(iconKey);
     },[selectedBankIconKey,form.setInstitutionName]);
 
@@ -218,39 +202,13 @@ export default function AddRegisterBankScreen() {
                                     </Pressable>
                                 </VStack>
 
-                                {selectedBankIconKey === 'outro-banco' ? (
-                                    <VStack className="mb-4">
-                                        <Text className={LUMUS_FORM_CLASS_NAMES.label}>Cor do banco (Opcional)</Text>
-                                        <Select
-                                            selectedValue={selectedColor ?? undefined}
-                                            onValueChange={value => setSelectedColor(value === 'no-color' ? null : value)}
-                                        >
-                                            <SelectTrigger variant="outline" size="md" className={fieldContainerClassName}>
-                                                <SelectInput
-                                                    placeholder="Cor do banco (opcional), apenas para fins visuais"
-                                                    className={inputField}
-                                                />
-                                                <SelectIcon />
-                                            </SelectTrigger>
-                                            <SelectPortal>
-                                                <SelectBackdrop />
-                                                <SelectContent>
-                                                    <SelectDragIndicatorWrapper>
-                                                        <SelectDragIndicator />
-                                                    </SelectDragIndicatorWrapper>
-                                                    <SelectItem label="Sem cor" value="no-color" />
-                                                    {colorOptions.map(option => (
-                                                        <SelectItem
-                                                            key={option.value}
-                                                            label={`${option.label} (${option.value})`}
-                                                            value={option.value}
-                                                        />
-                                                    ))}
-                                                </SelectContent>
-                                            </SelectPortal>
-                                        </Select>
-                                    </VStack>
-                                ) : null}
+                                <VStack className="mb-4">
+                                    <Text className={LUMUS_FORM_CLASS_NAMES.label}>Cor do banco (opcional)</Text>
+                                    <BankColorSelector value={selectedColor} onChange={setSelectedColor}
+                                        iconKey={selectedBankIconKey} isDarkMode={isDarkMode}
+                                        triggerClassName={fieldBankContainerClassName}
+                                        disabled={isSubmitting||isLoadingBank||!form.canWrite||(!isEditing&&!!form.saved)} />
+                                </VStack>
 
                                 {isLoadingBank ? <Text className={helperText}>Conferindo o cadastro bancário...</Text> : null}
                                 {bankLoadError ? (

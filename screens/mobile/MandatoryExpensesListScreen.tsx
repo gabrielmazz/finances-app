@@ -284,10 +284,10 @@ export default function MandatoryExpensesListScreen() {
 			expenses.map(expense => ({
 				...expense,
 				isCompletedForCurrentCycle: expense.isPaidForCurrentCycle || expense.isInstallmentComplete,
-				canReclaimCurrentCycle: expense.isPaidForCurrentCycle,
+				canReclaimCurrentCycle: expense.isPaidForCurrentCycle && list.canUndoLatest(expense.id),
 				lastStatusDate: expense.lastPaymentDate ?? null,
 			})),
-		[expenses],
+		[expenses, list.canUndoLatest],
 	);
 
 	const getExpenseStatusText = React.useCallback(
@@ -439,7 +439,7 @@ setPendingAction(null);
 		const lock = {};
 		actionLock.current = lock; setIsActionProcessing(true); setActionError(null);
 		try {
-			await list.change(item.id, type);
+			await list.change(item.id, type, item.revision);
 			if (actionLock.current === lock) setPendingAction(null);
 		} catch (error) {
 			if (actionLock.current === lock) setActionError(errorMessage(error));
@@ -665,7 +665,7 @@ setPendingAction(null);
 		if (pendingAction.type === 'reclaim') {
 			return {
 				title: 'Desfazer pagamento',
-				message: `Deseja cancelar o pagamento registrado para "${expenseName}"? O lançamento será cancelado e o saldo será atualizado.`,
+				message: `Deseja estornar o último pagamento de "${expenseName}"? O valor efetivamente pago será devolvido ao saldo quando aplicável, as parcelas deste lançamento voltarão a ficar pendentes e pagamentos anteriores serão preservados.`,
 				confirmLabel: 'Desfazer pagamento',
 				action: 'secondary' as const,
 			};
@@ -1241,7 +1241,7 @@ setPendingAction(null);
 																					</TouchableOpacity>
 																				) : null}
 
-															{expense.isPaidForCurrentCycle && list.canUndoLatest(expense.id) ? (
+															{list.canUndoLatest(expense.id) ? (
 																					<TouchableOpacity
 																						activeOpacity={0.85}
 																							disabled={!list.canAct('reclaim', expense.id)}
@@ -1254,7 +1254,7 @@ setPendingAction(null);
 																						}}
 																					>
 																						<Icon as={RepeatIcon} size="sm" className="text-white" />
-																						<Text className="text-xs font-semibold text-white">Reivindicar</Text>
+																						<Text className="text-xs font-semibold text-white">Estornar</Text>
 																					</TouchableOpacity>
 																				) : null}
 

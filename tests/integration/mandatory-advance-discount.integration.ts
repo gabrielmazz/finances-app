@@ -65,12 +65,26 @@ for (const rules of ruleFiles) {
       assert.equal(closed.lastCycleAmountCents, 138000);
       assert.equal(closed.lastCycleInstallments, 4);
       assert.equal(closed.installmentTotalValueInCents, 144000);
+      await assert.rejects(cancelMandatoryCycle(client, granted, template, '2025-05', closed.revision, first.id), /mandatory\/conflict/);
+      await assert.rejects(cancelMandatoryCycle(client, granted, template, '2025-05', firstPlan.revision, second.id), /mandatory\/conflict/);
+      assert.equal(await balance(), 62000);
       await cancelMandatoryCycle(client, granted, template, '2025-05', closed.revision, second.id);
       assert.equal(await balance(), 131000);
       const restored = await plan();
       assert.equal(restored.installmentsCompleted, 2);
       assert.equal(restored.lastMovementId, first.id);
-      await cancelMandatoryCycle(client, granted, template, '2025-05', restored.revision, first.id);
+      // Re-register with the correct discount after undoing the earlier advance.
+      const corrected = await confirmMandatoryCycle(client, granted, template, { ...input, amountCents: 66000 }, 2, 72000,
+        { advanceAfterPaid: true, expectedRevision: restored.revision });
+      assert.notEqual(corrected.id, second.id);
+      assert.equal(await balance(), 65000);
+      const correctedPlan = await plan();
+      assert.equal(correctedPlan.installmentsCompleted, 4);
+      await cancelMandatoryCycle(client, granted, template, '2025-05', correctedPlan.revision, corrected.id);
+      assert.equal(await balance(), 131000);
+      const restoredAgain = await plan();
+      assert.equal(restoredAgain.lastMovementId, first.id);
+      await cancelMandatoryCycle(client, granted, template, '2025-05', restoredAgain.revision, first.id);
       assert.equal(await balance(), 200000);
       assert.equal((await plan()).installmentsCompleted, 0);
     } finally { await env.cleanup(); }
