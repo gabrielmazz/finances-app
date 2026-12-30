@@ -232,7 +232,7 @@ function prepareRow(row: QuickRow, options: QuickOptions, effects: Effect[], tem
     throw Error('mandatory/cycle-already-confirmed');
   if (advance && (!options.extensions || !samePaidCycle || template.installmentTotal === null))
     throw Error('mandatory/cycle-unavailable');
-  if (amount !== planned && (!options.extensions || installments !== 1 || !canUseRecordPermission(options.workspace, template.id, type + '-cycle-adjust' as LinkedPermission)))
+  if (amount !== planned && (!options.extensions || !canUseRecordPermission(options.workspace, template.id, type + '-cycle-adjust' as LinkedPermission)))
     throw Error('relationships/operation-denied');
   return { command: { kind: 'cycle', ownerRecord, input, installments, planned: planned!, revision: template.revision, ...(advance ? { advance: true as const } : {}) }, effects: changes, amount, accounts };
 }

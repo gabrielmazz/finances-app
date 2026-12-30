@@ -350,7 +350,7 @@ export async function postMandatoryCycle(client: AccountClient, scope: BankScope
     const planned = mandatoryAmount(current, installments);
     if (value.type !== current.type || value.name !== current.name || value.categoryId !== current.categoryId || value.categorySource !== current.categorySource ||
         (expectedCents !== undefined && expectedCents !== planned) ||
-        (value.amountCents !== planned && (installments !== 1 || expectedCents !== planned))) throw Error('mandatory/conflict');
+        (value.amountCents !== planned && expectedCents !== planned)) throw Error('mandatory/conflict');
     if (value.amountCents !== planned) requireLinkedPermission(scope, `${value.type}-cycle-adjust`);
     if (!account.exists()) throw Error('movements/invalid-account');
     const accountData = account.data(), parsed = parseBank(account.id, 'new', accountData, scope);

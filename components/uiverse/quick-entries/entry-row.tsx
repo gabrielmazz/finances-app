@@ -125,7 +125,7 @@ export function EntryRow({ row, index, form, options, compact }: EntryProps) {
     try { return reaisToCents(row.amount) > 0; }
     catch { return false; }
   }, [row.amount]);
-  const canAdjust = !!template && options.extensions && Number(row.installments) === 1 &&
+  const canAdjust = !!template && options.extensions && !invalidInstallmentCount &&
     canUseRecordPermission(options.workspace, template.id, `${template.type}-cycle-adjust`);
   const selectableBanks = mapBanks(banks);
   if (regular && options.extensions) selectableBanks.unshift({ id: QUICK_CASH_ID, name: 'Dinheiro sem conta', iconKey: 'outro-banco',

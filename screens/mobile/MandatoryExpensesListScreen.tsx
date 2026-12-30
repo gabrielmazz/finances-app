@@ -420,7 +420,7 @@ setPendingAction(null);
 			setPendingAction(null);
 			navigateToRoute(APP_ROUTE_PATHS.addRegisterExpenses, {
 				templateName: encodeURIComponent(item.name), templateValueInCents: String(cents),
-				templateAdjustableInstallment: installments === 1 && list.canAdjustAmount(item.id) ? '1' : undefined,
+				templateAdjustableInstallment: list.canAdjustAmount(item.id) ? '1' : undefined,
 				templateTagId: item.tagId,
 				templateDueDay: String(item.dueDay), templateUsesBusinessDays: item.usesBusinessDays ? '1' : undefined,
 				templateDescription: item.description ? encodeURIComponent(item.description.replace(/[\r\n]+/g, ' ')) : undefined,

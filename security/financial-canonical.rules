@@ -253,7 +253,7 @@ service cloud.firestore {
     }
     function validInstallmentAmount(movement,count,planned,key) {
       return movement.keys().hasAny(['plannedInstallmentCents'])
-        ? count == 1 && movement.plannedInstallmentCents is int
+        ? count is int && count > 0 && movement.plannedInstallmentCents is int
           && movement.plannedInstallmentCents == planned && movement.amountCents != planned
           && canAdjustMandatoryAmount(key,movement.type)
         : movement.amountCents == planned;

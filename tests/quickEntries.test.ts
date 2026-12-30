@@ -78,3 +78,19 @@ test('credit settlement affects the bank once and stays out of expense totals', 
   expect(check.get('repeat')?.issue).toBe('movements/invalid-credit-purchase');
   expect(summarizeQuickEntries(check.values())).toMatchObject({ expenses: 0, gains: 0, impact: -250 });
 });
+
+test('allows an authorized discount for multiple mandatory installments and previews only the effective payment', () => {
+  const template: QuickOptions['templates'][number] = {
+    id: 'discountPlan', type: 'expense', name: 'Seguro', label: 'Seguro', categoryId: 'tag', categorySource: 'new',
+    valueInCents: 3528, dueDay: 10, description: '', usesBusinessDays: false, installmentTotal: 3,
+    installmentTotalValueInCents: 10586, installmentStartDate: '2025-04-10', revision: 7, isActive: true,
+    installmentsCompleted: 1, lastCycle: '2025-06', lastMovementDate: '2025-06-01', lastAmountCents: 3528, lastInstallments: 1,
+  };
+  const draft = row('discount', { type: 'expense-cycle', itemId: template.id, installments: '2', amount: '67,97', advance: 'yes' });
+  const allowed = { ...options, templates: [template], workspace: { ...owner, linkedPermissions: ['expense-cycle-adjust'] as const } };
+  const preview = previewQuickEntries([draft], allowed);
+  expect(preview.get(draft.id)?.preview?.command).toMatchObject({ kind: 'cycle', planned: 7058, installments: 2, revision: 7, advance: true, input: { amountCents: 6797 } });
+  expect(summarizeQuickEntries(preview.values())).toMatchObject({ expenses: 6797, impact: -6797 });
+  expect(previewQuickEntries([draft], { ...allowed, workspace: owner }).get(draft.id)?.issue).toBe('relationships/operation-denied');
+  expect(previewQuickEntries([{ ...draft, installments: '3' }], allowed).get(draft.id)?.issue).toBe('mandatory/invalid-installments');
+});
