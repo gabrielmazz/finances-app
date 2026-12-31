@@ -311,9 +311,12 @@ Validação: lint, TypeScript e 209 testes Jest em 54 suítes. A integração pa
 
 Publicação autorizada em 31/12/2026: commit `c4ce1b278c85d2e085d27c756b33c2129f8042aa` na branch `NS69-Padronizacao-central-lancamentos-mobile`, sem alteração da main. EAS Update Android no canal e ambiente `production`, grupo `83077941-df43-4c25-9ef5-65ec0bb98b82`, atualização `01a2ce4c-658f-734b-98d2-28ff8b6c7f76`; canal e manifesto públicos confirmam runtime 2.0.3 e revisão 9. O Hosting publicou 132 arquivos; 135/135 verificações HTTP conferiram byte a byte, manifesto Web revisão 9 e 19 fontes de ícones verificadas. Nenhuma Rule, índice, documento financeiro ou configuração de faturamento foi alterada. Não é necessário novo APK em instalações 2.0.3 compatíveis com OTA.
 
-## Revisão 2.0.3-rev10 — estorno de investimentos (candidata)
+## Revisão 2.0.3-rev10 — estorno de investimentos (publicada)
 
 - Permite estornar a última operação financeira/avaliação de uma posição ativa, com confirmação, histórico vinculado e restituição do efeito bancário original. Inclui resgate integral (líquido após taxas) e preservação da base CDI.
 - Validação: 210 testes unitários, TypeScript e arquitetura de estilos; integração com regras locais, canônicas e candidata pontual; fluxos Web em 390 e 1280 px com aporte de R$ 415,01 sintético, cancelamento do modal, confirmação, saldo exato, histórico e resgate integral. Exportação Android concluída (homologação em dispositivo físico ainda pendente).
 - A candidata Firestore resulta de alteração exclusivamente no fluxo de investimento sobre a versão publicada na rev6 (`b912057ceb5115b5d9164625407d18f9908ff4c72cb8891782b23309a6fd9153`), preservando as duas divergências preexistentes de pagamentos de crédito. SHA-256 candidata: `6ee693248608ee8afd5cefc09c525591ed3d64d05e1e7d8c97894d8ac897474f`. Antes de publicar, confirmar o hash das regras ativas; não substituir as regras de produção pela versão canônica integral.
-- Pendente aprovação de commit na NS69, publicação das regras específicas, Web e OTA Android. Nenhum dado financeiro real foi alterado.
+- Publicação autorizada em 31/12/2026; commit de código `9a8af9048a86a3dc98b9b2f70815ec9e49a58e92` enviado à NS69. Main preservada.
+- Regras de produção publicadas e verificadas em leitura: ruleset `535c71d6-cc62-4220-a1ee-fcf7441df583`, hash idêntico à candidata, cobrança desativada.
+- OTA Android: grupo `836f1b2a-c4ce-4512-b65f-7dfa7f724297`, update `01a2ce7e-c1d3-7b78-9b7f-af1fa1daa758`; canal production e manifesto público verificados, runtime 2.0.3 e revisão 10.
+- Web: Hosting atualizado e 135/135 verificações de conteúdo (132 arquivos e 3 rotas), incluindo manifesto 2.0.3-rev10; 19 fontes de ícones conferidas. Nenhum dado financeiro real foi alterado.

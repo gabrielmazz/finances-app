@@ -28,7 +28,7 @@ Na revisão 2.0.3-rev9, operações de caixa aguardam a atualização de saldo p
 Aportes, resgates e proventos aparecem no extrato, fora dos totais normais de despesa e receita. As Rules de `firestore.rules` e `security/financial-canonical.rules` exigem titularidade, vínculo entre as gravações e consistência dos valores. As versões publicadas continuam regidas pelo recibo verificado da release. Ver [[Gerenciamento de Usuários]], [[Gerenciamento de Bancos]] e [[Processo de Release]].
 
 
-### Revisão 2.0.3-rev10 (candidata)
+### Revisão 2.0.3-rev10 (publicada)
 
 - Estorno da última operação de uma posição ativa: aporte inicial/adicional, resgate, proventos, avaliação e posição inicial. O estorno restaura os totais e saldo confirmado anteriores, preserva o evento original e grava um registro vinculado; aporte inicial incorreto pode ser zerado e a posição arquivada ou reutilizada.
 - Operações de caixa cancelam o lançamento original e aplicam o inverso de seu efeito efetivo no banco, na mesma transação, sem lançar receita ou despesa artificial. Tratamentos históricos/incluídos na referência permanecem neutros. Resgates restauram o saldo bruto investido, incluindo descontos, e retiram apenas o líquido originalmente creditado.
