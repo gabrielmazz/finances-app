@@ -1,12 +1,14 @@
 jest.mock('react-native-css-interop/jsx-runtime', () => require('react/jsx-runtime'));
 jest.mock('../hooks/useSession', () => ({ useSession: () => mockSession }));
 jest.mock('../firebase/client', () => ({ getFirebaseClient: () => ({ db: { app: { options: { projectId: 'demo-lumus-foundation' } } } }) }));
+jest.mock('../firebase/movements', () => ({ watchMovementChanges: jest.fn() }));
 jest.mock('../firebase/banks', () => ({ readBank: jest.fn(), readBankPage: jest.fn(), readBoundLegacyBankPage: jest.fn() }));
 import React, { act } from 'react';
 import { createRoot } from 'test-renderer';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 import { BankAccountsProvider, useBankAccounts } from '../contexts/BankAccountsContext';
 import { readBank, readBankPage, readBoundLegacyBankPage } from '../firebase/banks';
+import { watchMovementChanges } from '../firebase/movements';
 const mockSession = {
 	user: { uid: 'owner' },
 	context: { kind: 'personal' },
@@ -37,6 +39,7 @@ const bank = (id: string, amount: number | null) => ({
 });
 beforeEach(() => {
 	mockSession.user = { uid: 'owner' };
+	(watchMovementChanges as jest.Mock).mockReset().mockImplementation(() => () => undefined);
 	(readBankPage as jest.Mock).mockReset();
 	(readBank as jest.Mock).mockReset().mockRejectedValue(Error('banks/not-found'));
 	(readBoundLegacyBankPage as jest.Mock).mockReset().mockResolvedValue(empty);
@@ -132,4 +135,31 @@ test('a denied refresh clears previously displayed accounts', async () => {
 	expect(latest.active.items).toEqual([]);
 	expect(latest.total).toBeNull();
 	await act(() => renderer.unmount());
+});
+
+test('investment refresh reads the committed balance even when the movement watcher is initialized but delayed', async () => {
+	const previousMode = process.env.EXPO_PUBLIC_FIREBASE_MODE;
+	process.env.EXPO_PUBLIC_FIREBASE_MODE = 'production';
+	let committed = false;
+	(watchMovementChanges as jest.Mock).mockImplementation((_client, _scope, onChange) => {
+		onChange(true);
+		return () => undefined;
+	});
+	(readBankPage as jest.Mock).mockImplementation((_client, _scope, source) => Promise.resolve({ ...empty,
+		banks: source === 'new' ? [bank('bank', committed ? 258499 : 300000)] : [] }));
+	const renderer = createRoot();
+	try {
+		await act(async () => renderer.render(tree()));
+		expect(watchMovementChanges).toHaveBeenCalled();
+		expect(latest.total).toBe(300000);
+		committed = true;
+		// The listener has not delivered the movement yet.
+		await act(async () => latest.refreshAfterMovement(latest.scope!, true));
+		expect(latest.total).toBe(258499);
+		expect(latest.active.items[0].balanceInCents).toBe(258499);
+	} finally {
+		await act(() => renderer.unmount());
+		if (previousMode === undefined) delete process.env.EXPO_PUBLIC_FIREBASE_MODE;
+		else process.env.EXPO_PUBLIC_FIREBASE_MODE = previousMode;
+	}
 });

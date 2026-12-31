@@ -6,7 +6,7 @@ const { getFirestore, connectFirestoreEmulator, doc, setDoc, serverTimestamp, co
 const { createWebServer } = require('../../script/serve_web.cjs');
 const assert = require('node:assert/strict');
 (async () => {
-  const server = createWebServer('dist/investments-local');
+  const server = createWebServer(process.env.LUMUS_WEB_DIR || 'dist/investments-local');
   await new Promise(resolve => server.listen(4173, '127.0.0.1', resolve));
   const browser = await chromium.launch({headless:true, executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium', args:['--no-sandbox']});
   const app = initializeApp({apiKey:'demo-api-key', projectId:'demo-lumus-foundation'});
@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
     const email = 'investment-browser-' + Date.now() + '@lumus.test', password = 'Lumus-local-2026!';
     const {user} = await createUserWithEmailAndPassword(auth,email,password);
     await setDoc(doc(db,'users',user.uid),{name:'Pessoa Investimentos',email,adminUser:false,createdAt:serverTimestamp()});
-    const ctx = await browser.newContext({viewport:{width:1280,height:960}});
+    const ctx = await browser.newContext({viewport:{width:Number(process.env.LUMUS_TEST_WIDTH || 1280),height:960}});
     await ctx.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1' ? r.continue() : r.abort());
     page=await ctx.newPage(); page.setDefaultTimeout(20000);
     await page.goto('http://127.0.0.1:4173/web');
@@ -48,6 +48,25 @@ const assert = require('node:assert/strict');
     assert.equal((await list('investmentEvents')).size,1);
     assert.equal((await getDocFromServer(doc(db,'financialContexts',key,'bankAccounts',bankId))).data().balanceCents,140000);
     console.log('PASS: registration through Web UI, one event, balance 1500 -> 1400.');
+    await page.goto('http://127.0.0.1:4173/web/financial-list');
+    await page.getByRole('button',{name:'Expandir detalhes de CDB Teste',exact:true}).click();
+    await page.getByRole('button',{name:'Aportar em CDB Teste',exact:true}).click();
+    await page.getByLabel('Valor do aporte',{exact:true}).fill('41501');
+    assert.match(await page.getByLabel('Valor do aporte',{exact:true}).inputValue(),/415,01/);
+    await page.getByRole('button',{name:'Salvar',exact:true}).click();
+    await page.getByText(/Débito bancário confirmado:.*415,01/).waitFor();
+    await page.getByText(/Saldo no momento da operação:.*1\.400,00.*984,99/).waitFor();
+    const updated=(await getDocFromServer(doc(db,'financialContexts',key,'bankAccounts',bankId))).data();
+    assert.equal(updated.balanceCents,98499);
+    const events=await list('investmentEvents'); assert.equal(events.size,2);
+    const deposit=events.docs.find(item=>item.data().kind==='deposit');
+    assert.equal(deposit.data().amount,41501);
+    assert.equal(deposit.data().fees,0);
+    assert.equal((await getDocFromServer(doc(db,'financialContexts',key,'movements',deposit.id))).data().amountCents,41501);
+    await page.goto('http://127.0.0.1:4173/web/home');
+    await page.getByText(/984,99/).first().waitFor();
+    console.log('PASS: aporte de 415,01 via carteira, débito e saldo confirmados no recibo, no banco e na Home.');
+
   } catch(error) {
     if (page) console.error((await page.locator('body').innerText()).slice(-1500));
     throw error;

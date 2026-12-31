@@ -10,7 +10,7 @@ import { newInvestmentOperationId, readMovementTimeline, recordInvestment } from
 import { isIncomeOrExpenseTotal } from '../../domain/movements';
 import type { AccountClient } from '../../firebase/profiles';
 
-for (const rules of ['firestore.rules', 'security/financial-canonical.rules']) {
+for (const rules of process.env.LUMUS_RULES_PATH ? [process.env.LUMUS_RULES_PATH] : ['firestore.rules', 'security/financial-canonical.rules']) {
   test(`${rules}: investments post once with cash, keep history and leave income/expense totals alone`, async () => {
     const env = await initializeTestEnvironment({ projectId: LOCAL_PROJECT_ID, firestore: {
       host: '127.0.0.1', port: 8089, rules: readFileSync(rules, 'utf8'),
@@ -114,6 +114,28 @@ for (const rules of ['firestore.rules', 'security/financial-canonical.rules']) {
         await recordInvestment(client, scope, later, later, { ...opening, bankId: migrated, date: '2025-01-03' }, null);
         assert.equal(await migratedBalance(), 10_000);
       }
+
+      // Regressão: aporte com centavos não pode deduzir taxas, arredondar ou
+      // reaplicar o débito. O recibo usa o saldo real da transação, não o cache.
+      const receiptBank = next(), receiptPosition = next(), receiptEvent = next();
+      await createBank(client, scope, receiptBank, { name: 'Conta de conferência', institutionKey: 'outro-banco',
+        institutionName: 'Banco', accountType: 'checking', colorHex: null, initialBalanceCents: 300_000,
+        openingDate: '2025-01-01', reason: '' });
+      await recordInvestment(client, scope, receiptPosition, receiptPosition,
+        { ...opening, bankId: receiptBank, kind: 'opening', currentValue: 12_345 }, null);
+      const preciseDeposit = { kind: 'deposit', amount: 41_501, date: '2025-01-03' } as const;
+      const receipt = await recordInvestment(client, scope, receiptEvent, receiptPosition, preciseDeposit, 0);
+      assert.deepEqual(receipt, { beforeCents: 300_000, afterCents: 258_499, effectCents: -41_501 });
+      assert.equal(await recordInvestment(client, scope, receiptEvent, receiptPosition, preciseDeposit, 0), null);
+      const receiptRoot = 'personal:' + uid;
+      const receiptBankData = (await getDoc(doc(db, 'financialContexts', receiptRoot, 'bankAccounts', receiptBank))).data()!;
+      assert.equal(receiptBankData.balanceCents, 258_499);
+      const eventData = (await getDoc(doc(db, 'financialContexts', receiptRoot, 'investmentEvents', receiptEvent))).data()!;
+      const ledgerData = (await getDoc(doc(db, 'financialContexts', receiptRoot, 'movements', receiptEvent))).data()!;
+      assert.equal(eventData.fees, 0);
+      assert.equal(ledgerData.amountCents, 41_501);
+      assert.equal(eventData.value - eventData.previousValue, 41_501);
+      assert.equal(eventData.contributions - eventData.previousContributions, 41_501);
 
       const legacy = next();
       await env.withSecurityRulesDisabled(async context => {

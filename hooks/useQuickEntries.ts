@@ -170,6 +170,7 @@ export function useQuickEntries(storageKey: string) {
     const originalWorkspace = options.workspace;
     const client = getFirebaseClient();
     let committed = false;
+    let committedInvestment = false;
     running.current = true;
     setBusy(true);
     try {
@@ -209,6 +210,7 @@ export function useQuickEntries(storageKey: string) {
               amount: row.amount || (postedAmount === undefined ? '' : formatCents(postedAmount)),
               saved: true, error: undefined, pending: undefined };
             committed = true;
+            if (command.kind === 'investment') committedInvestment = true;
           } catch (reason) {
             const code = reason instanceof Error ? reason.message : '';
             const definitive = !row.pending && (editableFailures.has(code) ||
@@ -227,7 +229,7 @@ export function useQuickEntries(storageKey: string) {
     } catch (reason) {
       displayStorageError(reason);
     } finally {
-      if (committed) await accounts.refreshAfterMovement(originalWorkspace).catch(() => undefined);
+      if (committed) await accounts.refreshAfterMovement(originalWorkspace, committedInvestment).catch(() => undefined);
       running.current = false;
       if (mounted.current) {
         setProcessing(null);

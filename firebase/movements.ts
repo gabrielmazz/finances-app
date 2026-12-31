@@ -657,6 +657,8 @@ export function newInvestmentOperationId(client: AccountClient, scope: BankScope
   return doc(investmentEvents(client, scope)).id;
 }
 
+export type InvestmentCashReceipt = { beforeCents: number; afterCents: number; effectCents: number };
+
 export async function recordInvestment(
   client: AccountClient, scope: BankScope, operationId: string, investmentId: string,
   command: InvestmentCommand, expectedRevision: number | null, referenceTreatment?: BankOperationInput['referenceTreatment'],
@@ -674,7 +676,7 @@ export async function recordInvestment(
   const amount = 'amount' in command ? command.amount : 0;
   const fees = command.kind === 'redemption' || command.kind === 'distribution' ? command.fees : 0;
 
-  await withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
+  return withBalanceRetry(client, scope, observe => runTransaction(client.db, async tx => {
     const [snapshot, existing] = await Promise.all([tx.get(positionRef), tx.get(eventRef)]);
     authorize();
     if (existing.exists()) {
@@ -682,7 +684,8 @@ export async function recordInvestment(
       if (event.investmentId !== investmentId || event.kind !== command.kind || event.amount !== amount ||
           event.fees !== fees || (command.kind === 'opening' && event.value !== command.currentValue) || ('date' in command && event.date.toDate().toISOString().slice(0, 10) !== command.date) || event.sequence !== (expectedRevision === null ? 0 : expectedRevision + 1))
         throw Error('investments/conflict');
-      return;
+      // A replay has no trustworthy historical bank balance in the event.
+      return null;
     }
     const previous = snapshot.exists() ? parseInvestmentPosition(snapshot.data(), scope) : null;
     if ((previous?.revision ?? null) !== expectedRevision) throw Error('investments/conflict');
@@ -691,6 +694,7 @@ export async function recordInvestment(
     const { date, ...position } = next;
     const valuationAt = Timestamp.fromDate(movementDate(date));
 
+    let receipt: InvestmentCashReceipt | null = null;
     if (cash || !previous || next.bankId !== previous.bankId) {
       const bankRef = accountRef(client, scope, next.bankId);
       const bank = await tx.get(bankRef);
@@ -710,6 +714,7 @@ export async function recordInvestment(
         const balance = account.balanceInCents + effect;
         if (!validCents(balance)) throw Error('movements/amount-limit');
         if (effect < 0 && balance < 0) throw Error('movements/insufficient-balance');
+        receipt = { beforeCents: account.balanceInCents, afterCents: balance, effectCents: effect };
         observe(bank.id, data.balanceRevision ?? 0);
         tx.update(bankRef, { balanceCents: balance, balanceRevision: (data.balanceRevision ?? 0) + 1, lastMovementId: operationId });
         tx.set(movementRef(client, scope, operationId), { schemaVersion: 1, scopeKind: scope.kind, scopeId: scope.id,
@@ -727,6 +732,7 @@ export async function recordInvestment(
       previousValue: previous?.currentValueInCents ?? 0, previousContributions: previous?.contributionsCents ?? 0,
       previousRedemptions: previous?.redemptionsCents ?? 0, createdAt: serverTimestamp(),
     });
+    return receipt;
   }));
 }
 

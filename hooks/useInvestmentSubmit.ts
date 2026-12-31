@@ -6,7 +6,7 @@ import type { InvestmentCommand } from '@/domain/investments';
 import type { ReferenceChoice } from '@/domain/movements';
 import { getFirebaseClient } from '@/firebase/client';
 import { investmentWritesEnabled, selectedFinancialProject } from '@/firebase/config';
-import { MovementReferenceConfirmationRequired, newInvestmentOperationId, recordInvestment } from '@/firebase/movements';
+import { MovementReferenceConfirmationRequired, newInvestmentOperationId, recordInvestment, type InvestmentCashReceipt } from '@/firebase/movements';
 
 export function useInvestmentSubmit() {
   const accounts = useBankAccounts();
@@ -61,21 +61,25 @@ export function useInvestmentSubmit() {
       const operationId = attempt.current.id;
       const send = (choice?: ReferenceChoice) => recordInvestment(client, scope, operationId,
         investment?.id ?? operationId, normalized, target?.revision ?? null, choice);
+      let receipt: InvestmentCashReceipt | null;
       try {
-        await send();
+        receipt = await send();
       } catch (cause) {
         if (!(cause instanceof MovementReferenceConfirmationRequired) || lock.current !== submission) throw cause;
         setReference(cause);
         const choice = await new Promise<ReferenceChoice | null>(resolve => { resolution.current = resolve; });
         if (!choice || lock.current !== submission || identity.current !== key) return false;
-        await send(choice);
+        receipt = await send(choice);
       }
       if (lock.current !== submission || identity.current !== key) return false;
       attempt.current = null;
       if (command.kind === 'initial-deposit' || command.kind === 'deposit' || command.kind === 'redemption' || command.kind === 'distribution') {
-        void accounts.refreshAfterMovement(workspace).catch(() => { /* The ledger watcher can refresh the committed balance. */ });
+        // Wait for a post-commit server read even when the watcher is active.
+        // A failed refresh must never turn a successful write into a retry.
+        await accounts.refreshAfterMovement(workspace, true).catch(() => undefined);
       }
-      return true;
+      if (lock.current !== submission || identity.current !== key) return false;
+      return { receipt };
     } catch (cause) {
       if (lock.current === submission && identity.current === key) setError(errorMessage(cause));
       return false;

@@ -76,7 +76,7 @@ type Store = {
 	ledgerRevision: number;
 	mandatoryRevision: number;
 	invalidateMandatoryTemplates(scope: BankScope): void;
-	refreshAfterMovement(scope: BankScope): Promise<void>;
+	refreshAfterMovement(scope: BankScope, forceServerRefresh?: boolean): Promise<void>;
 	active: PageState;
 	archived: PageState;
 	load(status: 'active' | 'archived', more?: boolean): Promise<void>;
@@ -186,10 +186,11 @@ export function BankAccountsProvider({ children }: React.PropsWithChildren) {
 	const invalidateMandatoryTemplates = React.useCallback((origin: BankScope) => {
 		if (scope === origin || (origin.uid === scope?.uid && origin.kind === scope.kind && origin.id === scope.id)) advanceMandatoryRevision();
 	}, [scope]);
-	const refreshAfterMovement = React.useCallback(async (origin: BankScope) => {
+	const refreshAfterMovement = React.useCallback(async (origin: BankScope, forceServerRefresh = false) => {
 		if (origin.uid !== scope?.uid || origin.kind !== scope.kind || origin.id !== scope.id) return;
 		const owner = identity;
-		if (identityRef.current !== owner || watcherReady.current === owner) return;
+		// Investment confirmation must not depend on delivery of a listener event.
+		if (identityRef.current !== owner || (!forceServerRefresh && watcherReady.current === owner)) return;
 		await reload();
 		if (identityRef.current === owner) invalidateLedger();
 	}, [scope, identity, reload]);

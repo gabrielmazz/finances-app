@@ -3,6 +3,7 @@ import { errorMessage } from '@/application/errors';
 import { reaisToCents } from '@/domain/money';
 import type { InvestmentCommand } from '@/domain/investments';
 import type { InvestmentHolding } from '@/firebase/investments';
+import type { InvestmentCashReceipt } from '@/firebase/movements';
 import { formatBasisPointsAsPercentage, investmentDateFromInput, parsePercentageToBasisPoints } from '@/utils/investmentPortfolio';
 import { toFinancialCivilDate, formatMovementDate } from '@/utils/financialCivilDate';
 import { useInvestmentSubmit } from './useInvestmentSubmit';
@@ -20,8 +21,10 @@ export function useInvestmentActions(reload: () => void) {
   const [bankId, setBankId] = React.useState<string | null>(null);
   const [cdi, setCdi] = React.useState('');
   const [success, setSuccess] = React.useState('');
+  const [receipt, setReceipt] = React.useState<{ key: string | null; value: InvestmentCashReceipt } | null>(null);
+  const cashReceipt = receipt?.key === submission.key ? receipt?.value ?? null : null;
 
-  React.useEffect(() => { setAction(null); setTarget(null); setSuccess(''); }, [submission.key]);
+  React.useEffect(() => { setAction(null); setTarget(null); setSuccess(''); setReceipt(null); }, [submission.key]);
 
   function open(action: Action, position: InvestmentHolding) {
     if (submission.pending || !submission.canWrite) return;
@@ -33,6 +36,7 @@ export function useInvestmentActions(reload: () => void) {
     setBankId(position.bankId ?? null);
     setCdi(position.position.cdiPercentageInBasisPoints ? formatBasisPointsAsPercentage(position.position.cdiPercentageInBasisPoints) : '');
     setSuccess('');
+    setReceipt(null);
     submission.setError(null);
     setAction(action);
   }
@@ -59,9 +63,11 @@ export function useInvestmentActions(reload: () => void) {
           ? { kind: action, date: movementDate, amount: value, fees: fees ? reaisToCents(fees) : 0 }
           : { kind: action, date: movementDate, amount: value };
       }
-      if (await submission.save(command, { id: target.id, revision: target.position.revision })) {
+      const saved = await submission.save(command, { id: target.id, revision: target.position.revision });
+      if (saved) {
         setAction(null);
         setSuccess('Alteração salva na carteira.');
+        setReceipt(saved.receipt ? { key: submission.key, value: saved.receipt } : null);
         reload();
       }
     } catch (cause) {
@@ -70,5 +76,5 @@ export function useInvestmentActions(reload: () => void) {
   }
 
   return { submission, action, target, amount, setAmount, fees, setFees, date, setDate, details, setDetails, bankId, setBankId,
-    cdi, setCdi, success, open, close, confirm };
+    cdi, setCdi, success, cashReceipt, open, close, confirm };
 }

@@ -425,6 +425,13 @@ export default function FinancialListScreen() {
 									<Button variant="link" onPress={holdings.reload}><ButtonText>Tentar novamente</ButtonText></Button>
 								</HStack>}
 								{actions.success && <Text accessibilityLiveRegion="polite" className={helperText}>{actions.success}</Text>}
+								{actions.cashReceipt && <VStack className="gap-1">
+									<Text className={helperText}>
+										{actions.cashReceipt.effectCents === 0 ? 'Sem alteração no saldo bancário (valor já incluído na referência ou histórico).'
+											: `${actions.cashReceipt.effectCents < 0 ? 'Débito bancário' : 'Crédito bancário'} confirmado: ${formatCurrencyInCents(Math.abs(actions.cashReceipt.effectCents))}`}
+									</Text>
+									<Text className={helperText}>Saldo no momento da operação: {formatCurrencyInCents(actions.cashReceipt.beforeCents)} → {formatCurrencyInCents(actions.cashReceipt.afterCents)}</Text>
+								</VStack>}
 								{loadError ? null : isInitialLoading ? (
 									<VStack className="gap-4">
 										<View className="flex-row flex-wrap gap-3">
