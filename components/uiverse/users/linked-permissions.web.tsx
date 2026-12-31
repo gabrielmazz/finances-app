@@ -24,11 +24,12 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
         Permissões
       </button>
       {editor.saved && <p role="status" className={cn(ui.helper, 'w-full')}>Permissões salvas.</p>}
-      <MantineProvider forceColorScheme={themeMode}>
-        <Drawer isOpen={editor.opened} onClose={editor.close} anchor="right" size="full">
-          <DrawerBackdrop />
-          <DrawerContent inset accessibilityLabel={`Permissões de ${person.name}`}
-            className={cn(ui.modal, 'flex-col overflow-hidden p-0', 'w-auto sm:w-2/3 md:w-3/5 md:max-w-lg')}>
+      <Drawer isOpen={editor.opened} onClose={editor.close} anchor="right" size="full">
+        <DrawerBackdrop />
+        <DrawerContent inset accessibilityLabel={`Permissões de ${person.name}`}
+          className={cn(ui.modal, 'flex-col overflow-hidden p-0', 'w-auto sm:w-2/3 md:w-3/5 md:max-w-lg')}>
+          {/* The Drawer overlay remounts its children at the root; keep Mantine context inside. */}
+          <MantineProvider forceColorScheme={themeMode}>
             <SafeAreaView edges={['top', 'bottom']} className="min-h-0 flex-1 gap-4 p-5 sm:p-6">
               <DrawerHeader className="min-h-touch items-center gap-3 px-5 py-5">
                 <h2 className={cn('min-w-0 flex-1 text-base sm:text-lg', ui.heading)}>Permissões de {person.name}</h2>
@@ -72,9 +73,9 @@ export default function LinkedPermissions({ uid, person }: { uid: string; person
                 </div>
               </form>
             </SafeAreaView>
-          </DrawerContent>
-        </Drawer>
-      </MantineProvider>
+          </MantineProvider>
+        </DrawerContent>
+      </Drawer>
     </div>
   );
 }
