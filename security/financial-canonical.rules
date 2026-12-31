@@ -749,6 +749,7 @@ service cloud.firestore {
         && (resource.data.operation == 'cash-withdrawal' ||
           (resource.data.operation == 'balance-adjustment' && resource.data.scopeKind == 'personal') ||
           (resource.data.operation == 'credit-card-payment' && validCreditPaymentPair(request.resource.data,key,id,false)) ||
+          (resource.data.operation in ['investment-deposit','investment-redemption','investment-distribution'] && validInvestmentCancellation(key,id,resource.data)) ||
           (resource.data.operation in ['transfer-out','transfer-in'] &&
             validTransferPair(request.resource.data,key,id,resource.data.operation == 'transfer-out',false)))
         && validMovementAccountDate(key,resource.data) && accountChangedForMovement(key,resource.data.accountId,id);
@@ -893,18 +894,54 @@ service cloud.firestore {
             (data.kind == 'valuation' ? data.value == data.amount
               : data.kind in ['edit','archive','restore'] && data.amount == 0 && data.value == data.previousValue && data.date == data.previousDate));
     }
+    function validInvestmentCancellation(key,id,movement) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/investments/$(movement.investmentId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      let reversal = /databases/$(database)/documents/financialContexts/$(key)/investmentEvents/$(after.lastEventId);
+      return ownsInvestments(key) && before.lastEventId == id && after.revision == before.revision + 1
+        && !exists(reversal) && getAfter(reversal).data.reversalOf == id;
+    }
+    function investmentReversalCash(key,originalId,original) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/movements/$(originalId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return before.investmentId == original.investmentId && before.accountId == original.bankId
+        && before.amountCents == original.amount && before.status == 'posted'
+        && after.status == 'cancelled' && after.revision == before.revision + 1;
+    }
+    function validInvestmentReversal(data,key,position,before) {
+      let path = /databases/$(database)/documents/financialContexts/$(key)/investmentEvents/$(data.reversalOf);
+      let original = get(path).data;
+      return before.schemaVersion == 2 && before.status == 'active' && position.status == 'active'
+        && data.reversalOf == before.lastEventId && !('reversalOf' in original)
+        && original.investmentId == data.investmentId && original.sequence == before.revision
+        && original.kind in ['opening','initial-deposit','deposit','redemption','distribution','valuation']
+        && original.bankId == before.bankId && original.value == before.currentValueInCents
+        && original.date == before.valuationAt && original.contributions == before.contributionsCents && original.redemptions == before.redemptionsCents
+        && data.kind == 'valuation' && data.sequence == before.revision + 1 && data.date == original.date
+        && data.previousDate == original.date && data.previousValue == original.value
+        && data.previousContributions == original.contributions && data.previousRedemptions == original.redemptions
+        && data.value == original.previousValue && data.amount == data.value && data.fees == 0
+        && data.contributions == original.previousContributions && data.redemptions == original.previousRedemptions
+        && position.initialValueInCents == (original.kind in ['opening','initial-deposit'] ? 0 : before.initialValueInCents)
+        && position.diff(before).affectedKeys().hasOnly(['initialValueInCents','currentValueInCents','contributionsCents','redemptionsCents','revision','lastEventId'])
+        && (!investmentCash(original.kind) || investmentReversalCash(key,data.reversalOf,original));
+    }
     function validInvestmentEvent(data,key,id) {
       let path = /databases/$(database)/documents/financialContexts/$(key)/investments/$(data.investmentId);
       let before = get(path);
       let after = getAfter(path).data;
       return data.keys().hasOnly(['investmentId','kind','sequence','date','bankId','amount','fees','value','contributions',
-          'redemptions','previousDate','previousValue','previousContributions','previousRedemptions','createdAt'])
+          'redemptions','previousDate','previousValue','previousContributions','previousRedemptions','createdAt','reversalOf'])
         && investmentId(data.investmentId) && data.createdAt == request.time && investmentMoney(data.amount)
         && investmentMoney(data.fees) && (data.kind in ['redemption','distribution'] || data.fees == 0)
         && after.lastEventId == id && after.revision == data.sequence && after.valuationAt == data.date
         && after.bankId == data.bankId && after.currentValueInCents == data.value
         && after.contributionsCents == data.contributions && after.redemptionsCents == data.redemptions
-        && (before == null ? validInvestmentOpening(data,key,id,after) : validInvestmentChange(data,key,after,before.data))
+        && (before == null ? !('reversalOf' in data) && validInvestmentOpening(data,key,id,after)
+          : 'reversalOf' in data ? validInvestmentReversal(data,key,after,before.data)
+          : after.initialValueInCents == before.data.initialValueInCents && validInvestmentChange(data,key,after,before.data))
         && (!investmentCash(data.kind) || investmentEventHasCash(data,key,id,after));
     }
     match /financialContexts/{key}/investments/{id} {
@@ -914,7 +951,7 @@ service cloud.firestore {
       allow create: if ownsInvestments(key) && id.matches('^[A-Za-z0-9]{20}$') && validInvestmentPosition(request.resource.data,key)
         && !('historicalSourcePath' in request.resource.data) && investmentHasNewEvent(request.resource.data,key,id);
       allow update: if ownsInvestments(key) && validInvestmentPosition(request.resource.data,key)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schemaVersion','name','bankId','currentValueInCents','valuationAt',
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schemaVersion','name','bankId','initialValueInCents','currentValueInCents','valuationAt',
           'status','contributionsCents','redemptionsCents','assetType','redemptionTerm','description','cdiPercentageInBasisPoints','revision','lastEventId'])
         && investmentHasNewEvent(request.resource.data,key,id);
     }

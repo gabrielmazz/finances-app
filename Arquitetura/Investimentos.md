@@ -26,3 +26,13 @@ A carteira e o cadastro originais voltam ao menu de Controle na Web e no Mobile.
 Na revisão 2.0.3-rev9, operações de caixa aguardam a atualização de saldo pelo servidor antes de confirmar a conclusão, mesmo com observador de movimentações ativo. Na carteira, o recibo da transação indica o débito/crédito efetivo e os saldos bancários imediatamente antes e depois, respeitando a privacidade. A repetição idempotente não inventa um saldo histórico nem repete o débito. Lançamentos rápidos também confirmam o saldo após operações de investimento. Nenhuma taxa é deduzida de aportes.
 
 Aportes, resgates e proventos aparecem no extrato, fora dos totais normais de despesa e receita. As Rules de `firestore.rules` e `security/financial-canonical.rules` exigem titularidade, vínculo entre as gravações e consistência dos valores. As versões publicadas continuam regidas pelo recibo verificado da release. Ver [[Gerenciamento de Usuários]], [[Gerenciamento de Bancos]] e [[Processo de Release]].
+
+
+### Revisão 2.0.3-rev10 (candidata)
+
+- Estorno da última operação de uma posição ativa: aporte inicial/adicional, resgate, proventos, avaliação e posição inicial. O estorno restaura os totais e saldo confirmado anteriores, preserva o evento original e grava um registro vinculado; aporte inicial incorreto pode ser zerado e a posição arquivada ou reutilizada.
+- Operações de caixa cancelam o lançamento original e aplicam o inverso de seu efeito efetivo no banco, na mesma transação, sem lançar receita ou despesa artificial. Tratamentos históricos/incluídos na referência permanecem neutros. Resgates restauram o saldo bruto investido, incluindo descontos, e retiram apenas o líquido originalmente creditado.
+- A última operação é conferida pelo ID e revisão no servidor; estorno repetido, evento anterior, conta arquivada, saldo bancário insuficiente e contexto sem autorização são bloqueados. Edição de dados cadastrais, arquivamento e restauração continuam pelos comandos existentes. Por segurança, não há exclusão de histórico ou estorno de operação intermediária.
+- O evento de estorno usa `kind: valuation` mais `reversalOf`, permitindo leitura por versões anteriores; nas versões novas aparece como Estorno, a operação original fica marcada e o cálculo de CDI ignora os dois registros para preservar a base anterior.
+- Resgate integral pode ser preenchido automaticamente pelo saldo confirmado menos taxas informadas. Modal de confirmação e recibo de saldo usam o padrão da carteira Web/Android.
+- Requer atualização pontual das regras Firestore, mantendo as permissões atuais; nenhuma operação no banco real, cobrança ou modificação automática de registros do usuário.

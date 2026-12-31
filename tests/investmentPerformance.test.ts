@@ -1,5 +1,5 @@
-import { applyInvestmentCommand, investmentResult, type InvestmentDetails } from '../domain/investments';
-import { applyDailyCdi, projectInvestmentCdi } from '../utils/investmentCdi';
+import { applyInvestmentCommand, reverseInvestmentEvent, investmentResult, type InvestmentDetails } from '../domain/investments';
+import { applyDailyCdi, investmentCdiBasis, projectInvestmentCdi } from '../utils/investmentCdi';
 import { investmentPerformance, investmentPeriodStart } from '../utils/investmentPerformance';
 import type { InvestmentEvent } from '../firebase/investments';
 
@@ -49,4 +49,23 @@ it('preserves CDI accrued before an additional deposit', () => {
     { date: '2025-05-19', rate: '0.050788' },
     { date: '2025-05-20', rate: '0.050788' },
   ], 10_000)).toBe(150_127);
+});
+
+
+it('restores the previous position and CDI basis for an exactly reversed deposit', () => {
+  const first = applyInvestmentCommand(null, { kind: 'opening', details, bankId: 'bank', date: '2025-05-19', amount: 10_000, currentValue: 13_000 });
+  const deposit = applyInvestmentCommand(first, { kind: 'deposit', amount: 41_501, date: '2025-05-20' });
+  const opening: InvestmentEvent = { id: 'opening', investmentId: 'item', sequence: 0, kind: 'opening', date: first.date,
+    value: 13_000, contributions: 10_000, redemptions: 0, amount: 10_000, fees: 0,
+    previousDate: null, previousValue: 0, previousContributions: 0, previousRedemptions: 0 };
+  const original: InvestmentEvent = { ...opening, id: 'deposit', sequence: 1, kind: 'deposit', date: deposit.date, amount: 41_501,
+    value: 54_501, contributions: 51_501, previousDate: first.date, previousValue: 13_000, previousContributions: 10_000 };
+  const reversed = reverseInvestmentEvent(deposit, { ...original, bankId: 'bank' });
+  expect(reversed).toMatchObject({ currentValueInCents: 13_000, contributionsCents: 10_000, revision: 2 });
+  const reversal: InvestmentEvent = { ...original, id: 'reversal', reversalOf: original.id, sequence: 2, kind: 'valuation',
+    amount: 13_000, value: 13_000, contributions: 10_000, previousDate: deposit.date, previousValue: 54_501, previousContributions: 51_501 };
+  expect(investmentCdiBasis(reversed, [opening, original, reversal])).toEqual({ date: first.date, value: 13_000, cash: [] });
+  expect(investmentPerformance([{ id: 'item', position: reversed }], [opening, original, reversal], '').totalGainInCents).toBe(3000);
+  expect(() => reverseInvestmentEvent(reversed, { ...original, bankId: 'bank' })).toThrow('reversal-unavailable');
+  expect(() => reverseInvestmentEvent(reversed, { ...reversal, bankId: 'bank' })).toThrow('reversal-unavailable');
 });

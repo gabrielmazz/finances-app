@@ -66,6 +66,26 @@ const assert = require('node:assert/strict');
     await page.goto('http://127.0.0.1:4173/web/home');
     await page.getByText(/984,99/).first().waitFor();
     console.log('PASS: aporte de 415,01 via carteira, débito e saldo confirmados no recibo, no banco e na Home.');
+    await page.goto('http://127.0.0.1:4173/web/financial-list');
+    await page.getByRole('button',{name:'Expandir detalhes de CDB Teste',exact:true}).click();
+    await page.getByRole('button',{name:'Estornar última operação',exact:true}).click();
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await page.getByRole('button',{name:/Expandir Aporte de/}).click();
+    assert.equal((await getDocFromServer(doc(db,'financialContexts',key,'bankAccounts',bankId))).data().balanceCents,98499);
+    await page.getByRole('button',{name:'Estornar operação',exact:true}).click();
+    await page.getByRole('button',{name:'Confirmar estorno',exact:true}).click();
+    await page.getByText(/Crédito bancário confirmado:.*415,01/).waitFor();
+    assert.equal((await getDocFromServer(doc(db,'financialContexts',key,'bankAccounts',bankId))).data().balanceCents,140000);
+    assert.equal((await getDocFromServer(doc(db,'financialContexts',key,'movements',deposit.id))).data().status,'cancelled');
+    const history=await list('investmentEvents'); assert.equal(history.size,3);
+    assert.equal(history.docs.filter(item=>item.data().reversalOf===deposit.id).length,1);
+    await page.getByText(/Aporte · Estornado/).waitFor();
+    await page.getByRole('button',{name:'Resgatar em CDB Teste',exact:true}).click();
+    await page.getByRole('button',{name:'Preencher resgate integral',exact:true}).click();
+    assert.match(await page.getByLabel('Valor líquido recebido',{exact:true}).inputValue(),/100,00/);
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    console.log('PASS: confirmação/cancelamento de estorno, crédito exato, histórico preservado e preenchimento de resgate integral.');
+
 
   } catch(error) {
     if (page) console.error((await page.locator('body').innerText()).slice(-1500));

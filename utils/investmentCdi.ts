@@ -35,8 +35,12 @@ export function applyDailyCdi(balance: number, contractedBasisPoints: number, ra
 }
 
 export function investmentCdiBasis(position: InvestmentPosition, events: InvestmentEvent[]) {
-  const history = events.filter(event => event.sequence <= position.revision).sort((a, b) => a.sequence - b.sequence);
-  if (position.revision >= 0 && history.at(-1)?.sequence !== position.revision) throw Error('investments/conflict');
+  const recorded = events.filter(event => event.sequence <= position.revision).sort((a, b) => a.sequence - b.sequence);
+  if (position.revision >= 0 && recorded.at(-1)?.sequence !== position.revision) throw Error('investments/conflict');
+  // A reversal is stored as a valuation for compatibility with earlier
+  // builds, but it is not a new confirmed CDI baseline. Remove both legs.
+  const reversedIds = new Set(recorded.flatMap(event => event.reversalOf ? [event.reversalOf] : []));
+  const history = recorded.filter(event => !event.reversalOf && (!event.id || !reversedIds.has(event.id)));
   const confirmed = history.findLastIndex(event => ['opening', 'initial-deposit', 'valuation'].includes(event.kind));
   const baseline = history[confirmed];
   const first = history[0];

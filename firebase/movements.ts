@@ -7,7 +7,7 @@ import { readCategory, resolveHistoricalCategory } from './categories';
 import { categorySupports } from '../domain/categories';
 import { canUseLinkedPermission, canUseRecordPermission, ownerBankScope, requireLinkedPermission, parseBank, resolveScopedRecord, scopedRecordId, validId, type BankAccount, type BankScope } from '../domain/banks';
 import { investmentEvents, investmentRef, parseInvestmentPosition } from './investments';
-import { applyInvestmentCommand, type InvestmentCommand } from '../domain/investments';
+import { applyInvestmentCommand, reverseInvestmentEvent, type InvestmentCommand } from '../domain/investments';
 import { validCents } from '../domain/money';
 import { civilDateKey, financialDateKey, financialDayStart, financialTime, toFinancialCivilDate } from '../utils/financialCivilDate';
 import { isTagVisibleInRegularUsageList } from '../utils/tagUsage';
@@ -681,6 +681,11 @@ export async function recordInvestment(
     authorize();
     if (existing.exists()) {
       const event = existing.data();
+      if (command.kind === 'reverse') {
+        if (event.investmentId !== investmentId || event.reversalOf !== command.eventId || event.sequence !== (expectedRevision ?? -1) + 1)
+          throw Error('investments/conflict');
+        return null;
+      }
       if (event.investmentId !== investmentId || event.kind !== command.kind || event.amount !== amount ||
           event.fees !== fees || (command.kind === 'opening' && event.value !== command.currentValue) || ('date' in command && event.date.toDate().toISOString().slice(0, 10) !== command.date) || event.sequence !== (expectedRevision === null ? 0 : expectedRevision + 1))
         throw Error('investments/conflict');
@@ -689,6 +694,48 @@ export async function recordInvestment(
     }
     const previous = snapshot.exists() ? parseInvestmentPosition(snapshot.data(), scope) : null;
     if ((previous?.revision ?? null) !== expectedRevision) throw Error('investments/conflict');
+    if (command.kind === 'reverse') {
+      if (!previous || snapshot.data()?.lastEventId !== command.eventId || !/^[A-Za-z0-9]{20}$/.test(command.eventId))
+        throw Error('investments/reversal-unavailable');
+      const original = await tx.get(doc(investmentEvents(client, scope), command.eventId));
+      if (!original.exists() || original.data().investmentId !== investmentId) throw Error('investments/reversal-unavailable');
+      const data = original.data();
+      const next = reverseInvestmentEvent(previous, { kind: data.kind, sequence: data.sequence, date: data.date.toDate().toISOString().slice(0,10),
+        bankId: data.bankId, value: data.value, contributions: data.contributions, redemptions: data.redemptions,
+        previousValue: data.previousValue, previousContributions: data.previousContributions, previousRedemptions: data.previousRedemptions,
+        reversalOf: data.reversalOf });
+      let receipt: InvestmentCashReceipt | null = null;
+      if (['initial-deposit','deposit','redemption','distribution'].includes(data.kind)) {
+        const ref = movementRef(client, scope, command.eventId);
+        const bankRef = accountRef(client, scope, data.bankId);
+        const [movement, bank] = await Promise.all([tx.get(ref), tx.get(bankRef)]);
+        authorize();
+        if (!movement.exists() || !bank.exists()) throw Error('investments/reversal-unavailable');
+        const entry = parseLedgerEntry(movement.id, movement.data(), scope);
+        if (!('investmentId' in entry) || entry.investmentId !== investmentId || entry.accountId !== data.bankId ||
+            entry.amountCents !== data.amount || entry.status !== 'posted') throw Error('investments/reversal-unavailable');
+        const account = parseBank(bank.id, 'new', bank.data(), scope);
+        if (account.status !== 'active' || account.balanceInCents === null) throw Error('movements/invalid-account');
+        const effect = -movementEffect(entry, bank.id) || 0;
+        const balance = account.balanceInCents + effect;
+        if (!validCents(balance)) throw Error('movements/amount-limit');
+        if (effect < 0 && balance < 0) throw Error('movements/insufficient-balance');
+        receipt = { beforeCents: account.balanceInCents, afterCents: balance, effectCents: effect };
+        observe(bank.id, bank.data().balanceRevision ?? 0);
+        tx.update(bankRef, { balanceCents: balance, balanceRevision: (bank.data().balanceRevision ?? 0) + 1, lastMovementId: movement.id });
+        tx.update(ref, { status: 'cancelled', revision: entry.revision + 1, updatedBy: scope.uid, updatedAt: serverTimestamp() });
+      }
+      authorize();
+      tx.update(positionRef, { initialValueInCents: next.initialValueInCents, currentValueInCents: next.currentValueInCents,
+        contributionsCents: next.contributionsCents, redemptionsCents: next.redemptionsCents, revision: next.revision, lastEventId: operationId });
+      // Keep the existing valuation wire kind so earlier releases can still read the history.
+      tx.set(eventRef, { investmentId, kind: 'valuation', reversalOf: command.eventId, sequence: next.revision,
+        date: data.date, bankId: data.bankId, amount: next.currentValueInCents, fees: 0,
+        value: next.currentValueInCents, contributions: next.contributionsCents, redemptions: next.redemptionsCents,
+        previousDate: data.date, previousValue: previous.currentValueInCents, previousContributions: previous.contributionsCents,
+        previousRedemptions: previous.redemptionsCents, createdAt: serverTimestamp() });
+      return receipt;
+    }
     const next = applyInvestmentCommand(previous, command);
     if (!previous && investmentId !== operationId) throw Error('investments/invalid-id');
     const { date, ...position } = next;

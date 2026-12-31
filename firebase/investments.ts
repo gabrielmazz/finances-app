@@ -63,7 +63,7 @@ function parseHolding(id: string, data: DocumentData, scope: BankScope): Investm
 }
 
 export type InvestmentEvent = {
-  investmentId: string; sequence: number; date: string; kind: string;
+  id?: string; reversalOf?: string; investmentId: string; sequence: number; date: string; kind: string;
   value: number; contributions: number; redemptions: number; amount: number; fees: number;
   previousDate: string | null; previousValue: number; previousContributions: number; previousRedemptions: number;
 };
@@ -92,7 +92,7 @@ export async function readInvestmentEvents(client: AccountClient, scope: BankSco
             ![value, contributions, redemptions, amount, fees, previousValue, previousContributions, previousRedemptions]
               .every(number => validCents(number) && number >= 0))
           throw Error('investments/incompatible-event');
-        return { investmentId: scope.owners ? scopedRecordId(target.id, data.investmentId) : data.investmentId,
+        return { id: item.id, ...(typeof data.reversalOf === 'string' ? { reversalOf: data.reversalOf } : {}), investmentId: scope.owners ? scopedRecordId(target.id, data.investmentId) : data.investmentId,
           sequence, kind, value, contributions, redemptions, amount, fees, previousValue, previousContributions, previousRedemptions,
           date: data.date.toDate().toISOString().slice(0, 10),
           previousDate: data.previousDate?.toDate().toISOString().slice(0, 10) ?? null };

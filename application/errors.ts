@@ -70,6 +70,7 @@ export function errorMessage(error: unknown): string {
 		'investments/invalid-details': 'Confira o nome, a descrição e o percentual de CDI informado.',
 		'investments/invalid-amount': 'Informe valores válidos em reais.',
 		'investments/conflict': 'A posição mudou em outro acesso. Feche o formulário e atualize a carteira.',
+		'investments/reversal-unavailable': 'Só é possível estornar a última operação financeira ou avaliação não estornada de uma posição ativa. Atualize a carteira e confira o histórico.',
 		'investments/nonzero': 'Só é possível arquivar uma posição com saldo zero.',
 		'investments/out-of-order': 'Escolha uma data igual ou posterior à última movimentação ou avaliação da posição.',
 		'investments/insufficient-value': 'O resgate líquido somado a impostos e taxas excede o saldo confirmado. Atualize o saldo pelo extrato e confira os valores.',

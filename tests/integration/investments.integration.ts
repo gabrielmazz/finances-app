@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { assertFails, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Timestamp, updateDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { createBank, readBank } from '../../firebase/banks';
 import { LOCAL_PROJECT_ID } from '../../firebase/config';
 import { readInvestmentEvents, readInvestmentHoldings } from '../../firebase/investments';
@@ -110,6 +110,8 @@ for (const rules of process.env.LUMUS_RULES_PATH ? [process.env.LUMUS_RULES_PATH
         await assert.rejects(recordInvestment(client, scope, sameDay, sameDay, { ...opening, bankId: migrated }, null), /reference-confirmation-required/);
         await recordInvestment(client, scope, sameDay, sameDay, { ...opening, bankId: migrated }, null, 'included');
         assert.equal(await migratedBalance(), 20_000);
+        const historicalUndo = await recordInvestment(client, scope, next(), sameDay, { kind: 'reverse', eventId: sameDay }, 0);
+        assert.deepEqual(historicalUndo, { beforeCents: 20_000, afterCents: 20_000, effectCents: 0 });
         const later = next();
         await recordInvestment(client, scope, later, later, { ...opening, bankId: migrated, date: '2025-01-03' }, null);
         assert.equal(await migratedBalance(), 10_000);
@@ -136,6 +138,77 @@ for (const rules of process.env.LUMUS_RULES_PATH ? [process.env.LUMUS_RULES_PATH
       assert.equal(ledgerData.amountCents, 41_501);
       assert.equal(eventData.value - eventData.previousValue, 41_501);
       assert.equal(eventData.contributions - eventData.previousContributions, 41_501);
+
+      // Cancel only the latest operation, with the exact original bank delta.
+      const reverse = next();
+      const reverseCommand = { kind: 'reverse', eventId: receiptEvent } as const;
+      const receiptBalance = async () => (await readBank(client, scope, { source: 'new', id: receiptBank })).balanceInCents;
+      const receiptHolding = async () => (await readInvestmentHoldings(client, scope, () => true)).find(item => item.id === receiptPosition)!;
+      const originalMovement = doc(db, 'financialContexts', receiptRoot, 'movements', receiptEvent);
+      // Even a matching bank credit + ledger cancellation cannot bypass the linked reversal event.
+      const forged = writeBatch(db);
+      forged.update(originalMovement, { status: 'cancelled', revision: 1, updatedBy: uid, updatedAt: serverTimestamp() });
+      forged.update(doc(db, 'financialContexts', receiptRoot, 'bankAccounts', receiptBank), {
+        balanceCents: 300_000, balanceRevision: receiptBankData.balanceRevision + 1, lastMovementId: receiptEvent,
+      });
+      await assertFails(forged.commit());
+      assert.equal(await receiptBalance(), 258_499);
+      await assert.rejects(recordInvestment(client, scope, next(), receiptPosition, { kind: 'reverse', eventId: receiptPosition }, 1), /reversal-unavailable/);
+      const reversalRace = await Promise.allSettled([
+        recordInvestment(client, scope, reverse, receiptPosition, reverseCommand, 1),
+        recordInvestment(client, scope, next(), receiptPosition, reverseCommand, 1),
+      ]);
+      assert.equal(reversalRace.filter(result => result.status === 'fulfilled').length, 1);
+      assert.equal(await receiptBalance(), 300_000);
+      assert.equal((await receiptHolding()).position.currentValueInCents, 12_345);
+      assert.equal((await receiptHolding()).position.contributionsCents, 10_000);
+      assert.equal((await getDoc(originalMovement)).data()?.status, 'cancelled');
+      const reversals = await readInvestmentEvents(client, scope, () => true, { investmentId: receiptPosition });
+      assert.equal(reversals.filter(event => event.reversalOf === receiptEvent).length, 1);
+      const reversalEvent = reversals.find(event => event.reversalOf === receiptEvent)!;
+      assert.equal(await recordInvestment(client, scope, reversalEvent.id!, receiptPosition, reverseCommand, 1), null);
+      await assert.rejects(recordInvestment(client, scope, next(), receiptPosition, { kind: 'reverse', eventId: reversalEvent.id! }, 2), /reversal-unavailable/);
+      assert.equal(await receiptBalance(), 300_000);
+      // Resgates credit net, and reversal restores net plus paid fees to position.
+      const withdrawal = next();
+      await recordInvestment(client, scope, withdrawal, receiptPosition, { kind: 'redemption', amount: 1000, fees: 75, date: '2025-01-04' }, 2);
+      assert.equal(await receiptBalance(), 301_000);
+      await recordInvestment(client, scope, next(), receiptPosition, { kind: 'reverse', eventId: withdrawal }, 3);
+      assert.equal(await receiptBalance(), 300_000);
+      assert.equal((await receiptHolding()).position.currentValueInCents, 12_345);
+      assert.equal((await receiptHolding()).position.redemptionsCents, 0);
+      const distribution = next();
+      await recordInvestment(client, scope, distribution, receiptPosition, { kind: 'distribution', amount: 500, fees: 0, date: '2025-01-05' }, 4);
+      await recordInvestment(client, scope, next(), receiptPosition, { kind: 'reverse', eventId: distribution }, 5);
+      assert.equal(await receiptBalance(), 300_000);
+      assert.equal((await receiptHolding()).position.redemptionsCents, 0);
+      const valuation = next();
+      await recordInvestment(client, scope, valuation, receiptPosition, { kind: 'valuation', amount: 14_500, date: '2025-01-06' }, 6);
+      await recordInvestment(client, scope, next(), receiptPosition, { kind: 'reverse', eventId: valuation }, 7);
+      assert.equal((await receiptHolding()).position.currentValueInCents, 12_345);
+      assert.equal(await receiptBalance(), 300_000);
+      const initial = next();
+      await recordInvestment(client, scope, initial, initial, { ...opening, bankId: receiptBank }, null);
+      await recordInvestment(client, scope, next(), initial, { kind: 'reverse', eventId: initial }, 0);
+      assert.equal(await receiptBalance(), 300_000);
+      const initialHolding = (await readInvestmentHoldings(client, scope, () => true)).find(item => item.id === initial)!;
+      assert.equal(initialHolding.position.initialValueInCents, 0);
+      assert.equal(initialHolding.position.contributionsCents, 0);
+      assert.equal(initialHolding.position.currentValueInCents, 0);
+
+      // A redemption already spent in the bank cannot be reversed into a negative balance.
+      const smallBank = next(), smallPosition = next(), smallWithdrawal = next(), otherPosition = next();
+      await createBank(client, scope, smallBank, { name: 'Conta pequena', institutionKey: 'outro-banco',
+        institutionName: 'Banco', accountType: 'checking', colorHex: null, initialBalanceCents: 100,
+        openingDate: '2025-01-01', reason: '' });
+      await recordInvestment(client, scope, smallPosition, smallPosition, { ...opening, bankId: smallBank, kind: 'opening', currentValue: 10000 }, null);
+      await recordInvestment(client, scope, smallWithdrawal, smallPosition, { kind: 'redemption', amount: 1000, fees: 50, date: '2025-01-03' }, 0);
+      await recordInvestment(client, scope, otherPosition, otherPosition, { ...opening, amount: 1100, bankId: smallBank, date: '2025-01-04' }, null);
+      const blockedId = next();
+      await assert.rejects(recordInvestment(client, scope, blockedId, smallPosition, { kind: 'reverse', eventId: smallWithdrawal }, 1), /insufficient-balance/);
+      assert.equal((await readBank(client, scope, { source: 'new', id: smallBank })).balanceInCents, 0);
+      assert.equal((await getDoc(doc(db, 'financialContexts', receiptRoot, 'movements', smallWithdrawal))).data()?.status, 'posted');
+      assert.equal((await getDoc(doc(db, 'financialContexts', receiptRoot, 'investmentEvents', blockedId))).exists(), false);
 
       const legacy = next();
       await env.withSecurityRulesDisabled(async context => {

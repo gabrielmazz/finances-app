@@ -73,7 +73,7 @@ export function useInvestmentSubmit() {
       }
       if (lock.current !== submission || identity.current !== key) return false;
       attempt.current = null;
-      if (command.kind === 'initial-deposit' || command.kind === 'deposit' || command.kind === 'redemption' || command.kind === 'distribution') {
+      if (command.kind === 'initial-deposit' || command.kind === 'deposit' || command.kind === 'redemption' || command.kind === 'distribution' || command.kind === 'reverse') {
         // Wait for a post-commit server read even when the watcher is active.
         // A failed refresh must never turn a successful write into a retry.
         await accounts.refreshAfterMovement(workspace, true).catch(() => undefined);

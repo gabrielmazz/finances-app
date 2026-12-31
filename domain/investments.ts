@@ -29,7 +29,8 @@ export type InvestmentCommand =
   | { kind: 'redemption' | 'distribution'; amount: number; fees: number; date: string }
   | { kind: 'valuation'; amount: number; date: string }
   | { kind: 'edit'; details: InvestmentDetails; bankId?: string }
-  | { kind: 'archive' | 'restore' };
+  | { kind: 'archive' | 'restore' }
+  | { kind: 'reverse'; eventId: string };
 
 export function validateInvestmentDetails(details: InvestmentDetails): InvestmentDetails {
   const { name, assetType, redemptionTerm, description, cdiPercentageInBasisPoints } = details;
@@ -47,6 +48,7 @@ export function investmentResult(position: Pick<InvestmentPosition, 'currentValu
 }
 
 export function applyInvestmentCommand(previous: InvestmentPosition | null, command: InvestmentCommand): InvestmentPosition {
+  if (command.kind === 'reverse') throw Error('investments/reversal-unavailable');
   if ('amount' in command && (!validCents(command.amount) || command.amount < 0 ||
       (command.amount === 0 && command.kind !== 'valuation'))) throw Error('investments/invalid-amount');
   if ('date' in command) movementDate(command.date);
@@ -87,4 +89,22 @@ export function applyInvestmentCommand(previous: InvestmentPosition | null, comm
   if (![next.contributionsCents, next.redemptionsCents, next.currentValueInCents].every(validCents))
     throw Error('investments/amount-limit');
   return { ...next, date: command.date };
+}
+
+export const reversibleInvestmentKinds = ['opening', 'initial-deposit', 'deposit', 'redemption', 'distribution', 'valuation'] as const;
+export function reverseInvestmentEvent(previous: InvestmentPosition, event: {
+  kind: string; sequence: number; date: string; bankId: string; value: number; contributions: number;
+  redemptions: number; previousValue: number; previousContributions: number; previousRedemptions: number;
+  reversalOf?: string;
+}): InvestmentPosition {
+  if (previous.status !== 'active' || event.reversalOf ||
+      !reversibleInvestmentKinds.some(kind => kind === event.kind) || event.sequence !== previous.revision ||
+      event.bankId !== previous.bankId || event.date !== previous.date || event.value !== previous.currentValueInCents ||
+      event.contributions !== previous.contributionsCents || event.redemptions !== previous.redemptionsCents)
+    throw Error('investments/reversal-unavailable');
+  const initialValueInCents = event.kind === 'opening' || event.kind === 'initial-deposit' ? 0 : previous.initialValueInCents;
+  if (![event.previousValue, event.previousContributions, event.previousRedemptions].every(n => validCents(n) && n >= 0) ||
+      event.previousContributions < initialValueInCents) throw Error('investments/reversal-unavailable');
+  return { ...previous, initialValueInCents, currentValueInCents: event.previousValue,
+    contributionsCents: event.previousContributions, redemptionsCents: event.previousRedemptions, revision: previous.revision + 1 };
 }

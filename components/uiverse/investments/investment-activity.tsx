@@ -12,6 +12,7 @@ import { Text } from '@/components/ui/text';
 import { VStack } from '@/components/ui/vstack';
 import { WEB_DASHBOARD_CLASS_NAMES } from '@/design-system/web-dashboard';
 import { cn } from '@/lib/utils';
+import { reversibleInvestmentKinds } from '@/domain/investments';
 import type { InvestmentEvent } from '@/firebase/investments';
 
 const eventLabels: Record<string, string> = {
@@ -48,11 +49,15 @@ export function InvestmentActivity({
 	formatMoney,
 	labelClassName,
 	detailClassName,
+	latestSequence,
+	onReverse,
 }: {
 	events: InvestmentEvent[];
 	formatMoney: (cents: number) => string;
 	labelClassName: string;
 	detailClassName: string;
+	latestSequence?: number;
+	onReverse?: (event: InvestmentEvent) => void;
 }) {
 	const [visibleEventCount, setVisibleEventCount] = React.useState(5);
 	const [expandedSequence, setExpandedSequence] = React.useState<number | null>(null);
@@ -60,6 +65,7 @@ export function InvestmentActivity({
 	if (!events.length) return null;
 
 	const visibleEvents = events.slice(-visibleEventCount).reverse();
+	const latest = events.find(event => event.sequence === latestSequence && event.id && !event.reversalOf && reversibleInvestmentKinds.some(kind => kind === event.kind));
 
 	return (
 		<VStack className="gap-2">
@@ -70,12 +76,17 @@ export function InvestmentActivity({
 				</Text>
 			</HStack>
 
+            {onReverse && latest && <Button size="sm" variant="outline" className="self-start border-white/40" onPress={() => onReverse(latest)}>
+              <ButtonText className={detailClassName}>Estornar última operação</ButtonText>
+            </Button>}
 			<VStack className="gap-0">
 				{visibleEvents.map((event, index) => {
 					const isExpanded = expandedSequence === event.sequence;
 					const eventDate = formatEventDate(event.date);
-					const eventLabel = eventLabels[event.kind] ?? 'Atualização da posição';
-					const amountLabel = eventAmountLabels[event.kind];
+					const reversed = events.some(item => item.reversalOf === event.id && !!event.id);
+					const canReverse = !!onReverse && !!event.id && !event.reversalOf && !reversed && event.sequence === latestSequence && reversibleInvestmentKinds.some(kind => kind === event.kind);
+					const eventLabel = event.reversalOf ? 'Estorno' : (eventLabels[event.kind] ?? 'Atualização da posição') + (reversed ? ' · Estornado' : '');
+					const amountLabel = event.reversalOf ? undefined : eventAmountLabels[event.kind];
 					const details = [
 						{ label: 'Data', value: eventDate.full },
 						...(amountLabel
@@ -148,6 +159,11 @@ export function InvestmentActivity({
 												<Text className={detailClassName}>{detail.value}</Text>
 											</View>
 										))}
+                                          {canReverse && <Button size="sm" variant="outline" className="w-full border-white/40" onPress={() => onReverse?.(event)}>
+                                            <ButtonText className={detailClassName}>Estornar operação</ButtonText>
+                                          </Button>}
+                                          {!canReverse && onReverse && !event.reversalOf && !reversed && reversibleInvestmentKinds.some(kind => kind === event.kind) &&
+                                            <Text className={labelClassName}>Somente a última operação pode ser estornada.</Text>}
 									</View>
 								) : null}
 							</VStack>

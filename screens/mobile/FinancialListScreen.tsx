@@ -906,6 +906,7 @@ export default function FinancialListScreen() {
 															<InvestmentCdiEstimate key={position.revision} position={position} formatMoney={formatCurrencyInCents}
 																loadHistory={signal => holdings.loadPositionHistory(investment.id, signal)} detailClassName={webDashboardClassNames.detailText} />}
 														<InvestmentActivity events={performance?.history ?? []} formatMoney={formatCurrencyInCents}
+                                                    latestSequence={position.revision} onReverse={canManage && !investment.archived ? event => actions.open('reverse', investment, event) : undefined}
 															labelClassName={webDashboardClassNames.detailLabel} detailClassName={webDashboardClassNames.detailText} />
 														{position.description ? (
 																		<View style={{ paddingTop: 2 }}>

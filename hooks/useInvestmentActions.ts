@@ -2,13 +2,13 @@ import React from 'react';
 import { errorMessage } from '@/application/errors';
 import { reaisToCents } from '@/domain/money';
 import type { InvestmentCommand } from '@/domain/investments';
-import type { InvestmentHolding } from '@/firebase/investments';
+import type { InvestmentHolding, InvestmentEvent } from '@/firebase/investments';
 import type { InvestmentCashReceipt } from '@/firebase/movements';
 import { formatBasisPointsAsPercentage, investmentDateFromInput, parsePercentageToBasisPoints } from '@/utils/investmentPortfolio';
 import { toFinancialCivilDate, formatMovementDate } from '@/utils/financialCivilDate';
 import { useInvestmentSubmit } from './useInvestmentSubmit';
 
-type Action = 'edit' | 'archive' | 'restore' | 'deposit' | 'redemption' | 'distribution' | 'valuation';
+type Action = 'edit' | 'archive' | 'restore' | 'deposit' | 'redemption' | 'distribution' | 'valuation' | 'reverse';
 
 export function useInvestmentActions(reload: () => void) {
   const submission = useInvestmentSubmit();
@@ -20,15 +20,17 @@ export function useInvestmentActions(reload: () => void) {
   const [details, setDetails] = React.useState<InvestmentHolding['position'] | null>(null);
   const [bankId, setBankId] = React.useState<string | null>(null);
   const [cdi, setCdi] = React.useState('');
+  const [reverseEvent, setReverseEvent] = React.useState<InvestmentEvent | null>(null);
   const [success, setSuccess] = React.useState('');
   const [receipt, setReceipt] = React.useState<{ key: string | null; value: InvestmentCashReceipt } | null>(null);
   const cashReceipt = receipt?.key === submission.key ? receipt?.value ?? null : null;
 
   React.useEffect(() => { setAction(null); setTarget(null); setSuccess(''); setReceipt(null); }, [submission.key]);
 
-  function open(action: Action, position: InvestmentHolding) {
+  function open(action: Action, position: InvestmentHolding, event?: InvestmentEvent) {
     if (submission.pending || !submission.canWrite) return;
     setTarget(position);
+    setReverseEvent(event ?? null);
     setAmount('');
     setFees('');
     setDate(formatMovementDate(toFinancialCivilDate(new Date())));
@@ -49,7 +51,10 @@ export function useInvestmentActions(reload: () => void) {
     if (!target || !action || !details) return;
     try {
       let command: InvestmentCommand;
-      if (action === 'edit') {
+      if (action === 'reverse') {
+        if (!reverseEvent?.id) throw Error('investments/reversal-unavailable');
+        command = { kind: 'reverse', eventId: reverseEvent.id };
+      } else if (action === 'edit') {
         const cdiPercentageInBasisPoints = details.assetType === 'fixed_income' && cdi.trim() ? parsePercentageToBasisPoints(cdi) : 0;
         if (cdiPercentageInBasisPoints === null) throw Error('investments/invalid-details');
         command = { kind: 'edit', details: { name: details.name, description: details.description, redemptionTerm: details.redemptionTerm,
@@ -66,7 +71,7 @@ export function useInvestmentActions(reload: () => void) {
       const saved = await submission.save(command, { id: target.id, revision: target.position.revision });
       if (saved) {
         setAction(null);
-        setSuccess('Alteração salva na carteira.');
+        setSuccess(action === 'reverse' ? 'Operação estornada com sucesso.' : 'Alteração salva na carteira.');
         setReceipt(saved.receipt ? { key: submission.key, value: saved.receipt } : null);
         reload();
       }
@@ -76,5 +81,5 @@ export function useInvestmentActions(reload: () => void) {
   }
 
   return { submission, action, target, amount, setAmount, fees, setFees, date, setDate, details, setDetails, bankId, setBankId,
-    cdi, setCdi, success, cashReceipt, open, close, confirm };
+    cdi, setCdi, success, cashReceipt, reverseEvent, open, close, confirm };
 }
